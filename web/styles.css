@@ -246,6 +246,7 @@ section.block { padding-block: 4rem; border-top: 1px solid var(--rule); }
 .scrub-bar .z90 { background: var(--amber); } .scrub-bar .z150 { background: var(--red); }
 .scrub-bar .tick { position: absolute; top: 12px; width: 3px; height: 30px; border-radius: 2px; background: var(--go); }
 .scrub-bar .tick.late { background: var(--amber); }
+@media (prefers-reduced-motion: no-preference) { .scrub-bar .tick { animation: rise .4s ease-out both; } }   /* ticks land in call order (delay set in report.js) */
 .scrub-bar .head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); }
 .scrub input[type=range] { min-height: 0; padding: 0; accent-color: var(--amber); background: transparent; border: 0; }
 .scrub .at { min-height: 4.5em; margin-top: .75rem; }

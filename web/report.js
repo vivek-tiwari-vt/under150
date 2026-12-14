@@ -41,8 +41,9 @@ const Report = (() => {
     $("bar").querySelector(".z150").style.left = pct(targets.first_compression_ms);
     $("bar").querySelector(".z90").hidden = $("bar").querySelector(".z150").hidden = !!pack;   // packs are checklists, not timed
     $("bar").querySelectorAll(".tick").forEach((n) => n.remove());
-    events.forEach((e) => {
+    events.forEach((e, i) => {
       const s = document.createElement("span");
+      s.style.animationDelay = `${i * 120}ms`;
       s.className = `tick${e.t_ms >= U150.limitFor(e.type, scenario?.call_type) ? " late" : ""}`;
       s.style.left = pct(e.t_ms);
       $("bar").append(s);
