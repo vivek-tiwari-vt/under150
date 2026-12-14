@@ -24,8 +24,8 @@ Cuts if long: drop 0:10 to 0:22 to one caption over the call; shorten 0:35 to 1:
 
 | Shown at | Command | Output on Dec 14, 2026 |
 |---|---|---|
-| 2:05 | `uv run python scripts/run_evals.py --engine src` | NUMBERS_EVALS |
-| 2:09 | `uv run python scripts/harness/run_harness.py` (writes `docs/HARNESS.md`) | NUMBERS_HARNESS |
+| 2:05 | `uv run python scripts/run_evals.py --engine src` | **PASS**: 66 calls, 366 trainee turns, recall 0.997, precision 0.997, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
+| 2:09 | `uv run python scripts/harness/run_harness.py` (writes `docs/HARNESS.md`) | **PASS**, fitted (first blind run FAILED on 1 interval mismatch, D18): 30 scripted calls, 318 turns through the simulator engine, recall 1.0, precision 0.992, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s, median engine turn 0.5 ms |
 | 1:25 | `uv run pytest -q tests/test_harness.py` | 0:38 and 1:04 for `s1-good` through the simulator engine |
 
 Say out loud, or caption, what the harness numbers are: typed scripts through the simulator engine, not real phone calls. Do not call them "real calls" until the phone part of #19 has run.
