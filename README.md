@@ -28,7 +28,7 @@ uv sync
 uv run pytest -q                                   # the whole suite
 uv run python scripts/run_evals.py --engine src    # release gate for the detector and the clock, exits 1 below the bar
 ```
-Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account with the AI/ML addendum accepted, a voice number, an LLM key and a public `https://` host. Without them the browser simulator (`/practice`) still runs the whole engine.
+Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account with the AI/ML addendum accepted, a voice number, an LLM key and a public `https://` host. Without them the browser simulator (`/practice.html`) still runs the whole engine.
 
 ## What is inside
 | Path | What |
