@@ -92,6 +92,12 @@ Streams the Twilio recording through our server (Twilio media URLs need account 
 - Body: CSV text with `line_id,step,text,event,source`. Missing `event` values get BM25 suggestions: 200 `{ "card_id", "suggestions": [{"line_id", "event", "score"}] }`. `POST /api/cards/{id}/confirm` stores the trainer's mapping.
 - 413 over 64 KB (refused from `Content-Length` before the body is read) | 429 past 10 uploads per 10 minutes per client address.
 
+### `POST /api/trainer` and `GET /trainer`
+- Body `{ "access_code": str }` (the Ring me code: the view lists call ids, and a call id is the only key to a report) -> 200 `{ "rates", "missed_lines", "recent": {"sql", "params", "rows": [...]}, "weakest": {"source", "rows": [{"trainee_id", "weakest_trap"|null}]} }`. Each block carries the exact query behind its rows (`store/repo.py`).
+- `rates`: per call kind, cardiac scenarios only, scored calls only (ended, not `failed`/`no_speech`/`break_character`), drills left out: `calls`, `recognized_by_90s`, `compressions_by_150s`. `missed_lines`: top 5 missed card lines with their quoted text. `recent`: last 20 calls without safety exits. `weakest`: `weakest_cue` per hashed trainee id (phone calls only).
+- 403 wrong code | 429 after 10 wrong codes in 10 minutes from one client (then even the right code waits).
+- `GET /trainer` serves `web/trainer.html`.
+
 ### `GET /healthz`
 `{ "ok": true, "training_only": true, "note": "..." }`
 

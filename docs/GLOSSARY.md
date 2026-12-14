@@ -32,6 +32,7 @@ Use these words in code, copy and docs. One word per idea.
 | Ring me | Outbound call to a tester's phone behind an access code | `/api/ring-me` |
 | Simulator | Browser text version of the same engine, badged | `/api/sim/turn` |
 | Drill | A short practice restarted at the first missed or late step of a scored call, on the real engine, scored on that one step | `domain/drill.py`, `/api/sim/start {drill_of}`, `kind = "drill"` |
+| Trainer view | Gated page of recent calls, on-time shares per call kind, most missed card lines and weakest trap per trainee, each number shown with its query | `/trainer`, `repo.trainer_view` |
 | Cue | The caller reply that calls for a step (for example "snoring, gasping" for calling the arrest); a drill restarts right after it | `drill.CUE`, `Moment.cue_t_ms` |
 | Harness | Phase 4: a second number whose bot speaks labelled seed cases into real calls | `scripts/harness/` |
 

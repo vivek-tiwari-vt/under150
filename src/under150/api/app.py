@@ -14,7 +14,7 @@ from collections import defaultdict, deque
 from pathlib import Path
 
 from fastapi import FastAPI, Request, WebSocket
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from under150 import config
@@ -47,14 +47,19 @@ RING_LIMIT, RING_WINDOW_S = 3, 600
 _ring_log: dict[str, deque[float]] = defaultdict(deque)
 
 
-def _rate_limited(key: str, now: float, limit: int = RING_LIMIT) -> bool:
-    """`limit` per 10 minutes per key: 3 calls per access code (DECISIONS D10). Records the use when allowed."""
+def _locked(key: str, now: float, limit: int) -> bool:
+    """`limit` uses of `key` in the last 10 minutes already."""
     q = _ring_log[key]
     while q and now - q[0] >= RING_WINDOW_S:
         q.popleft()
-    if len(q) >= limit:
+    return len(q) >= limit
+
+
+def _rate_limited(key: str, now: float, limit: int = RING_LIMIT) -> bool:
+    """`limit` per 10 minutes per key: 3 calls per access code (DECISIONS D10). Records the use when allowed."""
+    if _locked(key, now, limit):
         return True
-    q.append(now)
+    _ring_log[key].append(now)
     return False
 
 
@@ -641,6 +646,30 @@ def uploaded_card(conn: sqlite3.Connection, card_id: str) -> dict:
     if card is None:
         raise KeyError(card_id)
     return apply_mapping(parse_card(card["csv"]), repo.confirmed_lines(conn, card_id))
+
+
+TRAINER_TRIES = 10   # wrong codes per 10 minutes per client before /api/trainer refuses even the right one
+CARDIAC_IDS = sorted(i for i in SCENARIO_IDS if load_scenario(i).call_type is CallType.CARDIAC_ARREST)
+
+
+@app.post("/api/trainer")
+async def trainer(payload: dict, request: Request):
+    """{access_code} -> the trainer view (store/repo.py trainer_view). Gated like Ring me: the page lists call
+    ids, and a call id is the only key to a report and its recording."""
+    # shortcut: keyed by client IP; behind a tunnel every visitor shares one key, so a guesser locks everyone out
+    # for 10 minutes (the safe side). Key on a forwarded IP if the trainer view goes past a demo.
+    key, now = f"trainer:{request.client.host if request.client else '?'}", time.monotonic()
+    if _locked(key, now, TRAINER_TRIES):
+        return _bad("too many wrong codes: try again in 10 minutes", 429)
+    if not _code_ok(config.load(), str(payload.get("access_code", ""))):
+        _ring_log[key].append(now)
+        return _bad("wrong access code", 403)
+    return repo.trainer_view(db(), CARDIAC_IDS)
+
+
+@app.get("/trainer")
+async def trainer_page() -> FileResponse:
+    return FileResponse(WEB / "trainer.html")
 
 
 if WEB.exists():

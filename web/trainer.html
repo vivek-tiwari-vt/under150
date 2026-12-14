@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Trainer view, Under150 training line</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .tv-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    .tv-table th, .tv-table td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--rule); }
+    .tv-table th { color: var(--dim); font-weight: 600; }
+    .tv-sql { white-space: pre-wrap; font-family: var(--mono); font-size: .8rem; color: var(--dim); background: var(--well);
+      padding: .75rem; border-radius: var(--radius); overflow-x: auto; }
+    .tv-sec { margin-top: 2.5rem; }
+  </style>
+</head>
+<body data-page="trainer">
+  <a class="skip" href="#main">Skip to content</a>
+  <p class="banner" role="note"><strong>Training line. Not 911.</strong> If you have a real emergency, hang up and dial 911.</p>
+  <header class="wrap topbar">
+    <a class="brand" href="/" aria-label="Under150 home">Under150</a>
+    <nav aria-label="Pages"><a href="/practice.html">Practice</a></nav>
+  </header>
+  <main id="main" class="wrap stage">
+    <h1 style="font-size:clamp(2rem,5vw,3rem)">Trainer view</h1>
+    <p class="dim">Every number here is read from the call store. Open "How this is counted" to see the exact query.
+      Trainees show as salted hashes, never phone numbers.</p>
+    <form id="gate" class="panel" style="display:grid;gap:.5rem;max-width:28rem">
+      <label for="code">Access code</label>
+      <input id="code" type="password" autocomplete="off" required>
+      <button class="btn" type="submit">Show calls</button>
+      <p id="gate-status" role="status"></p>
+    </form>
+    <div id="view" hidden>
+      <section class="tv-sec" aria-labelledby="rates-h"><h2 id="rates-h">Cardiac calls on time</h2>
+        <p class="dim">Practice lines: recognition by 1:30, required instructions by 2:30. Simulator times measure a typed
+          or browser conversation, not a phone call, so each kind of call is counted on its own row.</p>
+        <div id="rates"></div></section>
+      <section class="tv-sec" aria-labelledby="missed-h"><h2 id="missed-h">Most missed card lines</h2><div id="missed"></div></section>
+      <section class="tv-sec" aria-labelledby="weak-h"><h2 id="weak-h">Weakest trap per trainee</h2><div id="weak"></div></section>
+      <section class="tv-sec" aria-labelledby="recent-h"><h2 id="recent-h">Recent calls</h2><div id="recent"></div></section>
+    </div>
+  </main>
+  <footer class="wrap foot">
+    <p class="note">Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.</p>
+  </footer>
+  <script src="common.js"></script>
+  <script src="trainer.js"></script>
+</body>
+</html>

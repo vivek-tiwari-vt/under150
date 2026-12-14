@@ -279,3 +279,41 @@ def confirmed_lines(conn: sqlite3.Connection, card_id: str) -> dict[str, str]:
     """{line_id: event} for confirmed lines only."""
     return {r["line_id"]: r["event"] for r in conn.execute(
         "SELECT line_id, event FROM protocol_lines WHERE card_id = ? AND event IS NOT NULL", (card_id,))}
+
+
+# Trainer view. Each statistic is one query, returned next to its rows so the page can show it.
+# Scored = ended, not failed, not silent, not a safety exit; drills restart mid-call, so they never count.
+_SCORED = ("c.end_reason IS NOT NULL AND c.end_reason NOT IN ('failed', 'no_speech', 'break_character') "
+           "AND c.kind != 'drill'")
+RATES_SQL = ("SELECT c.kind, COUNT(*) AS calls,\n"
+             "  SUM(c.recognition_ms IS NOT NULL AND c.recognition_ms < 90000) AS recognized_by_90s,\n"
+             "  SUM(c.first_compression_ms IS NOT NULL AND c.first_compression_ms < 150000) AS compressions_by_150s\n"
+             f"FROM calls c\nWHERE {_SCORED}\n  AND c.scenario_id IN ({{ids}})\nGROUP BY c.kind ORDER BY c.kind")
+MISSED_SQL = ("SELECT f.protocol_line_id, f.quoted_line, COUNT(*) AS times\n"
+              "FROM feedback f JOIN calls c ON c.id = f.call_id\n"
+              f"WHERE f.kind = 'missed' AND {_SCORED}\n"
+              "GROUP BY f.protocol_line_id, f.quoted_line ORDER BY times DESC, f.protocol_line_id LIMIT 5")
+RECENT_SQL = ("SELECT c.id, c.trainee_id, c.scenario_id, c.kind, c.recognition_ms, c.first_compression_ms,\n"
+              "  c.end_reason, c.started_at\nFROM calls c\n"
+              "WHERE c.end_reason IS NOT NULL AND c.end_reason != 'break_character'\n"
+              "ORDER BY c.started_at DESC, c.rowid DESC LIMIT 20")
+TRAINEES_SQL = ("SELECT c.trainee_id FROM calls c WHERE c.trainee_id IS NOT NULL\n"
+                "GROUP BY c.trainee_id ORDER BY MAX(c.started_at) DESC, MAX(c.rowid) DESC LIMIT 20")
+
+
+def trainer_view(conn: sqlite3.Connection, cardiac_ids: list[str]) -> dict:
+    """Recent calls, the 90 s / 150 s shares per call kind (cardiac only), the most missed card lines, and
+    each trainee's weakest trap. Every number is read from the store; each comes with the query behind it."""
+    def run(sql: str, params: list) -> dict:
+        return {"sql": sql, "params": params, "rows": [dict(r) for r in conn.execute(sql, params)]}
+
+    rates_sql = RATES_SQL.replace("{ids}", ", ".join("?" * len(cardiac_ids)))
+    trainees = [r["trainee_id"] for r in conn.execute(TRAINEES_SQL)]
+    return {
+        "rates": run(rates_sql, list(cardiac_ids)),
+        "missed_lines": run(MISSED_SQL, []),
+        "recent": run(RECENT_SQL, []),
+        "weakest": {"source": f"store/repo.py weakest_cue(trainee_id): the trap missed most in the last "
+                              f"{MEMORY_WINDOW} scored calls, ties to the most recent. Trainees: {TRAINEES_SQL}",
+                    "rows": [{"trainee_id": t, "weakest_trap": weakest_cue(conn, t)} for t in trainees]},
+    }
