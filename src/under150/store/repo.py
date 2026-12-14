@@ -1,18 +1,259 @@
-"""SQLite store (DECISIONS D6). Schema follows docs/ARCHITECTURE.md section 2."""
+"""SQLite store (DECISIONS D6). Schema follows docs/ARCHITECTURE.md section 2.
+
+Raw phone numbers are never stored: the trainee id is domain.identity.trainee_id (a salted hash).
+The call id doubles as the report id: a random 16-character URL-safe token, the only key to a report.
+"""
 from __future__ import annotations
 
+import json
+import secrets
 import sqlite3
+from collections import Counter
+
+from under150.domain.models import (
+    COMPRESSION_TARGET_MS, RECOGNITION_TARGET_MS, FeedbackItem, Intervals, ProtocolEvent, Utterance,
+)
+from under150.domain.safety import NOT_A_PROTOCOL
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS trainees (
+  id TEXT PRIMARY KEY,
+  first_seen TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS calls (
+  id TEXT PRIMARY KEY,
+  trainee_id TEXT REFERENCES trainees(id),
+  call_sid TEXT,
+  scenario_id TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'dial_in',
+  recognition_ms INTEGER,
+  first_compression_ms INTEGER,
+  end_reason TEXT,
+  recording_sid TEXT,
+  started_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS calls_by_sid ON calls(call_sid);
+CREATE INDEX IF NOT EXISTS calls_by_trainee ON calls(trainee_id, started_at);
+CREATE TABLE IF NOT EXISTS utterances (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  call_id TEXT NOT NULL REFERENCES calls(id),
+  speaker TEXT NOT NULL,
+  t_ms INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  heard_text TEXT,
+  guard_hit TEXT
+);
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  call_id TEXT NOT NULL REFERENCES calls(id),
+  type TEXT NOT NULL,
+  t_ms INTEGER NOT NULL,
+  utterance TEXT NOT NULL,
+  detector TEXT NOT NULL,
+  rule_id TEXT
+);
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  call_id TEXT NOT NULL REFERENCES calls(id),
+  kind TEXT NOT NULL,
+  message TEXT,
+  protocol_line_id TEXT,
+  quoted_line TEXT,
+  evidence_t_ms INTEGER,
+  evidence_text TEXT,
+  trap TEXT
+);
+CREATE TABLE IF NOT EXISTS contests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  call_id TEXT NOT NULL REFERENCES calls(id),
+  event_id INTEGER REFERENCES events(id),
+  event_index INTEGER,
+  note TEXT NOT NULL,
+  at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS protocol_cards (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  csv TEXT NOT NULL,
+  mapping_confirmed INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS protocol_lines (
+  card_id TEXT NOT NULL REFERENCES protocol_cards(id),
+  line_id TEXT NOT NULL,
+  text TEXT NOT NULL,
+  event TEXT,
+  PRIMARY KEY (card_id, line_id)
+);
+"""
+MEMORY_WINDOW = 5
 
 
 def connect(path: str) -> sqlite3.Connection:
-    raise NotImplementedError("Phase 1: create tables trainees, calls, utterances, events, feedback, contests")
+    conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)  # autocommit
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    if path != ":memory:":
+        conn.execute("PRAGMA journal_mode = WAL")
+    conn.executescript(SCHEMA)
+    return conn
+
+
+def new_call_id() -> str:
+    return secrets.token_urlsafe(12)   # 16 characters
+
+
+def ensure_trainee(conn: sqlite3.Connection, trainee_id: str) -> None:
+    if not trainee_id.startswith("t_"):
+        raise ValueError("trainee id must be the salted hash from domain.identity, never a phone number")
+    conn.execute("INSERT OR IGNORE INTO trainees(id) VALUES (?)", (trainee_id,))
+
+
+def create_call(conn: sqlite3.Connection, scenario_id: str, kind: str = "dial_in", trainee_id: str | None = None,
+                call_sid: str | None = None, call_id: str | None = None) -> str:
+    if trainee_id:
+        ensure_trainee(conn, trainee_id)
+    call_id = call_id or new_call_id()
+    conn.execute("INSERT INTO calls(id, trainee_id, call_sid, scenario_id, kind) VALUES (?, ?, ?, ?, ?)",
+                 (call_id, trainee_id, call_sid, scenario_id, kind))
+    return call_id
+
+
+def call_by_sid(conn: sqlite3.Connection, call_sid: str) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM calls WHERE call_sid = ? ORDER BY started_at DESC LIMIT 1",
+                        (call_sid,)).fetchone()
+
+
+def get_call(conn: sqlite3.Connection, call_id: str) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM calls WHERE id = ?", (call_id,)).fetchone()
 
 
 def save_utterance(conn: sqlite3.Connection, call_id: str, speaker: str, t_ms: int, text: str,
-                   heard_text: str | None = None) -> None:
-    raise NotImplementedError("Phase 1")
+                   heard_text: str | None = None, guard_hit: str | None = None) -> None:
+    conn.execute("INSERT INTO utterances(call_id, speaker, t_ms, text, heard_text, guard_hit) VALUES (?,?,?,?,?,?)",
+                 (call_id, speaker, t_ms, text, heard_text, guard_hit))
+
+
+def save_events(conn: sqlite3.Connection, call_id: str, events: list[ProtocolEvent]) -> None:
+    conn.executemany("INSERT INTO events(call_id, type, t_ms, utterance, detector, rule_id) VALUES (?,?,?,?,?,?)",
+                     [(call_id, e.type.value, e.t_ms, e.utterance, e.detector.value, e.rule_id) for e in events])
+
+
+def save_feedback(conn: sqlite3.Connection, call_id: str,
+                  items: list[tuple[FeedbackItem, str | None]] | list[FeedbackItem]) -> None:
+    rows = []
+    for it in items:
+        f, trap = it if isinstance(it, tuple) else (it, None)
+        rows.append((call_id, f.kind, f.message, f.protocol_line_id, f.quoted_line, f.evidence_t_ms,
+                     f.evidence_text, trap))
+    conn.executemany("INSERT INTO feedback(call_id, kind, message, protocol_line_id, quoted_line, evidence_t_ms, "
+                     "evidence_text, trap) VALUES (?,?,?,?,?,?,?,?)", rows)
+
+
+def finish_call(conn: sqlite3.Connection, call_id: str, intervals: Intervals, end_reason: str,
+                recording_sid: str | None = None) -> None:
+    conn.execute("UPDATE calls SET recognition_ms = ?, first_compression_ms = ?, end_reason = ?, "
+                 "recording_sid = COALESCE(?, recording_sid) WHERE id = ?",
+                 (intervals.recognition_ms, intervals.first_compression_ms, end_reason, recording_sid, call_id))
+
+
+def load_events(conn: sqlite3.Connection, call_id: str) -> list[ProtocolEvent]:
+    rows = conn.execute("SELECT * FROM events WHERE call_id = ? ORDER BY t_ms, id", (call_id,)).fetchall()
+    return [ProtocolEvent(type=r["type"], t_ms=r["t_ms"], utterance=r["utterance"], detector=r["detector"],
+                          rule_id=r["rule_id"]) for r in rows]
+
+
+def load_report(conn: sqlite3.Connection, call_id: str) -> dict | None:
+    """The report payload in docs/API_CONTRACT.md. No phone numbers, no Twilio ids."""
+    call = get_call(conn, call_id)
+    if call is None:
+        return None
+    timeline = [Utterance(speaker=r["speaker"], t_ms=r["t_ms"], text=r["text"], heard_text=r["heard_text"])
+                for r in conn.execute("SELECT * FROM utterances WHERE call_id = ? ORDER BY t_ms, id", (call_id,))]
+    feedback = [FeedbackItem(kind=r["kind"], message=r["message"] or "", protocol_line_id=r["protocol_line_id"],
+                             quoted_line=r["quoted_line"], evidence_t_ms=r["evidence_t_ms"],
+                             evidence_text=r["evidence_text"])
+                for r in conn.execute("SELECT * FROM feedback WHERE call_id = ? AND protocol_line_id IS NOT NULL "
+                                      "ORDER BY id", (call_id,))]
+    return {
+        "call_id": call_id,
+        "scenario_id": call["scenario_id"],
+        "kind": call["kind"],
+        "end_reason": call["end_reason"],
+        "intervals": {"recognition_ms": call["recognition_ms"], "first_compression_ms": call["first_compression_ms"]},
+        "targets": {"recognition_ms": RECOGNITION_TARGET_MS, "first_compression_ms": COMPRESSION_TARGET_MS},
+        "timeline": [u.model_dump() for u in timeline],
+        "events": [e.model_dump() for e in load_events(conn, call_id)],
+        "feedback": [f.model_dump() for f in feedback],
+        "recording_url": f"/api/report/{call_id}/audio" if call["recording_sid"] or call["call_sid"] else None,
+        "note": NOT_A_PROTOCOL,
+        "training_only": True,
+    }
+
+
+def save_contest(conn: sqlite3.Connection, call_id: str, event_index: int, note: str) -> dict:
+    """A trainer marks a detected event wrong. Returns the eval case it becomes (red-first loop)."""
+    events = conn.execute("SELECT * FROM events WHERE call_id = ? ORDER BY t_ms, id", (call_id,)).fetchall()
+    if not 0 <= event_index < len(events):
+        raise IndexError("no such event on this call")
+    ev = events[event_index]
+    conn.execute("INSERT INTO contests(call_id, event_id, event_index, note) VALUES (?,?,?,?)",
+                 (call_id, ev["id"], event_index, note))
+    return {"utterance": ev["utterance"], "contested_event": ev["type"], "detector": ev["detector"],
+            "rule_id": ev["rule_id"], "note": note}
+
+
+def contests_as_eval_cases(conn: sqlite3.Connection) -> list[str]:
+    """JSONL lines for evals/: each contested event becomes a case to relabel."""
+    rows = conn.execute("SELECT c.note, e.type, e.utterance, e.rule_id FROM contests c "
+                        "JOIN events e ON e.id = c.event_id ORDER BY c.id").fetchall()
+    return [json.dumps({"text": r["utterance"], "contested_event": r["type"], "rule_id": r["rule_id"],
+                        "note": r["note"], "needs_label": True}) for r in rows]
 
 
 def weakest_cue(conn: sqlite3.Connection, trainee_id: str) -> str | None:
-    """The trap this trainee missed most often in their last 5 calls (US10 memory)."""
-    raise NotImplementedError("Phase 5 (nice-to-have)")
+    """The trap this trainee missed most often in their last 5 calls (US10 memory).
+    Ties go to the trap missed most recently."""
+    calls = [r["id"] for r in conn.execute(
+        "SELECT id FROM calls WHERE trainee_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?",
+        (trainee_id, MEMORY_WINDOW))]
+    if not calls:
+        return None
+    counts: Counter[str] = Counter()
+    last_seen: dict[str, int] = {}
+    for rank, cid in enumerate(calls):           # rank 0 is the newest call
+        for r in conn.execute("SELECT trap FROM feedback WHERE call_id = ? AND trap IS NOT NULL "
+                              "AND kind IN ('missed', 'late', 'note')", (cid,)):
+            counts[r["trap"]] += 1
+            last_seen.setdefault(r["trap"], rank)
+    if not counts:
+        return None
+    return max(counts, key=lambda t: (counts[t], -last_seen[t]))
+
+
+def save_card(conn: sqlite3.Connection, name: str, csv_text: str, lines: list) -> str:
+    """Store an uploaded card. Every line starts UNCONFIRMED (event NULL): uploaded event values are
+    not trusted until the trainer confirms them (D5)."""
+    card_id = secrets.token_urlsafe(8)
+    conn.execute("INSERT INTO protocol_cards(id, name, csv) VALUES (?, ?, ?)", (card_id, name, csv_text))
+    conn.executemany("INSERT INTO protocol_lines(card_id, line_id, text, event) VALUES (?, ?, ?, NULL)",
+                     [(card_id, ln.line_id, ln.text) for ln in lines])
+    return card_id
+
+
+def get_card(conn: sqlite3.Connection, card_id: str) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM protocol_cards WHERE id = ?", (card_id,)).fetchone()
+
+
+def confirm_card(conn: sqlite3.Connection, card_id: str, confirmed: dict) -> None:
+    """confirmed: {line_id: ProtocolLine with its confirmed event}. Replaces any earlier mapping."""
+    conn.execute("UPDATE protocol_lines SET event = NULL WHERE card_id = ?", (card_id,))
+    conn.executemany("UPDATE protocol_lines SET event = ? WHERE card_id = ? AND line_id = ?",
+                     [(ln.event, card_id, lid) for lid, ln in confirmed.items()])
+    conn.execute("UPDATE protocol_cards SET mapping_confirmed = 1 WHERE id = ?", (card_id,))
+
+
+def confirmed_lines(conn: sqlite3.Connection, card_id: str) -> dict[str, str]:
+    """{line_id: event} for confirmed lines only."""
+    return {r["line_id"]: r["event"] for r in conn.execute(
+        "SELECT line_id, event FROM protocol_lines WHERE card_id = ? AND event IS NOT NULL", (card_id,))}

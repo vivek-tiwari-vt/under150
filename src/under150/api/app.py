@@ -1,17 +1,102 @@
 """FastAPI routes only. Business logic lives in domain/. See docs/API_CONTRACT.md."""
 from __future__ import annotations
 
+import contextlib
+import functools
+import hmac
+import itertools
+import json
+import logging
+import sqlite3
+import time
+from collections import defaultdict, deque
 from pathlib import Path
 
 from fastapi import FastAPI, Request, WebSocket
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from under150.domain.safety import NOT_A_PROTOCOL
-from under150.domain.scenario import SCENARIOS, load_scenario
+from under150 import config
+from under150.adapters.llm.caller import caller_reply
+from under150.api import sim
+from under150.adapters.twilio import signature, twiml
+from under150.adapters.twilio.voice import TwilioVoice
+from under150.domain.citations import apply_mapping, suggest_mapping
+from under150.domain.clock import compute_intervals
+from under150.domain.debrief import tagged_feedback, voice_debrief
+from under150.domain.identity import trainee_id
+from under150.domain.models import CallType
+from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
+from under150.domain.protocol import card_path, load_card, parse_card
+from under150.domain.safety import NOT_A_PROTOCOL, validate_ring_target
+from under150.domain.scenario import SCENARIOS, initial_state, load_scenario, reveal_times
+from under150.domain.session import CallSession
+from under150.store import repo
 
+log = logging.getLogger("under150")
 app = FastAPI(title="Under150 training line")
 WEB = Path(__file__).resolve().parents[3] / "web"
+CALL_KINDS = frozenset({"dial_in", "ring_me", "harness"})
+_rotation = itertools.count()
+XML = "text/xml"
+RING_LIMIT, RING_WINDOW_S = 3, 600
+_ring_log: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _rate_limited(key: str, now: float) -> bool:
+    """3 calls per 10 minutes per access code (DECISIONS D10). Records the call when allowed."""
+    q = _ring_log[key]
+    while q and now - q[0] >= RING_WINDOW_S:
+        q.popleft()
+    if len(q) >= RING_LIMIT:
+        return True
+    q.append(now)
+    return False
+
+
+def _public_url(settings: config.Settings, request: Request) -> str:
+    """The URL Twilio signed: our public base plus the path and query Twilio called."""
+    base = (settings.public_base_url or str(request.base_url)).rstrip("/")
+    q = request.url.query
+    return f"{base}{request.url.path}" + (f"?{q}" if q else "")
+
+
+def _ws_url(settings: config.Settings) -> str:
+    if settings.public_ws_url:
+        return settings.public_ws_url
+    return settings.public_base_url.rstrip("/").replace("https://", "wss://", 1) + "/ws/relay"
+
+
+@functools.cache
+def _db(path: str) -> sqlite3.Connection:
+    return repo.connect(path)
+
+
+def db() -> sqlite3.Connection:
+    return _db(config.load().database_path)
+
+
+def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str) -> str:
+    """Score a finished call from its stored events, save the feedback, return the spoken debrief."""
+    call = repo.get_call(conn, call_id)
+    s = load_scenario(call["scenario_id"])
+    events = repo.load_events(conn, call_id)
+    iv = compute_intervals([e for e in events if e.detector.value != "llm"], s.compressions_require)
+    tagged = tagged_feedback(s, events, iv, load_card(card_path(s.call_type.value)))
+    conn.execute("DELETE FROM feedback WHERE call_id = ?", (call_id,))   # idempotent if Twilio retries
+    repo.save_feedback(conn, call_id, tagged)
+    repo.finish_call(conn, call_id, iv, end_reason)
+    return voice_debrief(iv, [f for f, _ in tagged], timed=s.call_type is CallType.CARDIAC_ARREST)
+
+
+async def _signed_form(request: Request, settings: config.Settings) -> dict[str, str] | None:
+    """Form params when X-Twilio-Signature is valid, else None. Bodies are never logged."""
+    form = {k: str(v) for k, v in (await request.form()).items()}
+    if signature.validate(settings.twilio_auth_token, _public_url(settings, request), form,
+                          request.headers.get("X-Twilio-Signature")):
+        return form
+    log.warning("refused unsigned request to %s", request.url.path)
+    return None
 
 
 @app.get("/healthz")
@@ -23,14 +108,56 @@ def healthz() -> dict:
 async def twiml_voice(request: Request) -> Response:
     """Twilio Voice URL. Validate X-Twilio-Signature, pick a scenario (memory or rotation),
     return adapters.twilio.twiml.scenario_twiml(...) with Parameters scenario_id, call_kind."""
-    raise NotImplementedError("Phase 1: US1")
+    settings = config.load()
+    form = await _signed_form(request, settings)
+    if form is None:
+        return Response(status_code=403)
+    kind = request.query_params.get("kind", "dial_in")
+    kind = kind if kind in CALL_KINDS else "dial_in"
+    # The trainee's phone: From on a dial-in, To on a Ring me call. Hashed at once, never stored raw.
+    phone = form.get("To" if kind == "ring_me" else "From", "")
+    tid = trainee_id(settings.server_salt, phone) if settings.server_salt and phone else None
+    conn = db()
+    weakest = repo.weakest_cue(conn, tid) if tid else None
+    traps = {sid: load_scenario(sid).traps for sid in DEFAULT_ROTATION} if weakest else None
+    scenario_id = pick_scenario(next(_rotation), weakest_trap=weakest, traps_by_scenario=traps)
+    repo.create_call(conn, scenario_id, kind, tid, form.get("CallSid") or None)
+    params = {"scenario_id": scenario_id, "call_kind": kind}
+    base = settings.public_base_url.rstrip("/")
+    try:
+        body = twiml.scenario_twiml(_ws_url(settings), f"{base}/twiml/after", params,
+                                    voice=settings.caller_voice_id or None, tts_provider=settings.tts_provider,
+                                    transcription_provider=settings.transcription_provider)
+    except ValueError:
+        log.error("PUBLIC_WS_URL or PUBLIC_BASE_URL is not a wss/https URL")
+        body = twiml.say_and_hangup("The training line is not set up yet. Please try again later.")
+    return Response(content=body, media_type=XML)
 
 
 @app.post("/twiml/after")
 async def twiml_after(request: Request) -> Response:
     """<Connect action> URL: runs when the relay session ends (HandoffData, SessionStatus).
     Return <Say> voice debrief then <Hangup/>. If the session ended for break_character, just hang up."""
-    raise NotImplementedError("Phase 3: US6")
+    settings = config.load()
+    form = await _signed_form(request, settings)
+    if form is None:
+        return Response(status_code=403)
+    try:
+        reason = str(json.loads(form.get("HandoffData") or "{}").get("reason", ""))
+    except (ValueError, AttributeError):
+        reason = ""
+    status = form.get("SessionStatus", "")
+    hangup = '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>'
+    if reason == "break_character":
+        return Response(content=hangup, media_type=XML)
+    conn = db()
+    call = repo.call_by_sid(conn, form.get("CallSid", ""))
+    if call is None:
+        log.warning("no stored call for this CallSid; plain goodbye")
+        return Response(content=twiml.say_and_hangup(f"Scenario over. {NOT_A_PROTOCOL}"), media_type=XML)
+    end_reason = reason or ("failed" if status == "failed" else "hangup")
+    text = close_call(conn, call["id"], end_reason)
+    return Response(content=twiml.say_and_hangup(text), media_type=XML)
 
 
 @app.websocket("/ws/relay")
@@ -57,24 +184,264 @@ def scenarios() -> list[dict]:
 @app.post("/api/ring-me")
 async def ring_me(payload: dict) -> dict:
     """{to, access_code} -> places an outbound call. Access code + allowlist + rate limit."""
-    raise NotImplementedError("Phase 3: US2")
+    settings = config.load()
+    code = str(payload.get("access_code", ""))
+    if not settings.ring_me_access_code or not hmac.compare_digest(code.encode(), settings.ring_me_access_code.encode()):
+        return JSONResponse({"error": "wrong access code"}, status_code=403)
+    try:
+        to = validate_ring_target(str(payload.get("to", "")), set(settings.ring_me_allowlist) or None)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    if _rate_limited(code, time.monotonic()):
+        return JSONResponse({"error": "rate limited: 3 calls per 10 minutes"}, status_code=429)
+    voice = TwilioVoice(settings.twilio_account_sid, settings.twilio_auth_token, settings.twilio_phone_number)
+    try:
+        sid = await voice.ring(to, f"{settings.public_base_url.rstrip('/')}/twiml/voice?kind=ring_me")
+    except Exception:   # noqa: BLE001  never echo Twilio's error body to the page
+        log.exception("ring me failed")
+        return JSONResponse({"error": "the call could not be placed"}, status_code=502)
+    finally:
+        await voice.aclose()
+    return {"ok": True, "call_sid_suffix": sid[-4:]}
+
+
+SIM_BADGE = "Simulator, not a phone call"
+MAX_TURN_CHARS = 500
+MAX_HEARD_CHARS = 2000   # a caller turn (filler plus line) is far shorter
+SCENARIO_IDS = frozenset(f.stem for f in SCENARIOS.glob("*.json"))
+
+
+def _bad(msg: str, status: int = 400) -> JSONResponse:
+    return JSONResponse({"error": msg}, status_code=status)
+
+
+def _ms(v: object) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+
+def _new_sim(session_id: str, scenario_id: str, call_id: str) -> sim.SimCall | None:
+    """A practice call on the real engine. seed=call id, so two calls sound different."""
+    s = load_scenario(scenario_id)
+    session = CallSession(scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s),
+                          seed=call_id)
+    call = sim.SimCall(session=session, call_id=call_id)
+    return call if sim.add(session_id, call, time.monotonic()) else None
+
+
+@app.post("/api/sim/start")
+async def sim_start(payload: dict):
+    """{scenario_id} -> a new practice call. The session id is also the report id."""
+    scenario_id = payload.get("scenario_id")
+    if scenario_id not in SCENARIO_IDS:   # also keeps a crafted id out of the scenario file path
+        return _bad("no such scenario")
+    call_id = repo.new_call_id()
+    call = _new_sim(call_id, scenario_id, call_id)
+    if call is None:
+        return _bad("too many practice calls right now, try again in a few minutes", 503)
+    s = call.session.scenario
+    return {"session_id": call_id, "badge": SIM_BADGE, "scenario_id": s.id, "panic": call.session.state.panic,
+            "caller": {"name": s.caller.name, "relation": s.caller.relation}, "hidden_facts": len(s.facts)}
+
+
+async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None):
+    """One trainee turn: a "turn" frame (events, clock, facts released) at once, then each "say" chunk
+    of the caller's reply (filler first), then "done". If the browser drops the stream (the trainee cut
+    in), the reply's own cleanup stores what was generated; heard_text arrives with the next turn."""
+    async with call.lock:
+        call.cut_in.clear()
+        ses = call.session
+        t_ms = call.last_t_ms = max(t_ms, call.last_t_ms + 1)   # one turn, one moment: reveal_times groups by t_ms
+        if heard is not None:
+            ses.on_interrupt(heard, t_ms)   # the last caller line: the trainee heard only this part
+        before = len(ses.events)
+        a = ses.on_prompt(text, t_ms)
+        iv = compute_intervals(ses.events, ses.scenario.compressions_require)
+        yield {"type": "turn", "badge": SIM_BADGE, "ended": a.kind == "end",
+               "end": {"reason": a.reason, "say": a.say} if a.kind == "end" else None,
+               "events": [{"type": e.type.value, "t_ms": e.t_ms, "rule_id": e.rule_id} for e in ses.events[before:]],
+               "clock": iv.model_dump(), "panic": ses.state.panic, "compressing": ses.state.compressing,
+               "released": [{"id": f.id, "label": f.text} for f in ses.scenario.facts
+                            if f.text in a.released_facts]}
+        said: list[str] = []
+        if a.kind == "speak":
+            async with contextlib.aclosing(caller_reply(ses, a, t_ms, config.load())) as reply:
+                async for chunk in sim.until(reply, call.cut_in):
+                    said.append(chunk)
+                    yield {"type": "say", "text": chunk}
+        yield {"type": "done", "caller": " ".join(said)}
 
 
 @app.post("/api/sim/turn")
-async def sim_turn(payload: dict) -> dict:
-    """Browser simulator, same engine, no Twilio: {session_id, text, t_ms} -> {caller, events, clock}."""
-    raise NotImplementedError("Phase 4: US9")
+async def sim_turn(payload: dict, request: Request):
+    """Browser practice call, same engine, no Twilio: {session_id, text, t_ms, heard_text?} ->
+    JSON per docs/API_CONTRACT.md, or NDJSON frames with Accept: application/x-ndjson."""
+    sid, text, t_ms, heard = (payload.get(k) for k in ("session_id", "text", "t_ms", "heard_text"))
+    if not (isinstance(sid, str) and isinstance(text, str) and 0 < len(text.strip()) <= MAX_TURN_CHARS
+            and _ms(t_ms) and (heard is None or (isinstance(heard, str) and len(heard) <= MAX_HEARD_CHARS))):
+        return _bad(f"send {{session_id, text under {MAX_TURN_CHARS} characters, t_ms >= 0}}")
+    call = sim.SESSIONS.get(sid)
+    if call is None:   # no /start: the contract allows a session named by the client with its scenario
+        if payload.get("scenario_id") not in SCENARIO_IDS:
+            return _bad("no such practice call", 404)
+        call = _new_sim(sid, payload["scenario_id"], repo.new_call_id())
+        if call is None:
+            return _bad("too many practice calls right now, try again in a few minutes", 503)
+    if call.rate_limited(time.monotonic()):
+        return _bad(f"slow down: {sim.TURNS_PER_MIN} turns a minute", 429)
+    call.interrupt()   # a reply still being made for the last line stops now
+    frames = _sim_frames(call, text.strip(), t_ms, heard)
+    if "application/x-ndjson" in request.headers.get("accept", ""):
+        return StreamingResponse((json.dumps(f) + "\n" async for f in frames), media_type="application/x-ndjson")
+    out: dict = {}
+    async for f in frames:
+        if f["type"] != "say":
+            out.update(f)
+    out.pop("type")
+    return out
+
+
+@app.post("/api/sim/end")
+async def sim_end(payload: dict):
+    """{session_id, t_ms, heard_text?} -> stores the call, scores it, returns the report id and the
+    spoken debrief. A break_character end gets no scorecard."""
+    sid, t_ms, heard = payload.get("session_id"), payload.get("t_ms"), payload.get("heard_text")
+    call = sim.SESSIONS.get(sid) if isinstance(sid, str) else None
+    if call is None:
+        return _bad("no such practice call", 404)
+    call.interrupt()
+    async with call.lock:
+        if sim.SESSIONS.get(sid) is not call:   # a second /end waited on the lock: the first one stored it
+            return _bad("no such practice call", 404)
+        ses = call.session
+        t = max(t_ms if _ms(t_ms) else 0, call.last_t_ms)
+        if isinstance(heard, str) and len(heard) <= MAX_HEARD_CHARS and not ses.ended:
+            ses.on_interrupt(heard, t)
+        ses.tick(t)                       # past 6 minutes the call ended on max_duration
+        ses.on_dtmf("*", t)               # otherwise the trainee hung up (star or the End button)
+        sim.SESSIONS.pop(sid, None)
+        conn = db()
+        cid = repo.create_call(conn, ses.scenario.id, "simulator", call_id=call.call_id)
+        for u in ses.transcript:
+            repo.save_utterance(conn, cid, u.speaker.value, u.t_ms, u.text, u.heard_text)
+        repo.save_events(conn, cid, ses.events)
+        if ses.ended == "break_character":
+            repo.finish_call(conn, cid, compute_intervals(ses.events, ses.scenario.compressions_require), ses.ended)
+            return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None}
+        debrief = close_call(conn, cid, ses.ended)
+    return {"badge": SIM_BADGE, "report_id": cid, "reason": ses.ended, "debrief": debrief}
 
 
 @app.get("/api/report/{call_id}")
-async def report(call_id: str) -> dict:
-    raise NotImplementedError("Phase 3: US6")
+async def report(call_id: str):
+    """The report payload (docs/API_CONTRACT.md). The 16-character call id is the only key."""
+    conn = db()
+    r = repo.load_report(conn, call_id)
+    if r is None:
+        return JSONResponse({"error": "no such report"}, status_code=404)
+    s = load_scenario(r["scenario_id"])
+    when = reveal_times(s, [e for e in repo.load_events(conn, call_id) if e.detector.value != "llm"])
+    r["facts"] = [{"id": f.id, "text": f.text, "revealed_ms": when[f.id]} for f in s.facts]
+    return r
+
+
+@app.get("/api/report/{call_id}/audio")
+async def report_audio(call_id: str):
+    """The Twilio recording, streamed through our server. Credentials never reach the page."""
+    call = repo.get_call(db(), call_id)
+    settings = config.load()
+    if call is None or not call["call_sid"] or not settings.twilio_account_sid:
+        return JSONResponse({"error": "no recording"}, status_code=404)
+    voice = TwilioVoice(settings.twilio_account_sid, settings.twilio_auth_token, settings.twilio_phone_number)
+    try:
+        media = await voice.recording_url(call["call_sid"])
+    except Exception:   # noqa: BLE001
+        log.exception("recording lookup failed")
+        media = None
+    if media is None:
+        await voice.aclose()
+        return JSONResponse({"error": "no recording"}, status_code=404)
+
+    async def body():
+        try:
+            async for chunk in voice.stream(media):
+                yield chunk
+        finally:
+            await voice.aclose()
+
+    return StreamingResponse(body(), media_type="audio/mpeg", headers={"Cache-Control": "private, no-store"})
 
 
 @app.post("/api/report/{call_id}/contest")
-async def contest(call_id: str, payload: dict) -> dict:
-    """Trainer marks a detected event wrong. Logged; becomes an eval case (red-first loop)."""
-    raise NotImplementedError("Phase 4")
+async def contest(call_id: str, payload: dict):
+    """Trainer marks a detected event wrong. Logged; becomes an eval case (red-first loop):
+    uv run python scripts/export_contests.py >> evals/contested_cases.jsonl"""
+    conn = db()
+    if repo.get_call(conn, call_id) is None:
+        return JSONResponse({"error": "no such report"}, status_code=404)
+    idx, note = payload.get("event_index"), payload.get("note", "")
+    if not isinstance(idx, int) or isinstance(idx, bool) or not isinstance(note, str) or len(note) > 500:
+        return JSONResponse({"error": "send {event_index: int, note: text under 500 characters}"}, status_code=400)
+    try:
+        repo.save_contest(conn, call_id, idx, note.strip() or "contested without a note")
+    except IndexError:
+        return JSONResponse({"error": "no such event on this call"}, status_code=400)
+    return {"ok": True}
+
+
+MAX_CARD_BYTES, MAX_CARD_LINES = 64_000, 200
+
+
+@app.post("/api/cards")
+async def upload_card(request: Request, name: str = "Uploaded card"):
+    """Body: CSV text (line_id,step,text,event,source). Parsed as data only; every line starts
+    unconfirmed and gets a BM25 suggestion. Nothing is cited until POST /api/cards/{id}/confirm."""
+    raw = await request.body()
+    if len(raw) > MAX_CARD_BYTES:
+        return JSONResponse({"error": "card too large"}, status_code=413)
+    try:
+        text = raw.decode("utf-8-sig")
+        lines = parse_card(text)
+    except (UnicodeDecodeError, ValueError, TypeError) as e:
+        return JSONResponse({"error": f"not a protocol card: {str(e).splitlines()[0][:120]}"}, status_code=400)
+    if len(lines) > MAX_CARD_LINES:
+        return JSONResponse({"error": "too many lines"}, status_code=413)
+    card_id = repo.save_card(db(), name[:80], text, lines)
+    return {"card_id": card_id, "lines": len(lines), "suggestions": suggest_mapping(lines)}
+
+
+@app.post("/api/cards/{card_id}/confirm")
+async def confirm_card(card_id: str, payload: dict):
+    """{mapping: {line_id: event}}: the trainer's one-time confirmation."""
+    conn = db()
+    card = repo.get_card(conn, card_id)
+    if card is None:
+        return JSONResponse({"error": "no such card"}, status_code=404)
+    mapping = payload.get("mapping")
+    if not isinstance(mapping, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in mapping.items()):
+        return JSONResponse({"error": "mapping must be {line_id: event}"}, status_code=400)
+    try:
+        confirmed = apply_mapping(parse_card(card["csv"]), mapping)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    repo.confirm_card(conn, card_id, confirmed)
+    return {"ok": True, "confirmed": len(confirmed)}
+
+
+@app.get("/api/cards/{card_id}")
+async def get_card(card_id: str):
+    conn = db()
+    card = repo.get_card(conn, card_id)
+    if card is None:
+        return JSONResponse({"error": "no such card"}, status_code=404)
+    return {"card_id": card_id, "name": card["name"], "confirmed": repo.confirmed_lines(conn, card_id)}
+
+
+def uploaded_card(conn: sqlite3.Connection, card_id: str) -> dict:
+    """An uploaded card as the debrief sees it: confirmed lines only, so nothing else is ever cited."""
+    card = repo.get_card(conn, card_id)
+    if card is None:
+        raise KeyError(card_id)
+    return apply_mapping(parse_card(card["csv"]), repo.confirmed_lines(conn, card_id))
 
 
 if WEB.exists():

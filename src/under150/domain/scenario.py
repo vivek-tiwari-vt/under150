@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from under150.domain.models import CallerState, EventType, Fact, Scenario
+from under150.domain.models import CallerState, EventType, Fact, ProtocolEvent, Scenario
 
 SCENARIOS = Path(__file__).resolve().parents[3] / "data" / "scenarios"
 # A clear command calms the caller (PRD): a recognition or any instruction.
@@ -30,13 +30,16 @@ def step(s: Scenario, state: CallerState, events: list[EventType],
     Rules: a fact is released only by one of its revealed_by events; `repeat_needed` facts need the
     second ask; panic drops by 1 on a clear, confident command (a hedged one calms nobody), rises by 1
     after 2 turns with no protocol event; compressing becomes True only when every event in
-    compressions_require has been heard and the patient is on the floor (instructed_floor moves a patient off a bed)."""
+    compressions_require has been heard and the patient is on the floor (instructed_floor moves a patient off a bed;
+    a moved patient's "position" fact is then never said: "he's on the bed" would be wrong)."""
     st = state.model_copy(deep=True)
     heard = set(events)
     st.instructions_heard |= heard
     released: list[Fact] = []
+    if EventType.INSTRUCTED_FLOOR in heard and st.patient_position is not None:
+        st.patient_position = "floor"
     for f in s.facts:
-        if f.id in st.revealed or not heard.intersection(f.revealed_by):
+        if f.id in st.revealed or not heard.intersection(f.revealed_by) or (f.id == "position" and moved(s, st)):
             continue
         st.asks[f.id] = st.asks.get(f.id, 0) + 1
         if st.asks[f.id] >= (2 if f.repeat_needed else 1):
@@ -50,13 +53,27 @@ def step(s: Scenario, state: CallerState, events: list[EventType],
         st.quiet_turns += 1
         if st.quiet_turns >= 2:
             st.panic, st.quiet_turns = min(3, st.panic + 1), 0
-    if EventType.INSTRUCTED_FLOOR in heard and st.patient_position is not None:
-        st.patient_position = "floor"
     st.compressing = st.compressing or (bool(s.compressions_require) and st.patient_position == "floor"
                                         and set(s.compressions_require) <= st.instructions_heard)
     st.compress_turns += st.compressing
     return st, released
 
 
+def moved(s: Scenario, state: CallerState) -> bool:
+    """The trainee had the patient moved from where the scenario put them."""
+    return s.patient is not None and state.patient_position != s.patient.position
+
+
 def unrevealed_texts(s: Scenario, state: CallerState) -> list[str]:
     return [f.text for f in s.facts if f.id not in state.revealed]
+
+
+def reveal_times(s: Scenario, events: list[ProtocolEvent]) -> dict[str, int | None]:
+    """When each fact was released (fact id -> t_ms, None if never), by replaying `step` over the
+    stored events. One trainee turn's events share its t_ms, so grouping by t_ms rebuilds the turns."""
+    state, out = initial_state(s), dict.fromkeys((f.id for f in s.facts), None)
+    for t in sorted({e.t_ms for e in events}):
+        before = set(state.revealed)
+        state, _ = step(s, state, [e.type for e in events if e.t_ms == t])
+        out.update((fid, t) for fid in state.revealed - before)   # settled facts count too
+    return out
