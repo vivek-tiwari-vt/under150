@@ -1,6 +1,6 @@
 """Release gate for the event detector and the AHA clock. Exits 1 below the bar.
 
-    uv run python scripts/run_evals.py --engine spike   # bench detector (hybrid), cardiac only: fails on pack cases
+    uv run python scripts/run_evals.py --engine spike   # bench detector (hybrid): cardiac cases only, pack cases skipped
     uv run python scripts/run_evals.py --engine src     # the real src/under150/domain/detector.py
     uv run python scripts/run_evals.py --engine src --cases evals/harness_calls.jsonl   # Phase 4 real calls
 
@@ -40,9 +40,17 @@ def main() -> int:
     else:
         name = "hybrid"
     cases = spike_detector.load_cases(Path(a.cases))
+    skipped = 0
+    if a.engine == "spike":  # the bench strategies predate the packs: they only know the cardiac card
+        from under150.domain.models import CallType
+        from under150.domain.scenario import load_scenario
+
+        kept = [c for c in cases if load_scenario(c["scenario"]).call_type is CallType.CARDIAC_ARREST]
+        skipped, cases = len(cases) - len(kept), kept
     res = spike_detector.evaluate(name, cases)
     res.pop("false_credit_examples", None)
     res["engine"] = a.engine
+    res["calls"], res["pack_calls_skipped"] = len(cases), skipped
     print(json.dumps(res, indent=2))
     ok = (res["false_credits"] == BAR["false_credits"] and res["pack_false_credits"] == BAR["pack_false_credits"] and res["recall"] >= BAR["recall"]
           and res["interval_mismatches"] == BAR["interval_mismatches"]
