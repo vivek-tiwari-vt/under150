@@ -74,43 +74,15 @@ xml = scenario_twiml(ws_url=settings.public_ws_url, action_url=f"{settings.publi
 return Response(xml, media_type="text/xml")
 ```
 
-### The relay loop (Phase 1 shape)
-```python
-from fastapi import WebSocket, WebSocketDisconnect
-from under150.adapters.twilio.relay import Dtmf, Interrupt, Prompt, Setup, end, parse_inbound, text_token
+### The relay socket (built Dec 14, #7)
+`/ws/relay` in `api/app.py` validates `X-Twilio-Signature` over `PUBLIC_WS_URL` (bare URL, no params), then hands the socket to `adapters/twilio/relay.serve`:
+- `setup` starts the clock (D4) and loads the call row `/twiml/voice` stored for that `callSid` (its scenario wins over the `<Parameter>`); with no row it stores one.
+- `prompt` with `last=true` only (partials ignored): break-character check, detector, state machine, then the caller turn: the filler at once, then each guarded sentence (`adapters/llm/caller.caller_reply`), each as `text` with `last=false`, closed by an empty `text` with `last=true`.
+- `interrupt` stops the reply in flight and stores `utteranceUntilInterrupt` as `heard_text`. `dtmf` `*` ends with `handoffData` reason `trainee_ended`.
+- Before any `end` frame and again when the socket closes, the call is stored and scored, so the `<Connect action>` POST reads a complete call. A failed or silent call is not scored (`NOT_SCORED`) and is left out of trainee memory.
+- Bad JSON or unknown frames are logged and dropped. `RELAY_CAPTURE_DIR` saves one redacted frame per type for `tests/fixtures/live_samples/`.
 
-@app.websocket("/ws/relay")
-async def relay(ws: WebSocket):
-    if not validate(s.twilio_auth_token, s.public_ws_url, None, ws.headers.get("x-twilio-signature")):
-        await ws.close(code=1008); return
-    await ws.accept()
-    loop = asyncio.get_running_loop(); t0 = None; session = None
-    try:
-        while True:
-            frame = parse_inbound(await ws.receive_text())
-            now = int((loop.time() - t0) * 1000) if t0 else 0
-            if isinstance(frame, Setup):
-                t0 = loop.time(); session = new_session(frame.customParameters.get("scenario_id", "s1_gasping_bed"))
-            elif isinstance(frame, Prompt):
-                action = session.on_prompt(frame.voicePrompt, now)
-                if action.kind == "end":
-                    await ws.send_text(text_token(action.say, last=True, interruptible=False))
-                    await ws.send_text(end(action.reason)); continue
-                await ws.send_text(text_token(pick_filler(action.panic), last=False))
-                line = ""
-                async for tok in caller_tokens(system_prompt(session, action), history(session), frame.voicePrompt):
-                    line += tok
-                # guard the whole line before speaking it (see D3 note below)
-                safe = session.accept_caller_line(line, now)
-                await ws.send_text(text_token(safe, last=True))
-            elif isinstance(frame, Interrupt):
-                session.on_interrupt(frame.utteranceUntilInterrupt, now)
-            elif isinstance(frame, Dtmf):
-                if (a := session.on_dtmf(frame.digit, now)): await ws.send_text(end(a.reason))
-    except WebSocketDisconnect:
-        persist(session)
-```
-**Guard vs stream trade-off:** the caller-line guards need the whole line, so this shape streams the filler at once and sends the guarded line when the LLM finishes (about 0.9 s in the D3 simulation). If that feels slow on real calls, guard per sentence: buffer tokens to the first `.`, `!` or `?`, check, send, repeat. Never send unguarded tokens.
+Unverified until a live call: the bare-URL handshake signature; whether `end` right after the break-character `text` cuts that line off; the empty closing `text` token; `reportInputDuringAgentSpeech` defaults to `none` (changed May 2025), so a `*` pressed while the caller talks may only arrive after she stops.
 
 ### Ring me (Phase 3 shape)
 ```python

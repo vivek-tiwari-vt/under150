@@ -30,7 +30,7 @@ flowchart LR
 |---|---|---|---|
 | FastAPI app | `src/under150/api/app.py` | no | Routes only. Validates signatures, hands frames to the session |
 | Twilio signature | `src/under150/adapters/twilio/signature.py` | yes (HMAC only) | **Real.** Matched twilio-python 9.14.0 on 400/400 cases (D8) |
-| Relay frames | `src/under150/adapters/twilio/relay.py` | yes | **Real.** Pydantic models for verified frame fields; builders for `text`, `play`, `end` |
+| Relay frames | `src/under150/adapters/twilio/relay.py` | yes | **Real.** Pydantic models for verified frame fields; builders for `text`, `play`, `end`; `serve`, the `/ws/relay` loop (#7, tested with doc-shaped frames, not yet on a live call) |
 | TwiML | `src/under150/adapters/twilio/twiml.py` | yes | **Real.** Disclaimer before Connect; no Dial ever |
 | Outbound voice | `src/under150/adapters/twilio/voice.py` | no | Ring me and recordings. Stub (Phase 3) |
 | SMS | `src/under150/adapters/twilio/messaging.py` | no | Gated on A2P approval. Stub (Phase 5) |
