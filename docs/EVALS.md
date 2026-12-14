@@ -17,6 +17,7 @@ Why false credits and not misses are the hard bar: a missed event shows up on th
 ## Files
 - `evals/seed_cases.jsonl`: 64 labelled calls, 357 trainee turns (Dec 14): 15 cardiac arrest calls (s1 to s3), one good and one collision call per scenario pack (`ch-`, `st-`, `od-`, `fi-`, `dv-`), a cardiac cross-talk call (`pack-cross`) the turns a blind held-out set got wrong (`holdout-r1`, D2), and the turns blind sets A, B and C got wrong (`blindA-`, `blindB-`, `blindC-`, D17; these carry the caller's line in a `caller` field). Pack events are checked by `pack_false_credits` (bar 0) but stay unscored (D11). Fields: `id, scenario, script (good|slow|missed_gasp|negation), why, turns[{t_s, text, events[], caller?}]`. Includes speech-to-text misspellings (`s1-stt-noise`), negation (`s1-negation`, `s1-dont-move`), a question that is not recognition (`s1-question`), recognition shown only by a CPR instruction (`s1-implicit`), and two calls with no recognition at all.
 - `evals/citation_queries.jsonl` + `evals/alt_card_example.csv`: the citation spike (D5).
+- `evals/harness_scripts.jsonl`: 30 typed scripts (set D, D18) run offline through the simulator engine by `scripts/harness/run_harness.py`, table in `docs/HARNESS.md`. Not phone calls.
 - `evals/harness_calls.jsonl`: **to build in Phase 4.** 30 real calls placed by the trainee bot (`scripts/harness/bot_twiml.py`) from a second number: 10 good, 10 slow, 10 missed gasp. Same format, with `t_s` taken from real `prompt` arrival times. This is the held-out set.
 
 ## How to run

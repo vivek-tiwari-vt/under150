@@ -45,19 +45,21 @@ Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account wi
 | `scripts/bench/` | Detector, turn latency and citation spikes; signature cross-check |
 | `scripts/run_evals.py` | Release gate, exits 1 below the bar |
 | `scripts/harness/bot_twiml.py` | Trainee bot script generator for the Phase 4 harness |
+| `scripts/harness/run_harness.py` | Offline harness: 30 scripted calls (`evals/harness_scripts.jsonl`) through the simulator engine, writes `docs/HARNESS.md` |
 | `src/under150/` | `domain/` (pure: detector, clock, scenario state machine, session, debrief, citations, safety guards), `adapters/` (Twilio, LLM caller), `store/` (SQLite), `api/` (FastAPI routes, simulator). The ConversationRelay WebSocket is not built yet |
 | `web/` | Landing page with Ring me, the browser practice call, the report page |
 | `tests/` | One file per user story plus the safety, detector-pack, store and API tests |
 
 ## Eval numbers
-Run them yourself; each line is the command and what it printed on Dec 14, 2026.
+Run them yourself; each line is the command and what it printed on Dec 14, 2026. `uv run pytest -q`: 318 passed.
 
 | Command | Result |
 |---|---|
-| `uv run python scripts/run_evals.py --engine src` | **PASS**: 64 calls, 357 trainee turns, recall 0.997, precision 0.997, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
+| `uv run python scripts/run_evals.py --engine src` | **PASS**: 66 calls, 367 trainee turns, recall 0.997, precision 0.997, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
+| `uv run python scripts/harness/run_harness.py` (table in `docs/HARNESS.md`) | **PASS**, fitted (first blind run FAILED, D18): 30 scripted calls, 318 turns through the simulator engine, recall 1.0, precision 0.996, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s; cardiac recognition in 1:30 on 5 of 12 (good 4 of 4, slow 1 of 4, missed 0 of 4); median engine turn 0.5 ms. Typed scripts, not phone calls: no speech-to-text, LLM or voice |
 | `uv run python scripts/run_evals.py --engine spike` | **PASS** on the 16 cardiac calls the old bench strategies were built for (pack calls and calls with caller lines skipped) |
 
-The seed set is fitted: its blind-set turns were added after the rules were fixed against them, so 1.0 is a floor check, not proof. The honest numbers are the first runs on blind sets nobody tuned against, logged in `docs/DECISIONS.md` D17. On the last one the rules missed the bar, which is why pack checklists stay unscored. The real test is 30 harness calls placed from a second phone (Phase 4, not run).
+The seed set is fitted: its blind-set turns were added after the rules were fixed against them, so 1.0 is a floor check, not proof. The honest numbers are the first runs on blind sets nobody tuned against, logged in `docs/DECISIONS.md` D17. On the last one the rules missed the bar, which is why pack checklists stay unscored. The harness scripts (set D, labels not adjudicated) failed their first run on one lost first-compression time and one wrong callback tick on an overdose call, and are fitted now (D18). The real test is 30 harness calls placed from a second phone (#19's phone part, not run: no Twilio keys yet).
 
 **Not measured:** real ConversationRelay latency, STT accuracy on trainee speech, LLM time to first token.
 
