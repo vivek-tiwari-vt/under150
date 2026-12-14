@@ -25,3 +25,28 @@ def test_voice_debrief_reads_both_times_and_disclaimer(s1, card, make_event):
     text = voice_debrief(iv, build_feedback(s1, evs, iv, card))
     assert "1:52" in text and "2:31" in text and NOT_A_PROTOCOL in text
     assert len(text.split()) < 70  # under about 25 seconds spoken
+
+
+def test_fast_call_is_met_and_llm_events_earn_nothing(s1, card, make_event):
+    from under150.domain.models import Detector, ProtocolEvent
+    evs = [make_event(k, t) for k, t in [("asked_address", 2), ("asked_address", 6), ("asked_apartment", 9),
+                                         ("asked_conscious", 15), ("asked_breathing_normally", 20),
+                                         ("recognized_arrest", 30), ("instructed_floor", 40),
+                                         ("instructed_hands", 50), ("instructed_push", 60)]]
+    iv = compute_intervals(evs, s1.compressions_require)
+    fb = build_feedback(s1, evs, iv, card)
+    assert [f.kind for f in fb] == ["met", "met"]
+    llm = [ProtocolEvent(type=e.type, t_ms=e.t_ms, utterance=e.utterance, detector=Detector.LLM) for e in evs]
+    fb2 = build_feedback(s1, llm, iv, card)
+    assert sum(f.kind == "missed" for f in fb2) >= 5
+
+
+def test_pack_debrief_cites_its_own_card(make_event):
+    from under150.domain.protocol import card_path, load_card
+    from under150.domain.scenario import load_scenario
+    s = load_scenario("ch1_cant_speak_diner")
+    pack = load_card(card_path("choking"))
+    fb = build_feedback(s, [make_event("asked_address", 3)], compute_intervals([], []), pack)
+    assert fb and all(f.protocol_line_id.startswith("CH") and pack[f.protocol_line_id].text == f.quoted_line for f in fb)
+    text = voice_debrief(compute_intervals([], []), fb, timed=False)
+    assert "Recognition" not in text and NOT_A_PROTOCOL in text
