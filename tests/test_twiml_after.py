@@ -1,4 +1,4 @@
-"""Issue #9: /twiml/after speaks the cited debrief; a break_character end just hangs up."""
+"""Issue #9: /twiml/after speaks the cited debrief; a break_character end says the break line again, then hangs up (D19)."""
 import json
 
 import httpx
@@ -41,9 +41,15 @@ async def test_debrief_speaks_both_times(conn, make_event):
     assert len(repo.load_report(conn, cid)["feedback"]) == len(report["feedback"])   # retry is idempotent
 
 
-async def test_break_character_just_hangs_up(conn):
+async def test_break_character_says_the_break_line_then_hangs_up(conn):
+    """D19: the socket's break line may be cut off by its `end` frame, so the action URL says it again. No debrief."""
+    from xml.sax.saxutils import escape
+
+    from under150.domain.safety import BREAK_CHARACTER
+    cid = repo.create_call(conn, "s1_gasping_bed", call_sid="CA9")
     r = await _post({"CallSid": "CA9", "HandoffData": json.dumps({"reason": "break_character"})})
-    assert r.status_code == 200 and "<Say>" not in r.text and "<Hangup/>" in r.text
+    assert r.status_code == 200 and r.text.endswith(f"<Say>{escape(BREAK_CHARACTER)}</Say><Hangup/></Response>")
+    assert "Recognition" not in r.text and repo.load_report(conn, cid)["feedback"] == []
 
 
 async def test_unknown_call_and_bad_signature(conn):

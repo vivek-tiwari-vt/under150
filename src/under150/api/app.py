@@ -28,7 +28,7 @@ from under150.domain.identity import trainee_id
 from under150.domain.models import CallType, Intervals
 from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
 from under150.domain.protocol import card_path, load_card, parse_card
-from under150.domain.safety import NOT_A_PROTOCOL, validate_ring_target
+from under150.domain.safety import BREAK_CHARACTER, NOT_A_PROTOCOL, validate_ring_target
 from under150.domain.scenario import SCENARIOS, initial_state, load_scenario, reveal_times
 from under150.domain.session import CallSession
 from under150.store import repo
@@ -149,7 +149,7 @@ async def twiml_voice(request: Request) -> Response:
 @app.post("/twiml/after")
 async def twiml_after(request: Request) -> Response:
     """<Connect action> URL: runs when the relay session ends (HandoffData, SessionStatus).
-    Return <Say> voice debrief then <Hangup/>. If the session ended for break_character, just hang up."""
+    Return <Say> voice debrief then <Hangup/>. If the session ended for break_character, say BREAK_CHARACTER again and hang up, no debrief (D19)."""
     settings = config.load()
     form = await _signed_form(request, settings)
     if form is None:
@@ -159,9 +159,8 @@ async def twiml_after(request: Request) -> Response:
     except (ValueError, AttributeError):
         reason = ""
     status = form.get("SessionStatus", "")
-    hangup = '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>'
-    if reason == "break_character":
-        return Response(content=hangup, media_type=XML)
+    if reason == "break_character":   # the socket's line may have been cut off by its `end` frame (D19)
+        return Response(content=twiml.say_and_hangup(BREAK_CHARACTER), media_type=XML)
     conn = db()
     call = repo.call_by_sid(conn, form.get("CallSid", ""))
     if call is None:

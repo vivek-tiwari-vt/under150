@@ -40,7 +40,7 @@ Never sent: `sendDigits`.
 
 ### `POST /twiml/after` (form-encoded, `<Connect action>`)
 - Signed like `/twiml/voice`. Fields: `CallSid`, `SessionId`, `SessionStatus` (`ended`, `completed`, `failed`), `SessionDuration`, `HandoffData` (JSON string, when we ended it), `ErrorCode`, `ErrorMessage`.
-- Response: `<Response><Say>{voice debrief}</Say><Hangup/></Response>`. For `break_character`: `<Response><Hangup/></Response>`.
+- Response: `<Response><Say>{voice debrief}</Say><Hangup/></Response>`. For `break_character`: `<Response><Say>{BREAK_CHARACTER}</Say><Hangup/></Response>`, no debrief (D19).
 
 ## Our routes
 
