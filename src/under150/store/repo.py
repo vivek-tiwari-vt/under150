@@ -229,3 +229,31 @@ def weakest_cue(conn: sqlite3.Connection, trainee_id: str) -> str | None:
     if not counts:
         return None
     return max(counts, key=lambda t: (counts[t], -last_seen[t]))
+
+
+def save_card(conn: sqlite3.Connection, name: str, csv_text: str, lines: list) -> str:
+    """Store an uploaded card. Every line starts UNCONFIRMED (event NULL): uploaded event values are
+    not trusted until the trainer confirms them (D5)."""
+    card_id = secrets.token_urlsafe(8)
+    conn.execute("INSERT INTO protocol_cards(id, name, csv) VALUES (?, ?, ?)", (card_id, name, csv_text))
+    conn.executemany("INSERT INTO protocol_lines(card_id, line_id, text, event) VALUES (?, ?, ?, NULL)",
+                     [(card_id, ln.line_id, ln.text) for ln in lines])
+    return card_id
+
+
+def get_card(conn: sqlite3.Connection, card_id: str) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM protocol_cards WHERE id = ?", (card_id,)).fetchone()
+
+
+def confirm_card(conn: sqlite3.Connection, card_id: str, confirmed: dict) -> None:
+    """confirmed: {line_id: ProtocolLine with its confirmed event}. Replaces any earlier mapping."""
+    conn.execute("UPDATE protocol_lines SET event = NULL WHERE card_id = ?", (card_id,))
+    conn.executemany("UPDATE protocol_lines SET event = ? WHERE card_id = ? AND line_id = ?",
+                     [(ln.event, card_id, lid) for lid, ln in confirmed.items()])
+    conn.execute("UPDATE protocol_cards SET mapping_confirmed = 1 WHERE id = ?", (card_id,))
+
+
+def confirmed_lines(conn: sqlite3.Connection, card_id: str) -> dict[str, str]:
+    """{line_id: event} for confirmed lines only."""
+    return {r["line_id"]: r["event"] for r in conn.execute(
+        "SELECT line_id, event FROM protocol_lines WHERE card_id = ? AND event IS NOT NULL", (card_id,))}

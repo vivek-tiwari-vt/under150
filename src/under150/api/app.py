@@ -18,11 +18,12 @@ from fastapi.staticfiles import StaticFiles
 from under150 import config
 from under150.adapters.twilio import signature, twiml
 from under150.adapters.twilio.voice import TwilioVoice
+from under150.domain.citations import apply_mapping, suggest_mapping
 from under150.domain.clock import compute_intervals
 from under150.domain.debrief import tagged_feedback, voice_debrief
 from under150.domain.models import CallType
 from under150.domain.pick import pick_scenario
-from under150.domain.protocol import card_path, load_card
+from under150.domain.protocol import card_path, load_card, parse_card
 from under150.domain.safety import NOT_A_PROTOCOL, validate_ring_target
 from under150.domain.scenario import load_scenario
 from under150.store import repo
@@ -192,6 +193,62 @@ async def report(call_id: str) -> dict:
 async def contest(call_id: str, payload: dict) -> dict:
     """Trainer marks a detected event wrong. Logged; becomes an eval case (red-first loop)."""
     raise NotImplementedError("Phase 4")
+
+
+MAX_CARD_BYTES, MAX_CARD_LINES = 64_000, 200
+
+
+@app.post("/api/cards")
+async def upload_card(request: Request, name: str = "Uploaded card"):
+    """Body: CSV text (line_id,step,text,event,source). Parsed as data only; every line starts
+    unconfirmed and gets a BM25 suggestion. Nothing is cited until POST /api/cards/{id}/confirm."""
+    raw = await request.body()
+    if len(raw) > MAX_CARD_BYTES:
+        return JSONResponse({"error": "card too large"}, status_code=413)
+    try:
+        text = raw.decode("utf-8-sig")
+        lines = parse_card(text)
+    except (UnicodeDecodeError, ValueError, TypeError) as e:
+        return JSONResponse({"error": f"not a protocol card: {str(e).splitlines()[0][:120]}"}, status_code=400)
+    if len(lines) > MAX_CARD_LINES:
+        return JSONResponse({"error": "too many lines"}, status_code=413)
+    card_id = repo.save_card(db(), name[:80], text, lines)
+    return {"card_id": card_id, "lines": len(lines), "suggestions": suggest_mapping(lines)}
+
+
+@app.post("/api/cards/{card_id}/confirm")
+async def confirm_card(card_id: str, payload: dict):
+    """{mapping: {line_id: event}}: the trainer's one-time confirmation."""
+    conn = db()
+    card = repo.get_card(conn, card_id)
+    if card is None:
+        return JSONResponse({"error": "no such card"}, status_code=404)
+    mapping = payload.get("mapping")
+    if not isinstance(mapping, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in mapping.items()):
+        return JSONResponse({"error": "mapping must be {line_id: event}"}, status_code=400)
+    try:
+        confirmed = apply_mapping(parse_card(card["csv"]), mapping)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    repo.confirm_card(conn, card_id, confirmed)
+    return {"ok": True, "confirmed": len(confirmed)}
+
+
+@app.get("/api/cards/{card_id}")
+async def get_card(card_id: str):
+    conn = db()
+    card = repo.get_card(conn, card_id)
+    if card is None:
+        return JSONResponse({"error": "no such card"}, status_code=404)
+    return {"card_id": card_id, "name": card["name"], "confirmed": repo.confirmed_lines(conn, card_id)}
+
+
+def uploaded_card(conn: sqlite3.Connection, card_id: str) -> dict:
+    """An uploaded card as the debrief sees it: confirmed lines only, so nothing else is ever cited."""
+    card = repo.get_card(conn, card_id)
+    if card is None:
+        raise KeyError(card_id)
+    return apply_mapping(parse_card(card["csv"]), repo.confirmed_lines(conn, card_id))
 
 
 if WEB.exists():

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from under150.domain.citations import NO_MATCHING_LINE
 from under150.domain.clock import RECOGNITION_SIGNALS, fmt_mmss
 from under150.domain.models import (
     COMPRESSION_TARGET_MS, RECOGNITION_TARGET_MS, CallType, Detector, EventType, FeedbackItem, Intervals,
@@ -42,18 +43,18 @@ def _first(events: list[ProtocolEvent], kinds: set[EventType] | frozenset[EventT
 
 
 def _item(card: dict[str, ProtocolLine], event: str, kind: str, message: str | None,
-          evidence: ProtocolEvent | None = None) -> FeedbackItem | None:
+          evidence: ProtocolEvent | None = None) -> FeedbackItem | str:
     ln = _line(card, event)
-    if ln is None:
-        return None   # Law 1: no line, no feedback (#13 adds "no matching line on your card")
+    if ln is None:   # Law 1: no line, no cited feedback. The gap is said plainly instead (D5).
+        return f"{message or event.replace('_', ' ')} ({NO_MATCHING_LINE})"
     return FeedbackItem(kind=kind, message=message or f"You missed the {ln.step.lower()} step, line {ln.line_id}.", protocol_line_id=ln.line_id, quoted_line=ln.text,
                         evidence_t_ms=evidence.t_ms if evidence else None,
                         evidence_text=evidence.utterance if evidence else None)
 
 
 def _time_items(events: list[ProtocolEvent], iv: Intervals, s: Scenario,
-                card: dict[str, ProtocolLine]) -> list[FeedbackItem | None]:
-    out: list[FeedbackItem | None] = []
+                card: dict[str, ProtocolLine]) -> list[FeedbackItem | str | None]:
+    out: list[FeedbackItem | str | None] = []
     rec = _first(events, RECOGNITION_SIGNALS) if iv.recognition_ms is not None else None
     last = next((e for e in sorted(events, key=lambda e: e.t_ms)
                  if e.type in set(s.compressions_require) and e.t_ms == iv.first_compression_ms), None)
@@ -73,24 +74,24 @@ def _time_items(events: list[ProtocolEvent], iv: Intervals, s: Scenario,
 
 
 def _trap_items(s: Scenario, events: list[ProtocolEvent], card: dict[str, ProtocolLine],
-                missed: set[EventType]) -> list[FeedbackItem | None]:
+                missed: set[EventType]) -> list[FeedbackItem | str | None]:
     """Traps hit. A trap whose cause is already listed as missed is not repeated."""
     def of(t: EventType) -> list[ProtocolEvent]:
         return sorted((e for e in events if e.type is t), key=lambda e: e.t_ms)
 
-    out: list[FeedbackItem | None] = []
+    out: list[FeedbackItem | str | None] = []
     breath = _first(events, {EventType.ASKED_BREATHING, EventType.ASKED_BREATHING_NORMALLY})
     rec = _first(events, {EventType.RECOGNIZED_ARREST})
-    checks: dict[str, Callable[[], FeedbackItem | None]] = {}
+    checks: dict[str, Callable[[], FeedbackItem | str | None]] = {}
 
-    def agonal() -> FeedbackItem | None:
+    def agonal() -> FeedbackItem | str | None:
         if breath and rec and rec.t_ms - breath.t_ms > 15_000:
             return _item(card, "recognized_arrest", "late",
                          f"The caller described the breathing at {fmt_mmss(breath.t_ms)}, but you called it "
                          f"cardiac arrest at {fmt_mmss(rec.t_ms)}.", breath)
         return None
 
-    def on_bed() -> FeedbackItem | None:
+    def on_bed() -> FeedbackItem | str | None:
         floor, cpr = _first(events, {EventType.INSTRUCTED_FLOOR}), _first(
             events, {EventType.INSTRUCTED_HANDS, EventType.INSTRUCTED_PUSH})
         if floor and cpr and floor.t_ms > cpr.t_ms:
@@ -98,14 +99,14 @@ def _trap_items(s: Scenario, events: list[ProtocolEvent], card: dict[str, Protoc
                          floor)
         return None
 
-    def address_first_ask() -> FeedbackItem | None:
+    def address_first_ask() -> FeedbackItem | str | None:
         asks = of(EventType.ASKED_ADDRESS)
         if len(asks) == 1:
             return _item(card, "asked_address", "note",
                          "The caller did not give the street on the first ask, and you did not ask again.", asks[0])
         return None
 
-    def breathing_normally() -> FeedbackItem | None:
+    def breathing_normally() -> FeedbackItem | str | None:
         plain = _first(events, {EventType.ASKED_BREATHING})
         if plain and EventType.ASKED_BREATHING_NORMALLY in missed:
             return _item(card, "asked_breathing_normally", "note",
@@ -115,7 +116,7 @@ def _trap_items(s: Scenario, events: list[ProtocolEvent], card: dict[str, Protoc
     checks = {"agonal_breathing": agonal, "breathing_yes_but_agonal": breathing_normally,
               "unsure_breathing": breathing_normally, "patient_on_bed": on_bed,
               "address_withheld_first_ask": address_first_ask}
-    done: set[Callable[[], FeedbackItem | None]] = set()
+    done: set[Callable[[], FeedbackItem | str | None]] = set()
     for trap in s.traps:
         fn = checks.get(trap)
         if fn and fn not in done:
@@ -153,8 +154,8 @@ def tagged_feedback(scenario: Scenario, events: list[ProtocolEvent], intervals: 
     return out
 
 
-def build_feedback(scenario: Scenario, events: list[ProtocolEvent], intervals: Intervals,
-                   card: dict[str, ProtocolLine]) -> list[FeedbackItem]:
+def _build(scenario: Scenario, events: list[ProtocolEvent], intervals: Intervals,
+           card: dict[str, ProtocolLine]) -> list[FeedbackItem | str]:
     """Order: the two AHA times first, then each missed scored event, then traps hit (gasping heard
     at t but recognition came later; patient left on the bed; apartment never asked).
     LLM-detected events never count (Safety Law rule 4)."""
@@ -165,13 +166,25 @@ def build_feedback(scenario: Scenario, events: list[ProtocolEvent], intervals: I
         (*CARDIAC_REQUIRED, *scenario.compressions_require) if cardiac else scenario.required_events))
     missed = [e for e in required if e not in seen]
 
-    items: list[FeedbackItem | None] = _time_items(events, intervals, scenario, card) if cardiac else []
+    items: list[FeedbackItem | str | None] = _time_items(events, intervals, scenario, card) if cardiac else []
     for e in missed:
         if cardiac and e is EventType.RECOGNIZED_ARREST and intervals.recognition_ms is None:
             continue   # already said by the recognition time item
         items.append(_item(card, e.value, "missed", MISSED_SAY.get(e)))
     items += _trap_items(scenario, events, card, set(missed))
     return [i for i in items if i is not None]
+
+
+def build_feedback(scenario: Scenario, events: list[ProtocolEvent], intervals: Intervals,
+                   card: dict[str, ProtocolLine]) -> list[FeedbackItem]:
+    """Cited items only, in order (see _build)."""
+    return [i for i in _build(scenario, events, intervals, card) if isinstance(i, FeedbackItem)]
+
+
+def uncited(scenario: Scenario, events: list[ProtocolEvent], intervals: Intervals,
+            card: dict[str, ProtocolLine]) -> list[str]:
+    """Feedback the card has no confirmed line for, each ending 'no matching line on your card'."""
+    return [i for i in _build(scenario, events, intervals, card) if isinstance(i, str)]
 
 
 def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: bool = True) -> str:
