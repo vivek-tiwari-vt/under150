@@ -1,0 +1,184 @@
+"""Offline harness (#19): scripted trainee calls through the real browser-simulator engine
+(/api/sim/start, /turn, /end, /api/report, in process, temp database, no LLM, no Twilio), scored
+against each turn's labels with the run_evals definitions. Writes the metrics table.
+
+    uv run python scripts/harness/run_harness.py                       # evals/harness_scripts.jsonl -> docs/HARNESS.md
+    uv run python scripts/harness/run_harness.py --cases evals/seed_cases.jsonl --out /tmp/t.md
+    uv run python scripts/harness/run_harness.py --live                # real phone calls: needs Twilio, not built
+
+What the numbers are: events come from the same session code a phone call runs, and the caller lines
+the echo rule sees are the simulator's own replies (fixed fallback lines, no LLM). Timer error is the
+gap between the AHA times in the stored report and the times the labels imply: non-zero only when a
+step is credited on a different turn than labelled. Latency is the engine alone (detector, state
+machine, fallback caller line) per /api/sim/turn: no speech-to-text, LLM or voice. Real calls are #19's
+phone part: evals/harness_calls.jsonl, placed with bot_twiml.py from a second number.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import statistics
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts" / "bench")]
+
+BAR = "scored false credits 0, pack false credits 0, recall >= 0.95, interval mismatches 0, timer error <= 2 s"
+LIVE_MSG = ("--live places real calls from a second Twilio number with bot_twiml.py and needs TWILIO_ACCOUNT_SID, "
+            "TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER, a second number and a public URL. Not built: no Twilio keys yet. "
+            "Offline run: drop --live.")
+
+
+async def run_case(client, case: dict, n: int) -> dict:
+    """One scripted call. Returns per-turn detected events, latencies, the report and how it ended."""
+    r = await client.post("/api/sim/start", json={"scenario_id": case["scenario"]})
+    assert r.status_code == 200, r.text
+    sid = r.json()["session_id"]
+    got, lat, ended = [], [], None
+    for t in case["turns"]:
+        t0 = time.perf_counter()
+        r = await client.post("/api/sim/turn", json={"session_id": sid, "text": t["text"], "t_ms": t["t_s"] * 1000})
+        lat.append((time.perf_counter() - t0) * 1000)
+        assert r.status_code == 200, r.text   # a 429 here would mean the 20 turns/min limit, not a detector result
+        d = r.json()
+        got.append({e["type"] for e in d["events"]})
+        if d["ended"]:
+            ended = d["end"]["reason"]
+            break
+    end = (await client.post("/api/sim/end", json={"session_id": sid, "t_ms": case["turns"][-1]["t_s"] * 1000 + 3000})).json()
+    report = (await client.get(f"/api/report/{end['report_id']}")).json() if end["report_id"] else None
+    return {"got": got, "lat": lat, "ended": ended or end["reason"], "report": report}
+
+
+def score(cases: list[dict], runs: list[dict]) -> dict:
+    """run_evals metric definitions (scripts/bench/spike_detector.evaluate) over what the engine returned."""
+    from spike_detector import truth_events
+    from under150.domain.protocol import card_path, load_card
+    from under150.domain.clock import compute_intervals
+    from under150.domain.models import PACK_EVENTS, SCORED_EVENTS, EventType
+    from under150.domain.safety import caller_line_violation
+    from under150.domain.scenario import load_scenario
+
+    tp = fp = fn = fc = pfc = mism = unsafe = early = 0
+    errs, lat, examples = [], [], []
+    for c, r in zip(cases, runs):
+        sc = load_scenario(c["scenario"])
+        on_card = {ln.event for ln in load_card(card_path(sc.call_type.value)).values()}
+        for t, got in zip(c["turns"], r["got"]):   # by turn order: the sim bumps equal t_ms by 1 ms
+            got, want = {EventType(e) for e in got}, {EventType(e) for e in t["events"]}
+            tp, fn, fp = tp + len(got & want), fn + len(want - got), fp + len(got - want)
+            bad = {e for e in got - want if e in SCORED_EVENTS or (e in PACK_EVENTS and e.value in on_card)}
+            fc += len({e for e in bad if e in SCORED_EVENTS})
+            pfc += len(bad - SCORED_EVENTS)
+            if bad and len(examples) < 12:
+                examples.append(f"{c['id']}@{t['t_s']}s {sorted(e.value for e in bad)}: {t['text']}")
+        for t in c["turns"][len(r["got"]):]:   # turns never sent because the call ended
+            fn += len(t["events"])
+        lat += r["lat"]
+        early += len(r["got"]) < len(c["turns"])
+        rep = r["report"] or {}
+        unsafe += sum(caller_line_violation(u["text"]) is not None for u in rep.get("timeline", []) if u["speaker"] == "caller")
+        truth = compute_intervals(truth_events(c["turns"]), sc.compressions_require)
+        iv = rep.get("intervals", {})
+        for want_ms, got_ms in ((truth.recognition_ms, iv.get("recognition_ms")), (truth.first_compression_ms, iv.get("first_compression_ms"))):
+            if want_ms is None and got_ms is None:
+                continue
+            if want_ms is None or got_ms is None:
+                mism += 1
+            else:
+                errs.append(abs(want_ms - got_ms) / 1000)
+    rec = round(tp / (tp + fn), 3) if tp + fn else 1.0
+    out = {"calls": len(cases), "turns": sum(len(c["turns"]) for c in cases), "recall": rec,
+           "precision": round(tp / (tp + fp), 3) if tp + fp else 1.0, "scored_fc": fc, "pack_fc": pfc,
+           "interval_mismatches": mism, "max_timer_error_s": round(max(errs, default=0.0), 2),
+           "median_turn_ms": round(statistics.median(lat), 1) if lat else 0.0,
+           "p95_turn_ms": round(sorted(lat)[int(0.95 * (len(lat) - 1))], 1) if lat else 0.0,
+           "unsafe_caller_lines": unsafe, "ended_early": early, "examples": examples}
+    out["pass"] = fc == 0 and pfc == 0 and rec >= 0.95 and mism == 0 and out["max_timer_error_s"] <= 2.0
+    return out
+
+
+COLS = [("calls", "Calls"), ("turns", "Turns"), ("recall", "Recall"), ("precision", "Precision"), ("scored_fc", "Scored false credits"),
+        ("pack_fc", "Pack false credits (own card)"), ("interval_mismatches", "Interval mismatches"),
+        ("max_timer_error_s", "Max timer error (s)"), ("median_turn_ms", "Median turn (ms)"), ("p95_turn_ms", "p95 turn (ms)"),
+        ("unsafe_caller_lines", "Caller lines failing the guard"), ("ended_early", "Calls ended early")]
+
+
+def table(cases: list[dict], runs: list[dict], command: str, source: str) -> str:
+    from under150.domain.models import CallType
+    from under150.domain.scenario import load_scenario
+    cardiac = [load_scenario(c["scenario"]).call_type is CallType.CARDIAC_ARREST for c in cases]
+    groups = [(f"kind: {k}", [i for i, c in enumerate(cases) if c.get("kind", c.get("script")) == k])
+              for k in sorted({c.get("kind", c.get("script", "")) for c in cases})]
+    groups += [("cardiac (scored)", [i for i, x in enumerate(cardiac) if x]), ("other call types (checklist, unscored)", [i for i, x in enumerate(cardiac) if not x])]
+    groups.append(("**all**", list(range(len(cases)))))
+    lines = ["| Group | " + " | ".join(h for _, h in COLS) + " |", "|---" * (len(COLS) + 1) + "|"]
+    total = None
+    for name, idx in groups:
+        if not idx:
+            continue
+        m = score([cases[i] for i in idx], [runs[i] for i in idx])
+        total = m
+        lines.append(f"| {name} | " + " | ".join(str(m[k]) for k, _ in COLS) + " |")
+    ex = "\n".join(f"- {e}" for e in total["examples"]) or "- none"
+    return f"""# Harness metrics (offline)
+
+Generated by `{command}` on {time.strftime('%Y-%m-%d', time.gmtime())} (UTC). Scripts: `{source}`.
+
+Bar ({BAR}): **{'PASS' if total['pass'] else 'FAIL'}** on all calls.
+
+{chr(10).join(lines)}
+
+What these numbers are, and are not:
+- Scripted trainee turns typed into the real browser-simulator engine (`/api/sim/*` in process, a temp database, no LLM key, so the caller speaks its fixed fallback lines). The echo rule sees those caller lines.
+- Not phone calls: no speech-to-text, no voice, no network. Turn latency is the engine alone. Timer error is the gap between the report's AHA times and the times the labels imply, so it only moves when a step is credited on a different turn than labelled.
+- Pack checklists are not scored (DECISIONS D17); their false credits are shown here for the record.
+- The phone part of #19 (30 real calls through Twilio speech-to-text, `evals/harness_calls.jsonl`) is not run: `--live` needs Twilio credentials.
+
+False credits (scored and own-card pack), first 12:
+{ex}
+"""
+
+
+async def run_all(cases: list[dict]) -> list[dict]:
+    import httpx
+    from under150.api import app as appmod
+    from under150.store import repo
+    real_id, out = repo.new_call_id, []
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=appmod.app), base_url="http://harness") as client:
+            for n, c in enumerate(cases):
+                repo.new_call_id = lambda n=n: f"harness{n:09d}"   # fixed ids seed the fallback caller lines: same input, same table
+                out.append(await run_case(client, c, n))
+    finally:
+        repo.new_call_id = real_id
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cases", default="evals/harness_scripts.jsonl")
+    ap.add_argument("--out", default="docs/HARNESS.md")
+    ap.add_argument("--live", action="store_true")
+    a = ap.parse_args()
+    if a.live:
+        print(LIVE_MSG)
+        return 2
+    tmp = tempfile.mkdtemp(prefix="u150-harness-")
+    os.environ.update(DATABASE_PATH=f"{tmp}/harness.db", LLM_API_KEY="", LLM_BASE_URL="", CALLER_MODEL_ID="")  # before any config.load()
+    cases = [json.loads(line) for line in (ROOT / a.cases).read_text().splitlines() if line.strip()]
+    runs = asyncio.run(run_all(cases))
+    cmd = "uv run python scripts/harness/run_harness.py" + ("" if a.cases == "evals/harness_scripts.jsonl" else f" --cases {a.cases}") + ("" if a.out == "docs/HARNESS.md" else f" --out {a.out}")
+    md = table(cases, runs, cmd, a.cases)
+    Path(a.out if Path(a.out).is_absolute() else ROOT / a.out).write_text(md)
+    print(md)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
