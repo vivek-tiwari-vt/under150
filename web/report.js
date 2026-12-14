@@ -30,8 +30,8 @@ const Report = (() => {
     const pack = scenario && scenario.call_type !== "cardiac_arrest";
     $("t-rec").parentElement.parentElement.hidden = !!pack;
     if (!pack) {
-      time($("t-rec"), d.intervals?.recognition_ms ?? null, targets.recognition_ms, "You called the arrest", "You never called it as an arrest on this call.");
-      time($("t-comp"), d.intervals?.first_compression_ms ?? null, targets.first_compression_ms, "First push", "No compressions started on this call.");
+      time($("t-rec"), d.intervals?.recognition_ms ?? null, targets.recognition_ms, "Recognition", "Recognition not reached.");
+      time($("t-comp"), d.intervals?.first_compression_ms ?? null, targets.first_compression_ms, "Required instructions complete", "Required instructions not completed.");
     }
 
     const timeline = d.timeline || [], events = d.events || [];
