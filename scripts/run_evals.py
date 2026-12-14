@@ -1,6 +1,6 @@
 """Release gate for the event detector and the AHA clock. Exits 1 below the bar.
 
-    uv run python scripts/run_evals.py --engine spike   # bench detector (hybrid), works today
+    uv run python scripts/run_evals.py --engine spike   # bench detector (hybrid), cardiac only: fails on pack cases
     uv run python scripts/run_evals.py --engine src     # the real src/under150/domain/detector.py
     uv run python scripts/run_evals.py --engine src --cases evals/harness_calls.jsonl   # Phase 4 real calls
 

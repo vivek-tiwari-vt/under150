@@ -149,7 +149,8 @@ def _match(text: str) -> dict[E, str]:
         if hit("recog") and not is_q:
             found.setdefault(E.RECOGNIZED_ARREST, "recog")
         m = hit("floor")
-        if m and not starts_q and "until" not in c[: m.start()] and not _negated_before(c, m.start()):
+        escaping = P["get_out"].search(c) or "smoke" in c   # "stay low to the floor" in a fire is not CPR positioning
+        if m and not starts_q and not escaping and "until" not in c[: m.start()] and not _negated_before(c, m.start()):
             found.setdefault(E.INSTRUCTED_FLOOR, "floor")
         for key, ev in (("hands", E.INSTRUCTED_HANDS), ("push", E.INSTRUCTED_PUSH)):
             m = hit(key)

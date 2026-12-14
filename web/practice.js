@@ -122,20 +122,33 @@ const Console = (() => {
     return p;
   }
 
-  let lastBottom = -Infinity;   // chips stack down: each sits at its time, or just under the one before
+  // Chips stack down, each at its time or just under the one before. A busy clock grows taller rather than
+  // push a chip past a mark it has not reached (a 1:04 chip below the 1:30 line would read as late).
+  function layoutChips() {
+    const track = $("track"), chips = [...track.querySelectorAll(".evt")];
+    for (let H = 300; ; H += 60) {
+      track.style.height = `${H}px`;
+      let last = -Infinity, ok = true;
+      for (const c of chips) {
+        const t = +c.dataset.t, h = c.offsetHeight, at = Math.min(1, t / 180000) * H - h / 2;
+        const top = Math.max(at, last + 2, -h / 2), mark = [90000, 150000, 180000].find((m) => t < m);
+        c.style.top = `${top}px`;
+        last = top + h;
+        if (mark && top + h / 2 > (mark / 180000) * H) ok = false;
+      }
+      track.style.marginBottom = `${Math.max(16, last - H + 16)}px`;   // chips past 3:00 stay off the panel below
+      if (ok || H >= 3000) return;
+    }
+  }
   function addEvent({ type, t_ms, rule_id }) {
     $("ev-empty")?.remove();
-    const limit = U150.limitFor(type), track = $("track");
     const chip = document.createElement("span");
-    chip.className = `evt ${t_ms < limit ? "ok" : "late"}`;
+    chip.className = `evt ${t_ms < U150.limitFor(type) ? "ok" : "late"}`;
+    chip.dataset.t = t_ms;
     chip.textContent = `${U150.fmt(t_ms)} ${type.replace(/_/g, " ")}`;
     chip.title = chip.textContent + (rule_id ? ` (rule ${rule_id})` : "");
-    track.append(chip);
-    const h = chip.offsetHeight, at = Math.min(1, t_ms / 180000) * track.clientHeight - h / 2;
-    const top = Math.max(at, lastBottom + 2, -h / 2);
-    lastBottom = top + h;
-    chip.style.top = `${top}px`;
-    track.style.marginBottom = `${Math.max(16, lastBottom - track.clientHeight + 16)}px`;   // keep the stack off the panel below
+    $("track").append(chip);
+    layoutChips();
   }
 
   function setPanic(n) {

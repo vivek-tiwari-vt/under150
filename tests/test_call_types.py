@@ -94,3 +94,10 @@ def test_a_good_pack_call_unlocks_every_checklist_fact(sid):
     want = {f.id for f in s.facts if set(f.revealed_by) & set(s.required_events)}
     assert want <= sess.state.revealed, want - sess.state.revealed
     assert set(s.required_events) <= {e.type for e in sess.events}
+
+
+@pytest.mark.parametrize("sid", ALL)
+def test_after_names_real_facts(sid):
+    s = load_scenario(sid)
+    ids = {f.id for f in s.facts}
+    assert all(set(f.after) <= ids - {f.id} for f in s.facts)

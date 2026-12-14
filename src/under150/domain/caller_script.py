@@ -44,13 +44,15 @@ _FOLLOWING = {
     1: ["I'm listening.", "What do I do next?", "Go on, I'm listening."],
     0: ["What next?", "I'm with you. What next?", "Go ahead."],
 }
-# A frightened lay person on each kind of call, at high panic. No advice, no dispatcher words.
+# A frightened lay person on each kind of call, at high panic. State-free on purpose: a line keyed by call
+# type must not assert anything a scenario hides or contradicts ("I can't talk loud" would answer the
+# safe-to-talk question unasked; "it's still stuck" is wrong for a caller whose mother can still cough).
 _PACK_NOTHING_NEW = {
-    "choking": ["Please, it's still stuck, please hurry!", "Please! What do I do?", "Are they coming? Please!"],
-    "stroke": ["I'm scared. Are they on the way?", "Is it a stroke? Please, are they coming?", "Please hurry, please."],
-    "overdose": ["Please hurry, I don't know what to do!", "Are they coming? Please!", "I'm right here with them. Please hurry."],
-    "structure_fire": ["There's so much smoke! Please hurry!", "Are they coming? It's getting worse!", "Please, please hurry!"],
-    "domestic_violence": ["Please hurry... I have to be quiet.", "Please... are they coming?", "I can't talk loud. Please hurry."],
+    "choking": ["Please hurry, please!", "What do I do? Please!", "Are they coming? Please, are they coming?"],
+    "stroke": ["I'm scared. Are they on the way?", "Please, are they coming?", "What do I do? Please hurry."],
+    "overdose": ["Please hurry, I don't know what to do!", "Are they coming? Please!", "Please, please hurry."],
+    "structure_fire": ["Please hurry! Are they coming?", "Are they on the way? Please!", "Please, please hurry!"],
+    "domestic_violence": ["Please... are they coming?", "Please hurry.", "Are they on the way?"],
 }
 _COUNT_FRESH = ["One... two... three, four... five... six...", "One, two... three... four, five... six...",
                 "One... two, three... four... five, six, seven..."]

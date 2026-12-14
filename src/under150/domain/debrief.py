@@ -32,7 +32,7 @@ MISSED_SAY = {
     E.INSTRUCTED_FLOOR: "I didn't hear you get the patient on the floor. A bed is too soft to push on.",
     E.INSTRUCTED_HANDS: "I didn't hear you place their hands: heel of the hand, center of the chest.",
     E.INSTRUCTED_PUSH: "I didn't hear you tell them to push hard and fast.",
-    E.ASKED_CAN_SPEAK: "I didn't hear you ask if he could talk or cough. That's how you tell a blocked airway from a working cough.",
+    E.ASKED_CAN_SPEAK: "I didn't hear you ask if they could talk or cough. That's how you tell a blocked airway from a working cough.",
     E.INSTRUCTED_BACK_BLOWS: "I didn't hear back blows. Five firm ones between the shoulder blades come first.",
     E.INSTRUCTED_ABDOMINAL_THRUSTS: "I didn't hear abdominal thrusts. Five of them go right after the back blows.",
     E.INSTRUCTED_ALTERNATE: "I didn't hear you tell them to keep alternating until it comes out. One round is rarely enough.",
@@ -104,7 +104,7 @@ def _time_items(events: list[ProtocolEvent], iv: Intervals, s: Scenario,
             f"Inside {fmt_mmss(RECOGNITION_TARGET_MS)}, that's the job." if kind == "met" else
             f"That's {_over(rec.t_ms, RECOGNITION_TARGET_MS)}. Call it the moment the breathing sounds wrong."), rec))
     if last is None:   # never started, or only an LLM-detected event claimed it
-        out.append(_item(card, "clock", "missed", "Compressions never started. Get to push hard and fast before anything else."))
+        out.append(_item(card, "clock", "missed", "Compressions never started. Once you've called it, get straight to push hard and fast."))
     else:
         kind = "met" if last.t_ms < COMPRESSION_TARGET_MS else "late"
         out.append(_item(card, "clock", kind, f"Hands on the chest at {fmt_mmss(last.t_ms)}: {_q(last.utterance)}. " + (
@@ -225,8 +225,9 @@ def _build(scenario: Scenario, events: list[ProtocolEvent], intervals: Intervals
     for e in required:
         if not cardiac and e in seen:   # a pack review is a checklist: covered steps show with the call moment
             hit = _first(events, {e})
-            items.append(_item(card, e.value, "met", f"{_q(hit.utterance)} at {fmt_mmss(hit.t_ms)}. "
-                               + ("Right question." if e.value.startswith("asked_") else "Clear instruction."), hit))
+            # The report prints the trainee's words right under this, so the message does not quote them again.
+            items.append(_item(card, e.value, "met", ("Right question" if e.value.startswith("asked_") else "Clear instruction")
+                               + f", at {fmt_mmss(hit.t_ms)}.", hit))
             continue
         if e in seen:
             continue

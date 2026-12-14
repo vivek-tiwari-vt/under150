@@ -71,6 +71,10 @@
       "text": "It came out! He's coughing, he's coughing",
       "revealed_by": [
         "instructed_alternate"
+      ],
+      "after": [
+        "doing_blows",
+        "doing_thrusts"
       ]
     }
   ],

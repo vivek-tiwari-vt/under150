@@ -230,7 +230,7 @@ def test_a_clear_recognition_gets_a_frightened_follow_not_i_dont_know(s1):
 
 def test_pack_callers_plead_in_their_own_way():
     dv = {scripted_line([], 3, False, Random(i), call_type="domestic_violence") for i in SEEDS}
-    assert any("quiet" in x or "loud" in x for x in dv)
+    assert dv and not any("!" in x for x in dv)   # a caller hiding from someone does not shout
     from under150.domain.caller_script import _NOTHING_NEW
     calm = {scripted_line([], 1, False, Random(i), call_type="structure_fire") for i in SEEDS}
     assert calm <= set(_NOTHING_NEW[1])   # a calm caller sounds the same on any call type

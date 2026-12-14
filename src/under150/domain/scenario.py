@@ -39,7 +39,8 @@ def step(s: Scenario, state: CallerState, events: list[EventType],
     if EventType.INSTRUCTED_FLOOR in heard and st.patient_position is not None:
         st.patient_position = "floor"
     for f in s.facts:
-        if f.id in st.revealed or not heard.intersection(f.revealed_by) or (f.id == "position" and moved(s, st)):
+        if f.id in st.revealed or not heard.intersection(f.revealed_by) or (f.id == "position" and moved(s, st)) \
+                or not set(f.after) <= state.revealed:   # "it came out" only after blows and thrusts were tried
             continue
         st.asks[f.id] = st.asks.get(f.id, 0) + 1
         if st.asks[f.id] >= (2 if f.repeat_needed else 1):

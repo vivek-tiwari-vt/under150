@@ -21,7 +21,7 @@ Why false credits and not misses are the hard bar: a missed event shows up on th
 
 ## How to run
 ```bash
-uv run python scripts/run_evals.py --engine spike   # bench detector, works today
+uv run python scripts/run_evals.py --engine spike   # bench detector, cardiac only: fails on the pack cases (D2)
 uv run python scripts/run_evals.py --engine src     # src/under150/domain/detector.py (Phase 2)
 uv run python scripts/run_evals.py --engine src --cases evals/harness_calls.jsonl
 uv run python scripts/bench/spike_detector.py       # all four strategies side by side

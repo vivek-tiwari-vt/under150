@@ -112,3 +112,20 @@ def test_no_bed_line_once_the_patient_is_on_the_floor(s1):
     st, _ = step(s1, st, [E.INSTRUCTED_FLOOR])
     st, facts = step(s1, st, [E.INSTRUCTED_HANDS])
     assert "position" not in {f.id for f in facts}
+
+
+def _choking(turns):
+    s = load_scenario("ch1_cant_speak_diner")
+    st, said = initial_state(s), []
+    for evs in turns:
+        st, rel = step(s, st, [E(e) for e in evs])
+        said.append([f.id for f in rel])
+    return said
+
+
+def test_the_object_comes_out_only_after_blows_and_thrusts_were_tried():
+    # "Keep alternating" as the first instruction must not clear the airway.
+    assert "cleared" not in _choking([["instructed_alternate"]])[0]
+    # All three in one breath: she tries them; it comes out on a later turn, not in the same line.
+    said = _choking([["instructed_back_blows", "instructed_abdominal_thrusts", "instructed_alternate"], ["instructed_alternate"]])
+    assert "cleared" not in said[0] and said[1] == ["cleared"]
