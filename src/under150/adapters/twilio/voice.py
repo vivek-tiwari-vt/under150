@@ -13,8 +13,8 @@ class TwilioVoice:
         self._sid, self._from = account_sid, from_number
         self._http = httpx.AsyncClient(base_url=API, auth=(account_sid, auth_token), timeout=10, transport=transport)
 
-    async def ring(self, to_e164: str, twiml_url: str, record: bool = True) -> str:
-        """POST /Accounts/{sid}/Calls.json with To, From, Url, Record. Returns the CallSid.
+    async def ring(self, to_e164: str, twiml_url: str, record: bool = False) -> str:
+        """POST /Accounts/{sid}/Calls.json with To, From, Url, and optional explicit recording. Returns the CallSid.
         The caller must have run safety.validate_ring_target on to_e164."""
         data = {"To": to_e164, "From": self._from, "Url": twiml_url, "Method": "POST"}
         if record:

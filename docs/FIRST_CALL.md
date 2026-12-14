@@ -21,7 +21,7 @@ ngrok http 8000
 - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`
 - `PUBLIC_BASE_URL=https://HOST` and `PUBLIC_WS_URL=wss://HOST/ws/relay`
 - `SERVER_SALT` (a long random string), `DATABASE_PATH=./under150.db`
-- `RELAY_CAPTURE_DIR=./capture` (first calls only: saves one redacted frame per type)
+- `RELAY_CAPTURE_DIR=./capture` (scripted test calls only, in a fresh directory: saves one synthetic frame shape per type)
 - `RING_ME_ACCESS_CODE` (Ring me and the browser call both need it)
 - Browser call: `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID`
 - Optional: `LLM_BASE_URL`, `LLM_API_KEY`, `CALLER_MODEL_ID`. Without them the caller speaks scripted lines.
@@ -36,7 +36,7 @@ Phone Numbers > your number > Voice > "A call comes in": Webhook, `https://HOST/
 4. **Ring me (optional).** On the landing page, enter your number and the code.
 
 ## 6. After the calls
-- Copy the captured frames into the fixtures, and look at them before committing (phone numbers should read `+15550000000`, `callerName` blank, no `accountSid`):
+- Inspect before copying: fixtures must have synthetic speech and IDs, no account SID, and no custom values. Do not reuse or commit older, raw capture directories:
   ```bash
   cp capture/*.json tests/fixtures/live_samples/
   ```
@@ -45,7 +45,7 @@ Phone Numbers > your number > Voice > "A call comes in": Webhook, `https://HOST/
   sqlite3 under150.db "select id, kind, end_reason from calls order by started_at desc limit 3"
   ```
 - Paste the CallSid's last 4 characters and the two clock times into #7 and #9. Note on #9 whether the break line was cut off at the socket (heard once or twice). Note on #18 whether the browser call reached the report.
-- Turn `RELAY_CAPTURE_DIR` off again.
+- Turn `RELAY_CAPTURE_DIR` off again; leave it off for judges. Ring me does not request a provider recording by default. If you need audio for a scripted test, use a separately authorized test plan.
 
 ## 7. If it fails
 | What you see | Likely cause |

@@ -25,3 +25,5 @@ Public, dated, one line per working day. Judges may read it for Technological Im
 - Mon Dec 14, 2026 (safety): a break-character end says the break line again from `/twiml/after`, then hangs up, so it is heard even if the socket's `end` cut it off (D19).
 - Mon Dec 14, 2026 (browser call): "Call from browser" on `/practice.html` with the Voice JavaScript SDK (#18): `/api/voice-token` signs a 10-minute token behind the Ring me code and limit; the TwiML App reuses `/twiml/voice?kind=browser` (D20). Not tried on a live call yet.
 - Mon Dec 14, 2026 (audit): the browser call can always hang up; card uploads refused over 64 KB before reading and capped at 10 per 10 minutes; one access-code check. `uv run pytest -q`: 337 passed.
+
+- Dec 14, 2026: discard transcript and scoring data on safety exit, turn off default Ring me recording, and retain only synthetic frame shapes in optional test capture.

@@ -173,10 +173,11 @@ async def twiml_after(request: Request) -> Response:
     except (ValueError, AttributeError):
         reason = ""
     status = form.get("SessionStatus", "")
-    if reason == "break_character":   # the socket's line may have been cut off by its `end` frame (D19)
-        return Response(content=twiml.say_and_hangup(BREAK_CHARACTER), media_type=XML)
     conn = db()
     call = repo.call_by_sid(conn, form.get("CallSid", ""))
+    if reason == "break_character" or (call is not None and call["end_reason"] == "break_character"):
+        # A callback retry without HandoffData must not turn a safety exit into a scored call.
+        return Response(content=twiml.say_and_hangup(BREAK_CHARACTER), media_type=XML)
     if call is None:
         log.warning("no stored call for this CallSid; plain goodbye")
         return Response(content=twiml.say_and_hangup(f"Scenario over. {NOT_A_PROTOCOL}"), media_type=XML)
@@ -216,18 +217,36 @@ async def relay(ws: WebSocket) -> None:
         """Rewrite the call's transcript and events (heard_text may have changed), then score it.
         Runs before an `end` frame and again on close, so both writes must give the same rows."""
         conn = db()
+        if ses.ended == "break_character":
+            _finish_safety_exit(conn, call_id, ses)
+            return
         conn.execute("DELETE FROM utterances WHERE call_id = ?", (call_id,))
         conn.execute("DELETE FROM events WHERE call_id = ?", (call_id,))
         for u in ses.transcript:
             repo.save_utterance(conn, call_id, u.speaker.value, u.t_ms, u.text, u.heard_text)
         repo.save_events(conn, call_id, ses.events)
-        if ses.ended == "break_character":
-            repo.finish_call(conn, call_id, compute_intervals(ses.events, ses.scenario.compressions_require), ses.ended)
-        else:
-            close_call(conn, call_id, ses.ended or "hangup")
+        close_call(conn, call_id, ses.ended or "hangup")
 
     capture = relay_frames.capture_to(settings.relay_capture_dir) if settings.relay_capture_dir else None
     await relay_frames.serve(ws, start, lambda ses, a, t: caller_reply(ses, a, t, settings), finish, capture=capture)
+
+
+def _finish_safety_exit(conn: sqlite3.Connection, call_id: str, session: CallSession) -> None:
+    """Keep the outcome only. Do not write dialogue, detected events, or timing values."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        for statement in (
+            "DELETE FROM contests WHERE call_id = ?",
+            "DELETE FROM feedback WHERE call_id = ?",
+            "DELETE FROM utterances WHERE call_id = ?",
+            "DELETE FROM events WHERE call_id = ?",
+        ):
+            conn.execute(statement, (call_id,))
+        repo.finish_call(conn, call_id, compute_intervals([], session.scenario.compressions_require), "break_character")
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
 
 
 @app.get("/api/scenarios")
@@ -417,6 +436,9 @@ async def sim_end(payload: dict):
         sim.SESSIONS.pop(sid, None)
         conn = db()
         cid = repo.create_call(conn, ses.scenario.id, "simulator", call_id=call.call_id)
+        if ses.ended == "break_character":
+            _finish_safety_exit(conn, cid, ses)
+            return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None}
         for u in ses.transcript:
             repo.save_utterance(conn, cid, u.speaker.value, u.t_ms, u.text, u.heard_text)
         repo.save_events(conn, cid, ses.events)
@@ -432,9 +454,10 @@ async def sim_end(payload: dict):
 async def report(call_id: str):
     """The report payload (docs/API_CONTRACT.md). The 16-character call id is the only key."""
     conn = db()
-    r = repo.load_report(conn, call_id)
-    if r is None:
+    call = repo.get_call(conn, call_id)
+    if call is None or call["end_reason"] == "break_character":
         return JSONResponse({"error": "no such report"}, status_code=404)
+    r = repo.load_report(conn, call_id)
     s = load_scenario(r["scenario_id"])
     when = reveal_times(s, [e for e in repo.load_events(conn, call_id) if e.detector.value != "llm"])
     r["facts"] = [{"id": f.id, "text": f.text, "revealed_ms": when[f.id]} for f in s.facts]
@@ -446,7 +469,8 @@ async def report_audio(call_id: str):
     """The Twilio recording, streamed through our server. Credentials never reach the page."""
     call = repo.get_call(db(), call_id)
     settings = config.load()
-    if call is None or not call["call_sid"] or not settings.twilio_account_sid:
+    if (call is None or call["end_reason"] == "break_character" or not call["call_sid"]
+            or not settings.twilio_account_sid):
         return JSONResponse({"error": "no recording"}, status_code=404)
     voice = TwilioVoice(settings.twilio_account_sid, settings.twilio_auth_token, settings.twilio_phone_number)
     try:
@@ -473,7 +497,8 @@ async def contest(call_id: str, payload: dict):
     """Trainer marks a detected event wrong. Logged; becomes an eval case (red-first loop):
     uv run python scripts/export_contests.py >> evals/contested_cases.jsonl"""
     conn = db()
-    if repo.get_call(conn, call_id) is None:
+    call = repo.get_call(conn, call_id)
+    if call is None or call["end_reason"] == "break_character":
         return JSONResponse({"error": "no such report"}, status_code=404)
     idx, note = payload.get("event_index"), payload.get("note", "")
     if not isinstance(idx, int) or isinstance(idx, bool) or not isinstance(note, str) or len(note) > 500:

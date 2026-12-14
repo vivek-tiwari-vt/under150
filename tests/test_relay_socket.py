@@ -161,3 +161,53 @@ def test_a_silent_open_line_ends_at_six_minutes(env, monkeypatch):
         f = json.loads(ws.receive_text())
         assert f["type"] == "end" and json.loads(f["handoffData"])["reason"] == "max_duration"
     assert repo.call_by_sid(env, "CA6")["end_reason"] == "no_speech"   # nothing said: not scored either
+
+
+def test_reality_check_keeps_no_turns_events_or_report(env):
+    with TestClient(appmod.app) as c, connect(c) as ws:
+        ws.send_text(setup(call_sid="CA_privacy"))
+        ws.send_text(prompt("What is the address?"))
+        until_last(ws)
+        ws.send_text(prompt("This is a real emergency"))
+        assert json.loads(ws.receive_text())["token"] == BREAK_CHARACTER
+        assert json.loads(ws.receive_text())["type"] == "end"
+    call = repo.call_by_sid(env, "CA_privacy")
+    for table in ("utterances", "events", "feedback"):
+        assert env.execute(f"SELECT count(*) FROM {table} WHERE call_id = ?", (call["id"],)).fetchone()[0] == 0
+    with TestClient(appmod.app) as c:
+        assert c.get(f"/api/report/{call['id']}").status_code == 404
+        assert c.get(f"/api/report/{call['id']}/audio").status_code == 404
+        assert c.post(f"/api/report/{call['id']}/contest", json={"event_index": 0}).status_code == 404
+        payload = {"CallSid": "CA_privacy", "SessionStatus": "completed"}
+        sig = compute_signature("tok", "https://line.example/twiml/after", payload)
+        response = c.post("/twiml/after", data=payload, headers={"X-Twilio-Signature": sig})
+        assert BREAK_CHARACTER in response.text
+
+
+def test_simulator_reality_check_cannot_save_prior_turns(env):
+    with TestClient(appmod.app) as c:
+        sid = c.post("/api/sim/start", json={"scenario_id": "s1_gasping_bed"}).json()["session_id"]
+        for stamp, words in ((500, "What is the address?"), (1000, "This is a real emergency")):
+            c.post("/api/sim/turn", json={"session_id": sid, "text": words, "t_ms": stamp})
+        result = c.post("/api/sim/end", json={"session_id": sid, "t_ms": 1500}).json()
+        assert result["reason"] == "break_character" and result["report_id"] is None
+        assert c.get(f"/api/report/{sid}").status_code == 404
+    for table in ("utterances", "events", "feedback"):
+        assert env.execute(f"SELECT count(*) FROM {table} WHERE call_id = ?", (sid,)).fetchone()[0] == 0
+
+
+def test_fixture_capture_never_copies_text_or_unknown_fields(tmp_path):
+    from under150.adapters.twilio.relay import capture_to, parse_inbound
+
+    capture = capture_to(str(tmp_path))
+    frames = [dict(json.loads(setup(call_sid="private-identifier")), other_field="private-extra"),
+              {"type": "prompt", "voicePrompt": "private-spoken", "last": False, "lang": "en-US"},
+              {"type": "interrupt", "utteranceUntilInterrupt": "private-interrupt", "durationUntilInterruptMs": 24},
+              {"type": "error", "description": "private-error"},
+              {"type": "info", "name": "private-key", "value": {"data": "private-value"}}]
+    for frame in frames:
+        raw = json.dumps(frame)
+        capture(parse_inbound(raw), raw)
+        saved = (tmp_path / f"{frame['type']}.json").read_text()
+        assert "private-" not in saved
+        assert parse_inbound(saved).type == frame["type"]
