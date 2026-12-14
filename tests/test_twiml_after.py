@@ -37,7 +37,7 @@ async def test_debrief_speaks_both_times(conn, make_event):
     assert NOT_A_PROTOCOL.replace("'", "&#x27;") in r.text or "Not a certified protocol" in r.text
     report = repo.load_report(conn, cid)
     assert report["end_reason"] == "trainee_ended" and report["feedback"]
-    r2 = await _post({"CallSid": "CA9", "SessionStatus": "ended", "HandoffData": json.dumps({"reason": "trainee_ended"})})
+    assert (await _post({"CallSid": "CA9", "SessionStatus": "ended", "HandoffData": json.dumps({"reason": "trainee_ended"})})).status_code == 200
     assert len(repo.load_report(conn, cid)["feedback"]) == len(report["feedback"])   # retry is idempotent
 
 
