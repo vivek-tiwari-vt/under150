@@ -21,6 +21,7 @@ TURNS_PER_MIN = 20       # docs/API_CONTRACT.md
 class SimCall:
     session: CallSession
     call_id: str                                   # the report id once the call is stored
+    card_id: str | None = None                     # an uploaded card to score against (D5), else the default
     last_seen: float = field(default_factory=time.monotonic)
     last_t_ms: int = -1                            # the browser clock may not run backwards
     turns: deque[float] = field(default_factory=deque)

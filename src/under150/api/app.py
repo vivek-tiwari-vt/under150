@@ -23,7 +23,7 @@ from under150.adapters.twilio import relay as relay_frames, signature, twiml
 from under150.adapters.twilio.voice import TwilioVoice
 from under150.domain.citations import apply_mapping, suggest_mapping
 from under150.domain.clock import compute_intervals
-from under150.domain.debrief import NOT_SCORED, tagged_feedback, voice_debrief
+from under150.domain.debrief import NOT_SCORED, tagged_feedback, uncited, voice_debrief
 from under150.domain.identity import trainee_id
 from under150.domain.models import CallType, Intervals
 from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
@@ -76,8 +76,10 @@ def db() -> sqlite3.Connection:
     return _db(config.load().database_path)
 
 
-def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str) -> str:
-    """Score a finished call from its stored events, save the feedback, return the spoken debrief."""
+def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str, card_id: str | None = None,
+               gaps: list[str] | None = None) -> str:
+    """Score a finished call from its stored events, save the feedback, return the spoken debrief.
+    card_id: an uploaded card (confirmed lines only); notes it has no line for go into `gaps`."""
     call = repo.get_call(conn, call_id)
     s = load_scenario(call["scenario_id"])
     events = repo.load_events(conn, call_id)
@@ -88,11 +90,15 @@ def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str) -> str:
         repo.finish_call(conn, call_id, Intervals(), "failed" if "failed" in (end_reason, call["end_reason"]) else "no_speech")
         return NOT_SCORED
     iv = compute_intervals([e for e in events if e.detector.value != "llm"], s.compressions_require)
-    tagged = tagged_feedback(s, events, iv, load_card(card_path(s.call_type.value)))
+    card = uploaded_card(conn, card_id) if card_id else load_card(card_path(s.call_type.value))
+    tagged = tagged_feedback(s, events, iv, card)
+    missing = uncited(s, events, iv, card) if card_id else []
+    if gaps is not None:
+        gaps.extend(missing)
     conn.execute("DELETE FROM feedback WHERE call_id = ?", (call_id,))   # idempotent if Twilio retries
     repo.save_feedback(conn, call_id, tagged)
     repo.finish_call(conn, call_id, iv, end_reason)
-    return voice_debrief(iv, [f for f, _ in tagged], timed=s.call_type is CallType.CARDIAC_ARREST)
+    return voice_debrief(iv, [f for f, _ in tagged], timed=s.call_type is CallType.CARDIAC_ARREST, uncited=len(missing))
 
 
 async def _signed_form(request: Request, settings: config.Settings) -> dict[str, str] | None:
@@ -274,13 +280,16 @@ def _new_sim(session_id: str, scenario_id: str, call_id: str) -> sim.SimCall | N
 @app.post("/api/sim/start")
 async def sim_start(payload: dict):
     """{scenario_id} -> a new practice call. The session id is also the report id."""
-    scenario_id = payload.get("scenario_id")
+    scenario_id, card_id = payload.get("scenario_id"), payload.get("card_id")
     if not (isinstance(scenario_id, str) and scenario_id in SCENARIO_IDS):   # also keeps a crafted id out of the scenario file path
         return _bad("no such scenario")
+    if card_id is not None and not (isinstance(card_id, str) and repo.get_card(db(), card_id)):
+        return _bad("no such card")
     call_id = repo.new_call_id()
     call = _new_sim(call_id, scenario_id, call_id)
     if call is None:
         return _bad("too many practice calls right now, try again in a few minutes", 503)
+    call.card_id = card_id
     s = call.session.scenario
     return {"session_id": call_id, "badge": SIM_BADGE, "scenario_id": s.id, "panic": call.session.state.panic,
             "caller": {"name": s.caller.name, "relation": s.caller.relation}, "hidden_facts": len(s.facts)}
@@ -369,9 +378,10 @@ async def sim_end(payload: dict):
         repo.save_events(conn, cid, ses.events)
         if ses.ended == "break_character":
             repo.finish_call(conn, cid, compute_intervals(ses.events, ses.scenario.compressions_require), ses.ended)
-            return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None}
-        debrief = close_call(conn, cid, ses.ended)
-    return {"badge": SIM_BADGE, "report_id": cid, "reason": ses.ended, "debrief": debrief}
+            return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None, "uncited": []}
+        gaps: list[str] = []
+        debrief = close_call(conn, cid, ses.ended, call.card_id, gaps)
+    return {"badge": SIM_BADGE, "report_id": cid, "reason": ses.ended, "debrief": debrief, "uncited": gaps}
 
 
 @app.get("/api/report/{call_id}")
