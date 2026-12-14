@@ -52,26 +52,36 @@ def test_pack_debrief_cites_its_own_card(make_event):
     assert "Recognition" not in text and NOT_A_PROTOCOL in text
 
 
-def test_pack_steps_the_rules_cannot_hear_are_not_called_missed(make_event):
-    # The detector has no rules for pack events yet (PRD US13), so "you missed it" would be false.
+def test_pack_steps_not_heard_are_honest_misses(make_event):
+    # Issue #15: pack events have rules now, so an unheard step is a miss, said as "I didn't hear".
     from under150.domain.models import Intervals
     from under150.domain.protocol import card_path, load_card
     from under150.domain.scenario import load_scenario
     ch1 = load_scenario("ch1_cant_speak_diner")
     fb = build_feedback(ch1, [make_event("asked_address", 2)], Intervals(), load_card(card_path("choking")))
     back = next(f for f in fb if f.protocol_line_id == "CH4")
-    assert "not scored" in back.message.lower() and "missed" not in back.message.lower()
-    callback = next(f for f in fb if f.protocol_line_id == "CH2")   # the rules do hear callback asks
-    assert "not scored" not in callback.message.lower()
+    assert back.kind == "missed" and back.message.startswith("I didn't hear") and back.evidence_t_ms is None
+    text = voice_debrief(Intervals(), fb, timed=False)
+    assert "I didn't hear" in text and NOT_A_PROTOCOL in text and len(text.split()) < 70
 
 
-def test_pack_voice_debrief_skips_steps_it_cannot_hear(make_event):
+def test_messages_quote_the_trainee_briefly(s1, card, make_event):
+    evs = [make_event("recognized_arrest", 112, "Okay, that's not normal breathing, this is cardiac arrest and we start now.")]
+    fb = build_feedback(s1, evs, compute_intervals(evs, s1.compressions_require), card)
+    rec = next(f for f in fb if f.kind == "late" and "called it" in f.message)
+    assert "\u201cOkay, that's not normal breathing, this is cardiac..." in rec.message and "22 seconds past 1:30" in rec.message
+
+
+def test_pack_note_when_the_trainee_takes_the_first_answer(make_event):
     from under150.domain.models import Intervals
     from under150.domain.protocol import card_path, load_card
     from under150.domain.scenario import load_scenario
-    ch1 = load_scenario("ch1_cant_speak_diner")
-    fb = build_feedback(ch1, [make_event("asked_address", 2)], Intervals(), load_card(card_path("choking")))
-    assert "Not scored yet" not in voice_debrief(Intervals(), fb, timed=False)
+    st1, card = load_scenario("st1_woke_up_this_way"), load_card(card_path("stroke"))
+    once = [make_event("asked_last_known_well", 40, "When was he last normal?")]
+    notes = [f for f in build_feedback(st1, once, Intervals(), card) if f.kind == "note"]
+    assert [n.protocol_line_id for n in notes] == ["ST6"] and notes[0].evidence_t_ms == 40_000
+    twice = once + [make_event("asked_last_known_well", 48, "Before he went to bed?")]
+    assert not [f for f in build_feedback(st1, twice, Intervals(), card) if f.kind == "note"]
 
 
 def test_pack_checklist_lists_met_steps_with_the_call_moment(make_event):

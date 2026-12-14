@@ -1,6 +1,7 @@
 """#5: the caller prompt and scripted lines hold released facts only and pass the guards. No live LLM calls."""
 import asyncio
 import json
+import re
 
 import pytest
 
@@ -64,8 +65,9 @@ def test_scripted_lines_pass_both_guards(sid):
         for panic in range(4):
             for compressing in (False, True):
                 for tired in (False, True):
-                    for seed in SEEDS:
-                        line = scripted_line(released, panic, compressing, Random(seed), tired)
+                    for seed, commanded in ((x, c) for x in SEEDS for c in (False, True)):
+                        line = scripted_line(released, panic, compressing, Random(seed), tired, commanded,
+                                             s.call_type.value)
                         assert safety.caller_line_violation(line) is None, line
                         assert safety.leaks_hidden_fact(line, hidden) is None, (sid, line)
                         assert not has_jargon(line, " ".join(released)), line
@@ -197,3 +199,38 @@ def test_facts_released_this_turn_must_be_said_now(s1):
     p = caller.system_prompt(sess, a.released_facts)
     assert p.index("say this now") < p.rindex("apartment 3B")
     assert "say this now" not in caller.system_prompt(sess)
+
+
+ACK = re.compile(r"^(okay|ok|alright|got it|yeah|yes)\b", re.I)
+
+
+def test_line_after_the_filler_never_starts_with_another_okay():
+    # "Got it, Okay." was the bug: the filler already acknowledges.
+    for seed in SEEDS:
+        for panic in range(4):
+            for commanded in (False, True):
+                for ct in ("cardiac_arrest", "choking", "domestic_violence"):
+                    line = scripted_line(["apartment 3B"] if seed % 2 else [], panic, False, Random(seed),
+                                         commanded=commanded, call_type=ct)
+                    assert not ACK.match(line), (panic, line)
+                    assert filler(panic, Random(seed)).endswith(".")
+
+
+def test_a_clear_recognition_gets_a_frightened_follow_not_i_dont_know(s1):
+    from under150.domain.protocol import load_card
+    from under150.domain.scenario import initial_state
+    from under150.domain.session import CallSession
+    sess = CallSession(scenario=s1, card=load_card(), state=initial_state(s1))
+    act = sess.on_prompt("That's not normal breathing. This is cardiac arrest.", 30_000)
+    assert act.commanded
+    for seed in SEEDS:
+        line = scripted_line(act.released_facts, 2, act.compressing, Random(seed), commanded=act.commanded)
+        assert "don't know" not in line.lower(), line
+
+
+def test_pack_callers_plead_in_their_own_way():
+    dv = {scripted_line([], 3, False, Random(i), call_type="domestic_violence") for i in SEEDS}
+    assert any("quiet" in x or "loud" in x for x in dv)
+    from under150.domain.caller_script import _NOTHING_NEW
+    calm = {scripted_line([], 1, False, Random(i), call_type="structure_fire") for i in SEEDS}
+    assert calm <= set(_NOTHING_NEW[1])   # a calm caller sounds the same on any call type

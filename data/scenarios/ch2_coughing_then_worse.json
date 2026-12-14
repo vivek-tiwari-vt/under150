@@ -44,6 +44,27 @@
         "asked_can_speak"
       ],
       "repeat_needed": true
+    },
+    {
+      "id": "doing_blows",
+      "text": "I'm hitting her back, Mom, come on",
+      "revealed_by": [
+        "instructed_back_blows"
+      ]
+    },
+    {
+      "id": "doing_thrusts",
+      "text": "Okay, I've got my arms around her, nothing yet",
+      "revealed_by": [
+        "instructed_abdominal_thrusts"
+      ]
+    },
+    {
+      "id": "cleared",
+      "text": "It's out, it's out! She's breathing",
+      "revealed_by": [
+        "instructed_alternate"
+      ]
     }
   ],
   "traps": [

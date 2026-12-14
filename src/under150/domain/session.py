@@ -23,7 +23,7 @@ from under150.domain import safety
 from under150.domain.caller_script import has_jargon
 from under150.domain.detector import detect
 from under150.domain.models import CallerState, ProtocolEvent, ProtocolLine, Scenario, Speaker, Utterance
-from under150.domain.scenario import moved, step, unrevealed_texts
+from under150.domain.scenario import CLEAR_COMMANDS, moved, step, unrevealed_texts
 
 # A hedged command does not calm a panicked caller (STT keeps fillers like "um").
 HEDGES = re.compile(r"\b(maybe|i think|i guess|kind of|sort of|try to|if you can|perhaps|um+|uh+)\b", re.I)
@@ -38,6 +38,7 @@ class Action:
     released_facts: list[str] = field(default_factory=list)
     panic: int | None = None
     compressing: bool = False
+    commanded: bool = False        # a clear command or recognition was heard this turn
 
 
 @dataclass
@@ -88,7 +89,7 @@ class CallSession:
         self.state, released = step(self.scenario, self.state, [e.type for e in found],
                                     confident=not HEDGES.search(text))
         return Action(kind="speak", released_facts=[f.text for f in released], panic=self.state.panic,
-                      compressing=self.state.compressing)
+                      compressing=self.state.compressing, commanded=any(e.type in CLEAR_COMMANDS for e in found))
 
     def guard(self, text: str, t_ms: int) -> str | None:
         """Advice, role, hidden-fact and jargon guards on caller text. Returns the reason, logged, or None.

@@ -86,8 +86,8 @@ const Report = (() => {
       const items = (d.feedback || []).filter((f) => f.kind !== "note");
       const done = items.filter((f) => f.kind !== "missed").length;
       $("ck-sec").hidden = false;
-      $("ck-score").textContent = `Practice review, not scored. The rules heard ${done} of ${items.length} lines on the card; ` +
-        "they can't hear most steps of this call type yet, so check the rest against the transcript.";
+      $("ck-score").textContent = `Practice review, not scored. You covered ${done} of ${items.length} lines on the card. ` +
+        "The rules listen for set phrasings: if you said a step another way, check it against the transcript.";
       $("checklist").innerHTML = items.map((f) => `<li><span class="${f.kind === "missed" ? "x" : "y"}" aria-hidden="true">${f.kind === "missed" ? "✗" : "✓"}</span>
         <span><b class="mono">${esc(f.protocol_line_id)}</b> ${esc(f.quoted_line)} <span class="visually-hidden">${f.kind === "missed" ? "not heard" : "covered"}</span></span></li>`).join("");
     }

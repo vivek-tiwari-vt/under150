@@ -122,20 +122,20 @@ const Console = (() => {
     return p;
   }
 
-  let lastTop = -99, lane = 0;
+  let lastBottom = -Infinity;   // chips stack down: each sits at its time, or just under the one before
   function addEvent({ type, t_ms, rule_id }) {
     $("ev-empty")?.remove();
-    const limit = U150.limitFor(type);
-    const top = Math.min(100, (t_ms / 180000) * 100);
-    lane = top - lastTop < 6 ? (lane + 1) % 3 : 0;   // shortcut: 3 lanes for chips closer than ~18 px; fine for one call
-    lastTop = top;
+    const limit = U150.limitFor(type), track = $("track");
     const chip = document.createElement("span");
     chip.className = `evt ${t_ms < limit ? "ok" : "late"}`;
-    chip.style.top = `${top}%`;
-    chip.style.marginLeft = `${lane * 0.9}rem`;
     chip.textContent = `${U150.fmt(t_ms)} ${type.replace(/_/g, " ")}`;
-    if (rule_id) chip.title = `rule ${rule_id}`;
-    $("track").append(chip);
+    chip.title = chip.textContent + (rule_id ? ` (rule ${rule_id})` : "");
+    track.append(chip);
+    const h = chip.offsetHeight, at = Math.min(1, t_ms / 180000) * track.clientHeight - h / 2;
+    const top = Math.max(at, lastBottom + 2, -h / 2);
+    lastBottom = top + h;
+    chip.style.top = `${top}px`;
+    track.style.marginBottom = `${Math.max(16, lastBottom - track.clientHeight + 16)}px`;   // keep the stack off the panel below
   }
 
   function setPanic(n) {

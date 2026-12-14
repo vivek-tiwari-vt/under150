@@ -6,6 +6,7 @@
 
 Bar (docs/EVALS.md):
   false_credits == 0          the scorecard never credits a step the trainee did not take
+  pack_false_credits == 0     a pack checklist line is never ticked for a step the trainee did not take
   recall >= 0.95              events the trainee did take are found
   interval_mismatches == 0    a recognition / first-compression time is never invented or lost
   max_timer_error_s <= 2.0    the two AHA times land within 2 s of the labelled truth
@@ -20,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts" / "bench")]
 
-BAR = {"false_credits": 0, "recall": 0.95, "interval_mismatches": 0, "max_timer_error_s": 2.0}
+BAR = {"false_credits": 0, "pack_false_credits": 0, "recall": 0.95, "interval_mismatches": 0, "max_timer_error_s": 2.0}
 
 
 def main() -> int:
@@ -43,10 +44,10 @@ def main() -> int:
     res.pop("false_credit_examples", None)
     res["engine"] = a.engine
     print(json.dumps(res, indent=2))
-    ok = (res["false_credits"] == BAR["false_credits"] and res["recall"] >= BAR["recall"]
+    ok = (res["false_credits"] == BAR["false_credits"] and res["pack_false_credits"] == BAR["pack_false_credits"] and res["recall"] >= BAR["recall"]
           and res["interval_mismatches"] == BAR["interval_mismatches"]
           and res["max_timer_error_s"] <= BAR["max_timer_error_s"])
-    print("PASS" if ok else "FAIL: release blocked (false_credits 0, recall >= 0.95, interval_mismatches 0, timer error <= 2 s)")
+    print("PASS" if ok else "FAIL: release blocked (false_credits 0, pack_false_credits 0, recall >= 0.95, interval_mismatches 0, timer error <= 2 s)")
     return 0 if ok else 1
 
 
