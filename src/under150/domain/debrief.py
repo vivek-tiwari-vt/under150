@@ -250,6 +250,10 @@ def uncited(scenario: Scenario, events: list[ProtocolEvent], intervals: Interval
     return [i for i in _build(scenario, events, intervals, card) if isinstance(i, str)]
 
 
+# A call that failed or where the line heard nothing: not scored, so no misses and nothing for trainee memory
+NOT_SCORED = f"Scenario over. Nothing was scored: the line did not hear you on this call. {NOT_A_PROTOCOL}"
+
+
 def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: bool = True) -> str:
     """Short spoken scorecard read in the neutral system voice after the scenario ends.
     Two times, at most two misses, then NOT_A_PROTOCOL. Under 25 seconds spoken (under 70 words)."""

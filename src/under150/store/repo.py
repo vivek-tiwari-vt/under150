@@ -215,7 +215,8 @@ def weakest_cue(conn: sqlite3.Connection, trainee_id: str) -> str | None:
     """The trap this trainee missed most often in their last 5 calls (US10 memory).
     Ties go to the trap missed most recently."""
     calls = [r["id"] for r in conn.execute(
-        "SELECT id FROM calls WHERE trainee_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?",
+        "SELECT id FROM calls WHERE trainee_id = ? AND COALESCE(end_reason, '') NOT IN ('failed', 'no_speech') "
+        "ORDER BY started_at DESC, rowid DESC LIMIT ?",
         (trainee_id, MEMORY_WINDOW))]
     if not calls:
         return None

@@ -23,9 +23,9 @@ from under150.adapters.twilio import signature, twiml
 from under150.adapters.twilio.voice import TwilioVoice
 from under150.domain.citations import apply_mapping, suggest_mapping
 from under150.domain.clock import compute_intervals
-from under150.domain.debrief import tagged_feedback, voice_debrief
+from under150.domain.debrief import NOT_SCORED, tagged_feedback, voice_debrief
 from under150.domain.identity import trainee_id
-from under150.domain.models import CallType
+from under150.domain.models import CallType, Intervals
 from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
 from under150.domain.protocol import card_path, load_card, parse_card
 from under150.domain.safety import NOT_A_PROTOCOL, validate_ring_target
@@ -81,6 +81,12 @@ def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str) -> str:
     call = repo.get_call(conn, call_id)
     s = load_scenario(call["scenario_id"])
     events = repo.load_events(conn, call_id)
+    heard = conn.execute("SELECT 1 FROM utterances WHERE call_id = ? AND speaker = 'trainee' LIMIT 1", (call_id,)).fetchone()
+    if end_reason == "failed" or call["end_reason"] == "failed" or (not heard and not events):
+        # failed sticks: a later close (the socket closing after Twilio's action POST) does not score it
+        conn.execute("DELETE FROM feedback WHERE call_id = ?", (call_id,))
+        repo.finish_call(conn, call_id, Intervals(), "failed" if "failed" in (end_reason, call["end_reason"]) else "no_speech")
+        return NOT_SCORED
     iv = compute_intervals([e for e in events if e.detector.value != "llm"], s.compressions_require)
     tagged = tagged_feedback(s, events, iv, load_card(card_path(s.call_type.value)))
     conn.execute("DELETE FROM feedback WHERE call_id = ?", (call_id,))   # idempotent if Twilio retries
@@ -155,7 +161,7 @@ async def twiml_after(request: Request) -> Response:
     if call is None:
         log.warning("no stored call for this CallSid; plain goodbye")
         return Response(content=twiml.say_and_hangup(f"Scenario over. {NOT_A_PROTOCOL}"), media_type=XML)
-    end_reason = reason or ("failed" if status == "failed" else "hangup")
+    end_reason = "failed" if status == "failed" else (reason or "hangup")
     text = close_call(conn, call["id"], end_reason)
     return Response(content=twiml.say_and_hangup(text), media_type=XML)
 

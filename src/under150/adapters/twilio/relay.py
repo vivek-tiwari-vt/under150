@@ -43,7 +43,7 @@ class Interrupt(BaseModel):
 class Info(BaseModel):
     type: Literal["info"]
     name: str | None = None
-    value: str | None = None
+    value: object = None   # an object for configUpdated (websocket-messages, read Dec 14, 2026)
 
 
 class Error(BaseModel):
@@ -73,3 +73,122 @@ def play(source: str, interruptible: bool = True) -> str:
 def end(reason: str, **data: str) -> str:
     """End the session. handoffData is posted to the <Connect action> URL as HandoffData (JSON string)."""
     return json.dumps({"type": "end", "handoffData": json.dumps({"reason": reason, **data})})
+
+
+# --- The socket loop (#7). The route in api/app.py validates the handshake and supplies the hooks. ---
+import asyncio  # noqa: E402
+import contextlib  # noqa: E402
+import logging  # noqa: E402
+from collections.abc import AsyncIterator, Awaitable, Callable  # noqa: E402
+
+from pydantic import ValidationError  # noqa: E402
+
+log = logging.getLogger("under150.relay")
+
+
+async def _until(gen: AsyncIterator[str], stop: asyncio.Event) -> AsyncIterator[str]:
+    """Items of gen until stop is set; a stop while waiting cancels the pending item."""
+    stopper = asyncio.ensure_future(stop.wait())
+    try:
+        while True:
+            nxt = asyncio.ensure_future(anext(gen))
+            await asyncio.wait({nxt, stopper}, return_when=asyncio.FIRST_COMPLETED)
+            if not nxt.done():
+                nxt.cancel()
+                with contextlib.suppress(asyncio.CancelledError, StopAsyncIteration):
+                    await nxt
+                return
+            try:
+                yield nxt.result()
+            except StopAsyncIteration:
+                return
+    finally:
+        stopper.cancel()
+
+
+async def serve(ws, start: Callable[[Setup], object], reply: Callable[[object, object, int], AsyncIterator[str]],
+                finish: Callable[[object], Awaitable[None] | None], clock: Callable[[], float] | None = None) -> None:
+    """One ConversationRelay session on an accepted socket.
+    start(setup) -> CallSession; reply(session, action, t_ms) -> filler then guarded sentences;
+    finish(session) stores and scores the call. It runs before an `end` frame goes out (Twilio then
+    posts the <Connect action> URL, which reads the stored call) and again when the socket closes.
+    The clock starts at `setup` (DECISIONS D4)."""
+    clock = clock or asyncio.get_running_loop().time
+    t0, ses, task, cut = None, None, None, asyncio.Event()
+
+    def now() -> int:
+        return int((clock() - t0) * 1000) if t0 is not None else 0
+
+    async def stop_reply() -> None:   # the trainee spoke or pressed a key: the caller stops mid-line
+        nonlocal task
+        if task and not task.done():
+            cut.set()
+            await task
+        task = None
+        cut.clear()
+
+    async def speak(action, t_ms: int) -> None:
+        held = None   # hold one chunk back so the last one can carry last=true
+        async with contextlib.aclosing(reply(ses, action, t_ms)) as chunks:
+            async for chunk in _until(chunks, cut):
+                if held is not None:
+                    await ws.send_text(text_token(held + " ", last=False))
+                held = chunk
+        if held is not None and not cut.is_set():
+            await ws.send_text(text_token(held, last=True))
+
+    async def end_call(reason: str, say: str | None = None) -> None:
+        await stop_reply()
+        if say:
+            await ws.send_text(text_token(say, last=True, interruptible=False))
+        await _call(finish, ses)   # stored before Twilio asks for the debrief
+        await ws.send_text(end(reason))
+
+    from fastapi import WebSocketDisconnect   # the route's framework; kept local so the parsers import without it
+    try:
+        while True:
+            raw = await ws.receive_text()
+            try:
+                frame = parse_inbound(raw)
+            except (ValueError, ValidationError):   # json errors are ValueErrors; frames are untrusted, never fatal
+                log.warning("unparsed relay frame dropped")
+                continue
+            if isinstance(frame, Setup):
+                if ses is None:
+                    t0, ses = clock(), start(frame)
+            elif ses is None or ses.ended:
+                continue   # nothing before setup or after the end counts
+            elif isinstance(frame, Prompt):
+                if not frame.last:
+                    continue   # partial transcript (partialPrompts): wait for the turn
+                await stop_reply()
+                t = now()
+                a = ses.on_prompt(frame.voicePrompt, t)
+                if a.kind == "end":   # break character or max duration
+                    await end_call(a.reason, a.say)
+                else:
+                    task = asyncio.create_task(speak(a, t))
+            elif isinstance(frame, Interrupt):
+                await stop_reply()
+                ses.on_interrupt(frame.utteranceUntilInterrupt, now())
+            elif isinstance(frame, Dtmf):
+                await stop_reply()
+                if a := ses.on_dtmf(frame.digit, now()):
+                    await end_call(a.reason)
+            elif isinstance(frame, Error):
+                log.warning("relay error frame: %s", frame.description[:200])
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if task and not task.done():
+            cut.set()
+            with contextlib.suppress(Exception):
+                await task
+        if ses is not None:
+            await _call(finish, ses)
+
+
+async def _call(fn, *args):
+    r = fn(*args)
+    if asyncio.iscoroutine(r):
+        await r
