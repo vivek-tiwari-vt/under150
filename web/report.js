@@ -106,6 +106,7 @@ const Report = (() => {
         </form></details>
     </li>`).join("") || '<li class="empty">The rules didn&#39;t pick up any protocol steps on this call.</li>';
 
+    if (typeof U150Drill !== "undefined") U150Drill.offer(d);   // Drill the miss (web/drill.js)
     $("state").hidden = true; $("report").hidden = false;
   }
 

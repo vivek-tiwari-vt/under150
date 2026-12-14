@@ -71,6 +71,13 @@ CREATE TABLE IF NOT EXISTS contests (
   note TEXT NOT NULL,
   at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS drills (
+  call_id TEXT PRIMARY KEY REFERENCES calls(id),
+  parent_id TEXT NOT NULL REFERENCES calls(id),
+  target TEXT NOT NULL,
+  cue_t_ms INTEGER,
+  before_ms INTEGER
+);
 CREATE TABLE IF NOT EXISTS protocol_cards (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -163,13 +170,27 @@ def load_events(conn: sqlite3.Connection, call_id: str) -> list[ProtocolEvent]:
                           rule_id=r["rule_id"]) for r in rows]
 
 
+def load_utterances(conn: sqlite3.Connection, call_id: str) -> list[Utterance]:
+    return [Utterance(speaker=r["speaker"], t_ms=r["t_ms"], text=r["text"], heard_text=r["heard_text"])
+            for r in conn.execute("SELECT * FROM utterances WHERE call_id = ? ORDER BY t_ms, id", (call_id,))]
+
+
+def save_drill(conn: sqlite3.Connection, call_id: str, parent_id: str, target: str, cue_t_ms: int | None,
+               before_ms: int | None) -> None:
+    conn.execute("INSERT INTO drills(call_id, parent_id, target, cue_t_ms, before_ms) VALUES (?,?,?,?,?)",
+                 (call_id, parent_id, target, cue_t_ms, before_ms))
+
+
+def get_drill(conn: sqlite3.Connection, call_id: str) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM drills WHERE call_id = ?", (call_id,)).fetchone()
+
+
 def load_report(conn: sqlite3.Connection, call_id: str) -> dict | None:
     """The report payload in docs/API_CONTRACT.md. No phone numbers, no Twilio ids."""
     call = get_call(conn, call_id)
     if call is None:
         return None
-    timeline = [Utterance(speaker=r["speaker"], t_ms=r["t_ms"], text=r["text"], heard_text=r["heard_text"])
-                for r in conn.execute("SELECT * FROM utterances WHERE call_id = ? ORDER BY t_ms, id", (call_id,))]
+    timeline = load_utterances(conn, call_id)
     feedback = [FeedbackItem(kind=r["kind"], message=r["message"] or "", protocol_line_id=r["protocol_line_id"],
                              quoted_line=r["quoted_line"], evidence_t_ms=r["evidence_t_ms"],
                              evidence_text=r["evidence_text"])

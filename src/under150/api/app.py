@@ -25,9 +25,10 @@ from under150.adapters.twilio.access_token import voice_token
 from under150.adapters.twilio.voice import TwilioVoice
 from under150.domain.citations import apply_mapping, suggest_mapping
 from under150.domain.clock import compute_intervals
-from under150.domain.debrief import NOT_SCORED, tagged_feedback, uncited, voice_debrief
+from under150.domain.debrief import NOT_SCORED, _line, tagged_feedback, uncited, voice_debrief
+from under150.domain.drill import Moment, achieves, drill_feedback, pick_moment, replay, upto
 from under150.domain.identity import trainee_id
-from under150.domain.models import CallType, Intervals
+from under150.domain.models import CallType, EventType, FeedbackItem, Intervals, Scenario, Speaker, Utterance
 from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
 from under150.domain.protocol import card_path, load_card, parse_card
 from under150.domain.safety import BREAK_CHARACTER, NOT_A_PROTOCOL, validate_ring_target
@@ -99,13 +100,22 @@ def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str, card_id:
         return NOT_SCORED
     iv = compute_intervals([e for e in events if e.detector.value != "llm"], s.compressions_require)
     card = uploaded_card(conn, card_id) if card_id else load_card(card_path(s.call_type.value))
-    tagged = tagged_feedback(s, events, iv, card)
-    missing = uncited(s, events, iv, card) if card_id else []
+    drill = repo.get_drill(conn, call_id)
+    if drill is not None:   # a drill is scored on its one step only (Drill the miss)
+        m = Moment(EventType(drill["target"]), drill["cue_t_ms"], drill["before_ms"])
+        out = drill_feedback(s, m, events, card)
+        tagged = [(f, None) for f in out if isinstance(f, FeedbackItem)]
+        missing = [f for f in out if isinstance(f, str)]
+    else:
+        tagged = tagged_feedback(s, events, iv, card)
+        missing = uncited(s, events, iv, card) if card_id else []
     if gaps is not None:
         gaps.extend(missing)
     conn.execute("DELETE FROM feedback WHERE call_id = ?", (call_id,))   # idempotent if Twilio retries
     repo.save_feedback(conn, call_id, tagged)
     repo.finish_call(conn, call_id, iv, end_reason)
+    if drill is not None:
+        return " ".join([*(f.message for f, _ in tagged), *missing, NOT_A_PROTOCOL])
     return voice_debrief(iv, [f for f, _ in tagged], timed=s.call_type is CallType.CARDIAC_ARREST, uncited=len(missing))
 
 
@@ -331,18 +341,63 @@ def _ms(v: object) -> bool:
     return isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 86_400_000   # a day; SQLite INTEGER overflows past 2**63
 
 
-def _new_sim(session_id: str, scenario_id: str, call_id: str) -> sim.SimCall | None:
+def _new_sim(session_id: str, scenario_id: str, call_id: str, session: CallSession | None = None,
+             **kw) -> sim.SimCall | None:
     """A practice call on the real engine. seed=call id, so two calls sound different."""
     s = load_scenario(scenario_id)
-    session = CallSession(scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s),
-                          seed=call_id)
-    call = sim.SimCall(session=session, call_id=call_id)
+    session = session or CallSession(scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s),
+                                     seed=call_id)
+    call = sim.SimCall(session=session, call_id=call_id, **kw)
     return call if sim.add(session_id, call, time.monotonic()) else None
+
+
+NO_DRILL = frozenset({None, "failed", "no_speech", "break_character"})   # unscored or a safety exit (D19)
+
+
+def _moment(conn: sqlite3.Connection, call: sqlite3.Row | None) -> tuple[Scenario, Moment, list[Utterance]] | None:
+    """The first slip of a scored call (Drill the miss), or None. A drill is not drilled again."""
+    if call is None or call["end_reason"] in NO_DRILL or call["kind"] == "drill":
+        return None
+    s = load_scenario(call["scenario_id"])
+    events = [e for e in repo.load_events(conn, call["id"]) if e.detector.value != "llm"]
+    m = pick_moment(s, events, compute_intervals(events, s.compressions_require))
+    return (s, m, repo.load_utterances(conn, call["id"])) if m else None
+
+
+def _moment_json(s: Scenario, m: Moment, transcript: list[Utterance]) -> dict:
+    ln = _line(load_card(card_path(s.call_type.value)), m.target.value)
+    cue = [u for u in upto(transcript, m.cue_t_ms) if u.speaker is Speaker.CALLER]
+    return {"target": m.target.value, "cue_t_ms": m.cue_t_ms, "before_ms": m.before_ms,
+            "protocol_line_id": ln.line_id if ln else None, "quoted_line": ln.text if ln else None,
+            "step": ln.step if ln else None,
+            "cue_line": (cue[-1].heard_text or cue[-1].text) if cue else None}
+
+
+def _drill_start(parent_id: object) -> JSONResponse | dict:
+    """Replay the stored call up to the cue through a fresh session, then hand it to the simulator."""
+    if not isinstance(parent_id, str) or len(parent_id) > 64:
+        return _bad("no such report", 404)
+    found = _moment(db(), repo.get_call(db(), parent_id))
+    if found is None:
+        return _bad("nothing to drill on this call", 404)
+    s, m, transcript = found
+    call_id = repo.new_call_id()
+    session = replay(s, load_card(card_path(s.call_type.value)), upto(transcript, m.cue_t_ms), seed=call_id)
+    cue = m.cue_t_ms or 0
+    call = _new_sim(call_id, s.id, call_id, session, drill={"parent_id": parent_id, "moment": m}, t_offset=cue,
+                    last_t_ms=cue)
+    if call is None:
+        return _bad("too many practice calls right now, try again in a few minutes", 503)
+    return {"session_id": call_id, "badge": SIM_BADGE, "scenario_id": s.id, "panic": session.state.panic,
+            "caller": {"name": s.caller.name, "relation": s.caller.relation}, "hidden_facts": len(s.facts),
+            "drill": _moment_json(s, m, transcript)}
 
 
 @app.post("/api/sim/start")
 async def sim_start(payload: dict):
     """{scenario_id} -> a new practice call. The session id is also the report id."""
+    if "drill_of" in payload:
+        return _drill_start(payload["drill_of"])
     scenario_id, card_id = payload.get("scenario_id"), payload.get("card_id")
     if not (isinstance(scenario_id, str) and scenario_id in SCENARIO_IDS):   # also keeps a crafted id out of the scenario file path
         return _bad("no such scenario")
@@ -371,12 +426,15 @@ async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None
         before = len(ses.events)
         a = ses.on_prompt(text, t_ms)
         iv = compute_intervals(ses.events, ses.scenario.compressions_require)
-        yield {"type": "turn", "badge": SIM_BADGE, "ended": a.kind == "end",
+        first = {"type": "turn", "badge": SIM_BADGE, "ended": a.kind == "end",
                "end": {"reason": a.reason, "say": a.say} if a.kind == "end" else None,
                "events": [{"type": e.type.value, "t_ms": e.t_ms, "rule_id": e.rule_id} for e in ses.events[before:]],
                "clock": iv.model_dump(), "panic": ses.state.panic, "compressing": ses.state.compressing,
                "released": [{"id": f.id, "label": f.text} for f in ses.scenario.facts
                             if f.text in a.released_facts]}
+        if call.drill:
+            first["drill_done"] = any(e.type in achieves(call.drill["moment"].target) for e in ses.events[before:])
+        yield first
         said: list[str] = []
         if a.kind == "speak":
             async with contextlib.aclosing(caller_reply(ses, a, t_ms, config.load())) as reply:
@@ -404,7 +462,7 @@ async def sim_turn(payload: dict, request: Request):
     if call.rate_limited(time.monotonic()):
         return _bad(f"slow down: {sim.TURNS_PER_MIN} turns a minute", 429)
     call.interrupt()   # a reply still being made for the last line stops now
-    frames = _sim_frames(call, text.strip(), t_ms, heard)
+    frames = _sim_frames(call, text.strip(), t_ms + call.t_offset, heard)
     if "application/x-ndjson" in request.headers.get("accept", ""):
         return StreamingResponse((json.dumps(f) + "\n" async for f in frames), media_type="application/x-ndjson")
     out: dict = {}
@@ -428,14 +486,17 @@ async def sim_end(payload: dict):
         if sim.SESSIONS.get(sid) is not call:   # a second /end waited on the lock: the first one stored it
             return _bad("no such practice call", 404)
         ses = call.session
-        t = max(t_ms if _ms(t_ms) else 0, call.last_t_ms)
+        t = max((t_ms if _ms(t_ms) else 0) + call.t_offset, call.last_t_ms)
         if isinstance(heard, str) and len(heard) <= MAX_HEARD_CHARS and not ses.ended:
             ses.on_interrupt(heard, t)
         ses.tick(t)                       # past 6 minutes the call ended on max_duration
         ses.on_dtmf("*", t)               # otherwise the trainee hung up (star or the End button)
         sim.SESSIONS.pop(sid, None)
         conn = db()
-        cid = repo.create_call(conn, ses.scenario.id, "simulator", call_id=call.call_id)
+        cid = repo.create_call(conn, ses.scenario.id, "drill" if call.drill else "simulator", call_id=call.call_id)
+        if call.drill:
+            m = call.drill["moment"]
+            repo.save_drill(conn, cid, call.drill["parent_id"], m.target.value, m.cue_t_ms, m.before_ms)
         if ses.ended == "break_character":
             _finish_safety_exit(conn, cid, ses)
             return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None}
@@ -461,6 +522,17 @@ async def report(call_id: str):
     s = load_scenario(r["scenario_id"])
     when = reveal_times(s, [e for e in repo.load_events(conn, call_id) if e.detector.value != "llm"])
     r["facts"] = [{"id": f.id, "text": f.text, "revealed_ms": when[f.id]} for f in s.facts]
+    drill = repo.get_drill(conn, call_id)
+    if drill is not None:
+        start = drill["cue_t_ms"] if drill["cue_t_ms"] is not None else -1
+        hits = [
+            e["t_ms"] for e in r["events"] if e["t_ms"] > start and EventType(e["type"]) in achieves(EventType(drill["target"]))
+            and e["detector"] != "llm"]
+        r["drill"] = {"parent_id": drill["parent_id"], "target": drill["target"], "cue_t_ms": drill["cue_t_ms"],
+                      "before_ms": drill["before_ms"], "after_ms": min(hits, default=None)}
+    else:
+        found = _moment(conn, call)
+        r["drill_moment"] = _moment_json(*found) if found else None
     return r
 
 

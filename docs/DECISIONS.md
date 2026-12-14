@@ -161,3 +161,10 @@ In-process WebSocket, 29 measured turns per design (`scripts/bench/spike_turn_la
 - **SDK:** `web/call.js` loads `@twilio/voice-sdk@2` `dist/twilio.min.js` from jsDelivr on click; no build step, nothing vendored. Not pinned to a patch version or checked with SRI yet.
 - **Break character:** `/api/calls/by-sid` gives no report id for a break-character end, and the page says to dial 911 instead (D19).
 - **Not verified offline:** that Twilio accepts the token, that the CDN path serves the bundle, and that the browser leg reaches the relay. The live check is in `docs/FIRST_CALL.md`.
+
+## D21. Drill the miss: replay the stored turns, restart after the cue (Dec 14, 2026)
+- **What:** a scored call's report offers its earliest missed or late step. The drill replays the stored trainee lines through a fresh `CallSession.on_prompt` (same detector, `step`, hedges, quiet turns) and appends the stored caller lines, up to the turn whose caller reply is the cue for the step (`domain/drill.py: CUE`). Replaying stored events through `step` alone was rejected: it loses quiet turns and hedges, so panic would differ.
+- **Which step:** recognition late (past 90 s, or more than 15 s after the breathing answer, the agonal trap rule), the instruction that completed the set late (past 150 s), or any required step never heard; the one with the earliest cue wins. A missed step whose own cue never came (thrusts with no back blows) defers to the earlier miss. A step with no cue entry restarts from the top.
+- **Clock:** the browser clock starts at zero when the cue shows; the server adds `cue_t_ms`, so before and after share one clock and "seconds after the cue" is a fair comparison.
+- **Scoring:** the drill is its own stored call (`kind = "drill"`, table `drills`) with one cited item for the step (`drill_feedback`), met with its moment or missed again. Drills are never drilled again and are left out of trainer rates.
+- **Not done:** drills on the phone line (a drill runs in the browser simulator only). A call scored on an uploaded card is drilled against the default card, because `card_id` is not stored with the call yet.

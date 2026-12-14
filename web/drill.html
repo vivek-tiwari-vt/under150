@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Drill one moment, Under150 training line</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="drill">
+  <a class="skip" href="#main">Skip to content</a>
+  <p class="banner" role="note"><strong>Training line. Not 911.</strong> If you have a real emergency, hang up and dial 911.</p>
+  <header class="wrap topbar">
+    <a class="brand" href="/" aria-label="Under150 home">Under150</a>
+    <nav aria-label="Pages"><a href="/practice.html">Take a full call</a></nav>
+  </header>
+  <main id="main" class="wrap stage">
+    <h1 style="font-size:clamp(2rem,5vw,3rem)">Drill one moment</h1>
+    <p class="dim">Simulator, not a phone call. The call picks up right where it slipped. Your clock starts when the caller's line shows.</p>
+    <p id="step" hidden><b>The step:</b> <span id="target"></span> <span class="dim" id="cite"></span></p>
+    <section class="panel" aria-label="The call">
+      <div id="log" aria-live="polite"></div>
+      <form id="say" hidden style="display:grid;gap:.5rem;margin-top:1rem">
+        <label for="line">What do you say?</label>
+        <input id="line" autocomplete="off" maxlength="500">
+        <div><button class="btn" type="submit">Say it</button> <button class="btn" type="button" id="end">End drill</button></div>
+      </form>
+    </section>
+    <p id="status" role="status"></p>
+  </main>
+  <footer class="wrap foot">
+    <p class="note">Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.</p>
+  </footer>
+  <script src="common.js"></script>
+  <script src="drill.js"></script>
+</body>
+</html>

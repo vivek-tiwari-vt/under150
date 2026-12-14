@@ -31,6 +31,8 @@ Use these words in code, copy and docs. One word per idea.
 | Break character | The caller drops the role with fixed copy and the session ends | `safety.BREAK_CHARACTER` |
 | Ring me | Outbound call to a tester's phone behind an access code | `/api/ring-me` |
 | Simulator | Browser text version of the same engine, badged | `/api/sim/turn` |
+| Drill | A short practice restarted at the first missed or late step of a scored call, on the real engine, scored on that one step | `domain/drill.py`, `/api/sim/start {drill_of}`, `kind = "drill"` |
+| Cue | The caller reply that calls for a step (for example "snoring, gasping" for calling the arrest); a drill restarts right after it | `drill.CUE`, `Moment.cue_t_ms` |
 | Harness | Phase 4: a second number whose bot speaks labelled seed cases into real calls | `scripts/harness/` |
 
 ## Event names (exact)
