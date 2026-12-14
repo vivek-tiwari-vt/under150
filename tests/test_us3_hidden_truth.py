@@ -104,3 +104,11 @@ def test_compress_turns_count_while_compressing(s1):
     st, _ = step(s1, st, [E.INSTRUCTED_FLOOR, E.INSTRUCTED_HANDS, E.INSTRUCTED_PUSH])
     st, _ = step(s1, st, [])
     assert st.compressing and st.compress_turns == 2
+
+
+def test_no_bed_line_once_the_patient_is_on_the_floor(s1):
+    # Found playing s1: floor first, then hands, and Teresa said "He's on the bed".
+    st = initial_state(s1)
+    st, _ = step(s1, st, [E.INSTRUCTED_FLOOR])
+    st, facts = step(s1, st, [E.INSTRUCTED_HANDS])
+    assert "position" not in {f.id for f in facts}

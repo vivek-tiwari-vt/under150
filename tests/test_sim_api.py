@@ -137,3 +137,8 @@ async def test_second_end_does_not_store_the_call_twice():
         await _turn(c, sid, "Is he awake?", 1000)
         a, b = await asyncio.gather(*(c.post("/api/sim/end", json={"session_id": sid, "t_ms": 2000}) for _ in range(2)))
     assert sorted((a.status_code, b.status_code)) == [200, 404]
+
+
+def test_reveal_times_count_a_settled_fact(make_event):
+    s1 = load_scenario("s1_gasping_bed")
+    assert reveal_times(s1, [make_event("instructed_floor", 24)])["position"] == 24_000

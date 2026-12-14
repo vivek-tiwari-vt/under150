@@ -30,11 +30,14 @@ def step(s: Scenario, state: CallerState, events: list[EventType],
     Rules: a fact is released only by one of its revealed_by events; `repeat_needed` facts need the
     second ask; panic drops by 1 on a clear, confident command (a hedged one calms nobody), rises by 1
     after 2 turns with no protocol event; compressing becomes True only when every event in
-    compressions_require has been heard and the patient is on the floor (instructed_floor moves a patient off a bed)."""
+    compressions_require has been heard and the patient is on the floor (instructed_floor moves a patient off a bed,
+    and settles the "position" fact unsaid)."""
     st = state.model_copy(deep=True)
     heard = set(events)
     st.instructions_heard |= heard
     released: list[Fact] = []
+    if EventType.INSTRUCTED_FLOOR in heard and st.patient_position is not None:
+        st.revealed.add("position")   # moved already: "he's on the bed" would now be wrong, so it is never said
     for f in s.facts:
         if f.id in st.revealed or not heard.intersection(f.revealed_by):
             continue
@@ -67,6 +70,7 @@ def reveal_times(s: Scenario, events: list[ProtocolEvent]) -> dict[str, int | No
     stored events. One trainee turn's events share its t_ms, so grouping by t_ms rebuilds the turns."""
     state, out = initial_state(s), dict.fromkeys((f.id for f in s.facts), None)
     for t in sorted({e.t_ms for e in events}):
-        state, released = step(s, state, [e.type for e in events if e.t_ms == t])
-        out.update((f.id, t) for f in released)
+        before = set(state.revealed)
+        state, _ = step(s, state, [e.type for e in events if e.t_ms == t])
+        out.update((fid, t) for fid in state.revealed - before)   # settled facts count too
     return out
