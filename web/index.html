@@ -85,7 +85,7 @@
         <div class="pipe" id="pipe">
           <span class="packet" aria-hidden="true"></span>
           <div class="node panel ai"><span class="owner">AI</span><h3>Caller voice</h3><p>Writes what the caller says, in character, from only the facts already released.</p></div>
-          <div class="node panel"><span class="owner" style="color:var(--dim);border:1px solid var(--rule)">speech to text</span><h3>Your words</h3><p>Each turn you speak becomes text, stamped to the millisecond.</p></div>
+          <div class="node panel"><span class="owner" style="color:var(--dim);border:1px solid var(--rule)">speech to text</span><h3>Your words</h3><p>Each turn you speak becomes text, timed from the moment you answered.</p></div>
           <div class="node panel code"><span class="owner">code</span><h3>Event rules</h3><p>Rules match what you said to protocol events, like asked about breathing normally.</p></div>
           <div class="node panel code"><span class="owner">code</span><h3>Clock and hidden facts</h3><p>Starts the clock, releases a fact only when you've asked for it, and stops at the first compression.</p></div>
           <div class="node panel code"><span class="owner">code</span><h3>Cited debrief</h3><p>Each note names a card line and the moment in your call. No line, no note.</p></div>
@@ -98,7 +98,7 @@
       <div class="wrap trainers">
         <div>
           <h2 id="tr-title">For trainers</h2>
-          <p>Your center's card wins. In a later build you upload it as a CSV, one row per card line, and the debrief quotes your wording, not ours.</p>
+          <p>Your center's card wins. Send it as a CSV, one row per card line, to <code>POST /api/cards</code>, then confirm which event each line checks. A practice call opened with <code>?card=</code> is scored against your confirmed lines and quotes your wording, not ours. There is no upload page yet.</p>
           <pre class="panel mono" style="padding:1rem;overflow-x:auto;font-size:.85rem;margin:0 0 1rem">line_id,step,text,event,source
 L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,Your SOP 4.2</pre>
           <p class="dim">When a trainee thinks the code heard them wrong, they hit "I disagree" on the report. Each one becomes a test case for the rules.</p>

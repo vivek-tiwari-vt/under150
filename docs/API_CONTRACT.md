@@ -40,13 +40,22 @@ Never sent: `sendDigits`.
 
 ### `POST /twiml/after` (form-encoded, `<Connect action>`)
 - Signed like `/twiml/voice`. Fields: `CallSid`, `SessionId`, `SessionStatus` (`ended`, `completed`, `failed`), `SessionDuration`, `HandoffData` (JSON string, when we ended it), `ErrorCode`, `ErrorMessage`.
-- Response: `<Response><Say>{voice debrief}</Say><Hangup/></Response>`. For `break_character`: `<Response><Hangup/></Response>`.
+- Response: `<Response><Say>{voice debrief}</Say><Hangup/></Response>`. For `break_character`: `<Response><Say>{BREAK_CHARACTER}</Say><Hangup/></Response>`, no debrief (D19).
 
 ## Our routes
 
 ### `POST /api/ring-me`
 - Body `{ "to": "+13125550100", "access_code": "..." }`
 - 200 `{ "ok": true, "call_sid_suffix": "a1b2" }` | 400 `{ "error": "refused: emergency or short code" }` | 403 wrong code | 429 rate limited (3 per 10 min per code).
+
+### `POST /api/voice-token` (US12, needs a live check)
+- Body `{ "access_code": "..." }` -> 200 `{ "token": "<JWT>", "identity": "browser-xxxxxxxx" }` | 403 wrong code | 429 rate limited (shares Ring me's 3 per 10 min per code) | 503 `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET` or `TWILIO_TWIML_APP_SID` unset.
+- The token is an HS256 Twilio access token, 10-minute TTL, outgoing-only voice grant to `TWILIO_TWIML_APP_SID`. The API key secret never leaves the server.
+- The TwiML App's Voice URL is `POST https://HOST/twiml/voice?kind=browser`: same TwiML, relay and report as a phone call. `From` is `client:browser-...`.
+
+### `GET /api/calls/by-sid/{call_sid}`
+- 200 `{ "call_id": str|null, "end_reason": str|null }` | 404. The browser call knows its CallSid; this links it to `/report.html?id=...`. `call_id` is null for a `break_character` end: no report (D19).
+- `/twiml/voice?kind=browser` refuses a second call from the same `client:` identity while its token lives (10 min): `<Say>` then `<Hangup/>`. One token is one call.
 
 ### Browser practice call (`/api/sim/*`)
 In-memory sessions: 15 min idle TTL, at most 200 live, 20 turns per minute per session (429). Nothing is stored until `end`. `t_ms` is ms since the trainee pressed Answer and never runs backwards.
@@ -77,6 +86,7 @@ Streams the Twilio recording through our server (Twilio media URLs need account 
 
 ### `POST /api/cards` (Phase 3)
 - Body: CSV text with `line_id,step,text,event,source`. Missing `event` values get BM25 suggestions: 200 `{ "card_id", "suggestions": [{"line_id", "event", "score"}] }`. `POST /api/cards/{id}/confirm` stores the trainer's mapping.
+- 413 over 64 KB (refused from `Content-Length` before the body is read) | 429 past 10 uploads per 10 minutes per client address.
 
 ### `GET /healthz`
 `{ "ok": true, "training_only": true, "note": "..." }`

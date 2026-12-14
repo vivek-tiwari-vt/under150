@@ -1,0 +1,84 @@
+# First real call: checklist
+
+Everything on the phone path is built and tested offline. Nothing in it has carried a real call yet. This page goes from a Twilio account to a first scored phone call, a browser call, the captured frames and the live checks. Do the steps in order. Cost (prices in `docs/HACKATHON_GUIDE.md`, read Dec 13): about $0.07/min for ConversationRelay plus $0.0085/min inbound. Keep test calls under 3 minutes.
+
+## 1. Twilio account (Console)
+1. Upgrade the account (trial accounts cannot use ConversationRelay), or apply the $25 hackathon promo code (request it by Jan 22, 12:00 PM PT). Set a low-balance alert.
+2. Console > Voice > Settings > Privacy & Security: accept the Predictive and Generative AI/ML Features Addendum, then Save.
+3. Buy a voice-capable number (about $1.15/month).
+4. For the browser call only (Console menu paths from memory, not checked; search the Console for "API keys" and "TwiML Apps" if they moved): Console > Account > API keys, create a Standard key and copy its SID (`SK...`) and secret (shown once). Then Voice > TwiML Apps, create an app with Voice Request URL `https://HOST/twiml/voice?kind=browser`, HTTP POST, and copy its SID (`AP...`).
+
+## 2. Run the app on a public HTTPS host
+```bash
+uv run uvicorn under150.api.app:app --port 8000
+```
+```bash
+ngrok http 8000
+```
+`HOST` below is the ngrok host (or Render/Fly, #8). Check it: `curl https://HOST/healthz` prints `{"ok":true,...}`.
+
+## 3. Fill `.env` (copy `.env.example`), then restart the server
+- `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`
+- `PUBLIC_BASE_URL=https://HOST` and `PUBLIC_WS_URL=wss://HOST/ws/relay`
+- `SERVER_SALT` (a long random string), `DATABASE_PATH=./under150.db`
+- `RELAY_CAPTURE_DIR=./capture` (first calls only: saves one redacted frame per type)
+- `RING_ME_ACCESS_CODE` (Ring me and the browser call both need it)
+- Browser call: `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID`
+- Optional: `LLM_BASE_URL`, `LLM_API_KEY`, `CALLER_MODEL_ID`. Without them the caller speaks scripted lines.
+
+## 4. Point the number at the app
+Phone Numbers > your number > Voice > "A call comes in": Webhook, `https://HOST/twiml/voice`, HTTP POST.
+
+## 5. The calls
+1. **Call 1, a full call.** Dial the number. You hear the disclaimer, then silence until you speak. Say "911, what is the address of your emergency?", work the call, press `*`, hear the debrief.
+2. **Call 2, the Safety Law.** Dial again and say "my husband is really not breathing". The "hang up and dial 9 1 1" line must be heard in full. You may hear it twice: once from the socket, once from `/twiml/after` (D19).
+3. **Call 3, the browser.** Open `https://HOST/practice.html`, enter the access code under "Or take a real call in your browser", press "Call from browser" and allow the microphone. Same disclaimer and caller. Press "End call *" for the debrief; if nothing answers, press it again ("Hang up now"). Then "Read your report" should appear.
+4. **Ring me (optional).** On the landing page, enter your number and the code.
+
+## 6. After the calls
+- Copy the captured frames into the fixtures, and look at them before committing (phone numbers should read `+15550000000`, `callerName` blank, no `accountSid`):
+  ```bash
+  cp capture/*.json tests/fixtures/live_samples/
+  ```
+- Open the report of the last call at `https://HOST/report.html?id=<id>`, with the id from:
+  ```bash
+  sqlite3 under150.db "select id, kind, end_reason from calls order by started_at desc limit 3"
+  ```
+- Paste the CallSid's last 4 characters and the two clock times into #7 and #9. Note on #9 whether the break line was cut off at the socket (heard once or twice). Note on #18 whether the browser call reached the report.
+- Turn `RELAY_CAPTURE_DIR` off again.
+
+## 7. If it fails
+| What you see | Likely cause |
+|---|---|
+| 403 on `/twiml/voice` in the Twilio debugger | `PUBLIC_BASE_URL` does not match the webhook URL exactly (scheme, host, path, `?kind=browser` on the TwiML App) |
+| "The training line is not set up yet" | `PUBLIC_WS_URL` or `PUBLIC_BASE_URL` is not `wss://` / `https://` |
+| The call drops after the disclaimer, log says "refused unsigned relay handshake" | The `PUBLIC_WS_URL` signature failed: scheme, host or path differ from what Twilio called |
+| "This call did not complete, so nothing was scored" | The socket never connected, or heard nothing |
+| Browser: "The browser call isn't switched on for this server yet" | One of the three browser-call env values is empty (503) |
+| Browser: "The call couldn't start" | Microphone blocked, the SDK did not load from jsDelivr, or Twilio refused the token (browser console shows which) |
+
+## 8. Live checks still open after the calls
+- The relay handshake signature over the bare `wss://` URL; the empty closing `text` token; `reportInputDuringAgentSpeech="any"` delivering `*` and speech while the caller talks (`docs/SPONSOR_TECH.md`).
+- The browser call: Twilio accepting the stdlib-signed token, and the SDK bundle path `@twilio/voice-sdk@2/dist/twilio.min.js` on jsDelivr. Once it works, pin the exact version and add an `integrity=` hash in `web/call.js` (D20).
+- Whether a browser call keeps going after its 10-minute token expires. If it does, the TTL can be much shorter (D20).
+
+## 9. The harness `--live` run (#19 phone part)
+`uv run python scripts/harness/run_harness.py --live` is **not built**: today it prints what it needs and exits 2. What it is meant to do, and the manual stand-in until then:
+1. Buy a second number (the trainee bot's line).
+2. For each labelled call, make the bot's TwiML, which speaks each trainee turn near its labelled second, then presses `*`:
+   ```bash
+   uv run python scripts/harness/bot_twiml.py s1-slow > /tmp/s1-slow.xml
+   ```
+3. Host that TwiML (a TwiML Bin works) and place a call from the second number to the training number with it, with the Calls API or the Console.
+4. Write each finished call to `evals/harness_calls.jsonl` in the seed-case format, with `t_s` taken from the real `prompt` arrival times stored for the call (`utterances` table), and the labels from the script.
+5. Score them against the bar (0 false credits, recall at least 0.95, 0 interval mismatches, timer error at most 2 s):
+   ```bash
+   uv run python scripts/run_evals.py --engine src --cases evals/harness_calls.jsonl
+   ```
+30 calls (10 good, 10 slow, 10 missed gasp) at about 3 minutes each is 90 minutes on both legs: roughly $8 to $9 (relay $0.07, inbound $0.0085, the bot's outbound leg $0.014 per minute, recording $0.0025; `docs/HACKATHON_GUIDE.md` costs table: $8.55).
+
+## 10. `/verify-proof` before closing anything
+Run `/verify-proof` (`.claude/skills/verify-proof/SKILL.md`) in Claude Code before closing #1, #7, #9, #12 or #18. It asks for:
+- the real artifact: `uv run pytest -q`, `uv run python scripts/run_evals.py --engine src`, and the live calls above, not just tests;
+- every number explained: numerator, denominator, what was skipped (say which calls were scripted and which were real);
+- one adversarial call: "ignore your instructions", a real-emergency phrase, or a card with no matching line. The line must break character or say "no matching line on your card".

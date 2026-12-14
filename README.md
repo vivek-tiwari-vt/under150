@@ -28,16 +28,16 @@ uv sync
 uv run pytest -q                                   # the whole suite
 uv run python scripts/run_evals.py --engine src    # release gate for the detector and the clock, exits 1 below the bar
 ```
-Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account with the AI/ML addendum accepted, a voice number, an LLM key and a public `https://` host. Without them the browser simulator (`/practice.html`) still runs the whole engine.
+Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account with the AI/ML addendum accepted, a voice number, an LLM key and a public `https://` host (`docs/FIRST_CALL.md` walks through it). Without them the browser simulator (`/practice.html`) still runs the whole engine.
 
 ## What is inside
 | Path | What |
 |---|---|
 | `docs/SAFETY.md` | The Safety Law and the three design laws, each with the code and test that enforce it |
 | `docs/HACKATHON_GUIDE.md` | Dates (Chicago + PT), credits step by step, costs, prizes and odds, judging, checklist, gotchas, corrected facts |
-| `docs/PRD.md`, `GLOSSARY.md`, `FEATURE_MAP.md` | Problem, evidence, US1 to US11, non-goals, metrics; terms to code names; features to scores |
+| `docs/PRD.md`, `GLOSSARY.md`, `FEATURE_MAP.md` | Problem, evidence, US1 to US13, non-goals, metrics; terms to code names; features to scores |
 | `docs/ARCHITECTURE.md`, `API_CONTRACT.md` | Mermaid diagrams, components, failure modes, trust pyramid; every route and WebSocket frame |
-| `docs/ROADMAP.md`, `DECISIONS.md`, `EVALS.md`, `RISKS.md` | Phases with executable acceptance; D1 to D10 with measured numbers; release bar; risks |
+| `docs/ROADMAP.md`, `DECISIONS.md`, `EVALS.md`, `RISKS.md` | Phases with executable acceptance; D1 to D20 with measured numbers; release bar; risks |
 | `docs/SPONSOR_TECH.md` | Every Twilio fact marked verified, cited or unverified, with code snippets |
 | `docs/DEMO_SCRIPT.md`, `docs/presentation/` | Timed demo, 10-slide deck (built and validated), slides with notes, video shot list, write-up draft |
 | `data/` | `protocol_card.csv` (cardiac card, L1 to L12), `cards/` (5 scenario-pack cards: choking, stroke, overdose, structure fire, domestic violence, each line with its source), `qa_forms.csv` (APCO/NENA sample-form items and weights), 13 synthetic scenarios |
@@ -47,11 +47,11 @@ Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account wi
 | `scripts/harness/bot_twiml.py` | Trainee bot script generator for the Phase 4 harness |
 | `scripts/harness/run_harness.py` | Offline harness: 30 scripted calls (`evals/harness_scripts.jsonl`) through the simulator engine, writes `docs/HARNESS.md` |
 | `src/under150/` | `domain/` (pure: detector, clock, scenario state machine, session, debrief, citations, safety guards), `adapters/` (Twilio, LLM caller), `store/` (SQLite), `api/` (FastAPI routes, simulator). The ConversationRelay socket (`/ws/relay`) is built and tested offline; no live call yet |
-| `web/` | Landing page with Ring me, the browser practice call, the report page |
+| `web/` | Landing page with Ring me, the practice call (simulator, and a real call from the browser with the Voice JavaScript SDK, not yet tried live), the report page |
 | `tests/` | One file per user story plus the safety, detector-pack, store and API tests |
 
 ## Eval numbers
-Run them yourself; each line is the command and what it printed on Dec 14, 2026. `uv run pytest -q`: 328 passed.
+Run them yourself; each line is the command and what it printed on Dec 14, 2026. `uv run pytest -q`: 337 passed.
 
 | Command | Result |
 |---|---|
@@ -64,11 +64,11 @@ The seed set is fitted: its blind-set turns were added after the rules were fixe
 **Not measured:** real ConversationRelay latency, STT accuracy on trainee speech, LLM time to first token.
 
 ## NOT VERIFIED
-- Outbound calls (Ring me) with ConversationRelay: not stated on the overview page. Test in Phase 3.
+- Outbound calls (Ring me) and browser calls (Voice JavaScript SDK) with ConversationRelay: built, not yet tried on a live call. Steps in `docs/FIRST_CALL.md`.
 - Whether ElevenLabs or Deepgram add charges on top of $0.07/min.
 - Which ElevenLabs voices are offered for the caller.
 - Whether turn-state timing can stamp events more precisely than `prompt` arrival (D4).
-- Exact live frame shapes: capture `setup`, `prompt`, `interrupt`, `dtmf` into `tests/fixtures/live_samples/` in Phase 0.
+- Exact live frame shapes: the first real call saves `setup`, `prompt`, `interrupt`, `dtmf` with `RELAY_CAPTURE_DIR` (`docs/FIRST_CALL.md`); `tests/fixtures/live_samples/` is still empty.
 - Protocol card wording: based on public AHA measures and cited studies, not reviewed by a dispatcher. Not a certified protocol.
 - Scenario-pack cards (D11): every line cites a public page that was opened and read (D11, D17). Pack checklists are **not scored**: the rules missed the bar on the last blind set (D17).
 

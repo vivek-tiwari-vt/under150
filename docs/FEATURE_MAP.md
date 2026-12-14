@@ -16,7 +16,7 @@
 | F12 | Browser simulator | US9 | v0.4 | | Presentation (judges may not call) | todo |
 | F13 | Scenario packs: choking, stroke, overdose, structure fire, domestic violence (checklist debrief; scoring after evals) | US13 | v0.3 data, v0.4 scoring | `hints` per pack, voice per caller | Innovation, Impact | data done (5 cards, 10 scenarios); QA review done (`domain/qa.py`); pack detector rules todo |
 | F14 | Per-trainee memory, weakest-trap scenario (D13) | US10 | v0.3 | caller `from` hashed | Impact, Design | todo |
-| F15 | Browser call with the Voice JavaScript SDK (D12) | US12 | v0.4 | Voice JS SDK, access tokens, ConversationRelay | Presentation, Tech | todo |
+| F15 | Browser call with the Voice JavaScript SDK (D12) | US12 | v0.4 | Voice JS SDK, access tokens, ConversationRelay | Presentation, Tech | built offline, needs a live call |
 | N2 | SMS scorecard | US11 | v0.5 nice, gated on A2P | Messaging | Tech (second product) | later |
 | N3 | Spanish-speaking caller variant | | nice | `language` message mid-call | Innovation, Impact | later |
 | N4 | Trainer dashboard with trends | | nice | | Impact | later |

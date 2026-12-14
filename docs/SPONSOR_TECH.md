@@ -82,7 +82,7 @@ return Response(xml, media_type="text/xml")
 - Before any `end` frame and again when the socket closes, the call is stored and scored, so the `<Connect action>` POST reads a complete call. A failed or silent call is not scored (`NOT_SCORED`) and is left out of trainee memory.
 - Bad JSON or unknown frames are logged and dropped. `RELAY_CAPTURE_DIR` saves one redacted frame per type for `tests/fixtures/live_samples/`.
 
-Unverified until a live call: the bare-URL handshake signature; whether `end` right after the break-character `text` cuts that line off; the empty closing `text` token; that `reportInputDuringAgentSpeech="any"` (set in our TwiML because the default became `none` in May 2025) delivers a `*` or a real-emergency phrase while the caller is counting. A silent open line is ended by the socket's own timer at 6:00 (`max_duration`).
+Unverified until a live call: the bare-URL handshake signature; whether `end` right after the break-character `text` cuts that line off (covered either way: `/twiml/after` says it again, D19); the empty closing `text` token; that `reportInputDuringAgentSpeech="any"` (set in our TwiML because the default became `none` in May 2025) delivers a `*` or a real-emergency phrase while the caller is counting. A silent open line is ended by the socket's own timer at 6:00 (`max_duration`).
 
 ### Ring me (Phase 3 shape)
 ```python

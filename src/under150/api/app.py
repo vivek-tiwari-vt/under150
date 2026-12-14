@@ -7,6 +7,7 @@ import hmac
 import itertools
 import json
 import logging
+import secrets
 import sqlite3
 import time
 from collections import defaultdict, deque
@@ -20,6 +21,7 @@ from under150 import config
 from under150.adapters.llm.caller import caller_reply
 from under150.api import sim
 from under150.adapters.twilio import relay as relay_frames, signature, twiml
+from under150.adapters.twilio.access_token import voice_token
 from under150.adapters.twilio.voice import TwilioVoice
 from under150.domain.citations import apply_mapping, suggest_mapping
 from under150.domain.clock import compute_intervals
@@ -28,7 +30,7 @@ from under150.domain.identity import trainee_id
 from under150.domain.models import CallType, Intervals
 from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
 from under150.domain.protocol import card_path, load_card, parse_card
-from under150.domain.safety import NOT_A_PROTOCOL, validate_ring_target
+from under150.domain.safety import BREAK_CHARACTER, NOT_A_PROTOCOL, validate_ring_target
 from under150.domain.scenario import SCENARIOS, initial_state, load_scenario, reveal_times
 from under150.domain.session import CallSession
 from under150.store import repo
@@ -36,22 +38,28 @@ from under150.store import repo
 log = logging.getLogger("under150")
 app = FastAPI(title="Under150 training line")
 WEB = Path(__file__).resolve().parents[3] / "web"
-CALL_KINDS = frozenset({"dial_in", "ring_me", "harness"})
+CALL_KINDS = frozenset({"dial_in", "ring_me", "harness", "browser"})
 _rotation = itertools.count()
 XML = "text/xml"
 RING_LIMIT, RING_WINDOW_S = 3, 600
+# shortcut: per-process memory; a second worker or a restart resets every limit. Move to the store past one worker.
 _ring_log: dict[str, deque[float]] = defaultdict(deque)
 
 
-def _rate_limited(key: str, now: float) -> bool:
-    """3 calls per 10 minutes per access code (DECISIONS D10). Records the call when allowed."""
+def _rate_limited(key: str, now: float, limit: int = RING_LIMIT) -> bool:
+    """`limit` per 10 minutes per key: 3 calls per access code (DECISIONS D10). Records the use when allowed."""
     q = _ring_log[key]
     while q and now - q[0] >= RING_WINDOW_S:
         q.popleft()
-    if len(q) >= RING_LIMIT:
+    if len(q) >= limit:
         return True
     q.append(now)
     return False
+
+
+def _code_ok(settings: config.Settings, code: str) -> bool:
+    """The Ring me access code, shared by the browser call (US12)."""
+    return bool(settings.ring_me_access_code) and hmac.compare_digest(code.encode(), settings.ring_me_access_code.encode())
 
 
 def _public_url(settings: config.Settings, request: Request) -> str:
@@ -126,8 +134,14 @@ async def twiml_voice(request: Request) -> Response:
         return Response(status_code=403)
     kind = request.query_params.get("kind", "dial_in")
     kind = kind if kind in CALL_KINDS else "dial_in"
+    # One token, one call: its identity may not dial again while the token lives (10 min), so the
+    # Ring me limit on tokens is a limit on calls (D20).
+    if kind == "browser" and _rate_limited(f"identity:{form.get('From', '')}", time.monotonic(), 1):
+        return Response(content=twiml.say_and_hangup("This browser call was already used. Start a new one from the practice page."),
+                        media_type=XML)
     # The trainee's phone: From on a dial-in, To on a Ring me call. Hashed at once, never stored raw.
-    phone = form.get("To" if kind == "ring_me" else "From", "")
+    # A browser call's From is a random client identity: no trainee, or every call would add one.
+    phone = "" if kind == "browser" else form.get("To" if kind == "ring_me" else "From", "")
     tid = trainee_id(settings.server_salt, phone) if settings.server_salt and phone else None
     conn = db()
     weakest = repo.weakest_cue(conn, tid) if tid else None
@@ -149,7 +163,7 @@ async def twiml_voice(request: Request) -> Response:
 @app.post("/twiml/after")
 async def twiml_after(request: Request) -> Response:
     """<Connect action> URL: runs when the relay session ends (HandoffData, SessionStatus).
-    Return <Say> voice debrief then <Hangup/>. If the session ended for break_character, just hang up."""
+    Return <Say> voice debrief then <Hangup/>. If the session ended for break_character, say BREAK_CHARACTER again and hang up, no debrief (D19)."""
     settings = config.load()
     form = await _signed_form(request, settings)
     if form is None:
@@ -159,9 +173,8 @@ async def twiml_after(request: Request) -> Response:
     except (ValueError, AttributeError):
         reason = ""
     status = form.get("SessionStatus", "")
-    hangup = '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>'
-    if reason == "break_character":
-        return Response(content=hangup, media_type=XML)
+    if reason == "break_character":   # the socket's line may have been cut off by its `end` frame (D19)
+        return Response(content=twiml.say_and_hangup(BREAK_CHARACTER), media_type=XML)
     conn = db()
     call = repo.call_by_sid(conn, form.get("CallSid", ""))
     if call is None:
@@ -235,7 +248,7 @@ async def ring_me(payload: dict) -> dict:
     """{to, access_code} -> places an outbound call. Access code + allowlist + rate limit."""
     settings = config.load()
     code = str(payload.get("access_code", ""))
-    if not settings.ring_me_access_code or not hmac.compare_digest(code.encode(), settings.ring_me_access_code.encode()):
+    if not _code_ok(settings, code):
         return JSONResponse({"error": "wrong access code"}, status_code=403)
     try:
         to = validate_ring_target(str(payload.get("to", "")), set(settings.ring_me_allowlist) or None)
@@ -253,6 +266,36 @@ async def ring_me(payload: dict) -> dict:
     finally:
         await voice.aclose()
     return {"ok": True, "call_sid_suffix": sid[-4:]}
+
+
+@app.post("/api/voice-token")
+async def browser_voice_token(payload: dict) -> JSONResponse:
+    """{access_code} -> {token, identity} for the Voice JS SDK (US12). Same code and limit as Ring me.
+    NEEDS A LIVE CHECK: only the token format is tested offline."""
+    settings = config.load()
+    code = str(payload.get("access_code", ""))
+    if not _code_ok(settings, code):
+        return _bad("wrong access code", 403)
+    if not (settings.twilio_account_sid and settings.twilio_api_key_sid and settings.twilio_api_key_secret
+            and settings.twilio_twiml_app_sid):
+        return _bad("the browser call is not set up yet", 503)
+    if _rate_limited(code, time.monotonic()):
+        return _bad("rate limited: 3 calls per 10 minutes", 429)
+    identity = f"browser-{secrets.token_hex(4)}"
+    token = voice_token(settings.twilio_account_sid, settings.twilio_api_key_sid, settings.twilio_api_key_secret,
+                        settings.twilio_twiml_app_sid, identity, ttl=600)
+    return JSONResponse({"token": token, "identity": identity})
+
+
+@app.get("/api/calls/by-sid/{call_sid}")
+async def call_id_by_sid(call_sid: str) -> JSONResponse:
+    """The browser knows its CallSid, not our call id: this links it to its report.
+    A break-character end has no report (D19), so no id."""
+    row = repo.call_by_sid(db(), call_sid)
+    if row is None:
+        return _bad("no such call", 404)
+    return JSONResponse({"call_id": None if row["end_reason"] == "break_character" else row["id"],
+                         "end_reason": row["end_reason"]})
 
 
 SIM_BADGE = "Simulator, not a phone call"
@@ -329,7 +372,7 @@ async def sim_turn(payload: dict, request: Request):
     """Browser practice call, same engine, no Twilio: {session_id, text, t_ms, heard_text?} ->
     JSON per docs/API_CONTRACT.md, or NDJSON frames with Accept: application/x-ndjson."""
     sid, text, t_ms, heard = (payload.get(k) for k in ("session_id", "text", "t_ms", "heard_text"))
-    if not (isinstance(sid, str) and isinstance(text, str) and 0 < len(text.strip()) <= MAX_TURN_CHARS
+    if not (isinstance(sid, str) and 0 < len(sid) <= 64 and isinstance(text, str) and 0 < len(text.strip()) <= MAX_TURN_CHARS
             and _ms(t_ms) and (heard is None or (isinstance(heard, str) and len(heard) <= MAX_HEARD_CHARS))):
         return _bad(f"send {{session_id, text under {MAX_TURN_CHARS} characters, t_ms >= 0}}")
     call = sim.SESSIONS.get(sid)
@@ -442,15 +485,20 @@ async def contest(call_id: str, payload: dict):
     return {"ok": True}
 
 
-MAX_CARD_BYTES, MAX_CARD_LINES = 64_000, 200
+MAX_CARD_BYTES, MAX_CARD_LINES, CARDS_PER_WINDOW = 64_000, 200, 10
 
 
 @app.post("/api/cards")
 async def upload_card(request: Request, name: str = "Uploaded card"):
     """Body: CSV text (line_id,step,text,event,source). Parsed as data only; every line starts
     unconfirmed and gets a BM25 suggestion. Nothing is cited until POST /api/cards/{id}/confirm."""
+    if int(request.headers.get("content-length") or 0) > MAX_CARD_BYTES:   # refuse before reading it into memory
+        return JSONResponse({"error": "card too large"}, status_code=413)
+    host = request.client.host if request.client else "?"
+    if _rate_limited(f"card:{host}", time.monotonic(), CARDS_PER_WINDOW):
+        return JSONResponse({"error": "too many uploads: 10 per 10 minutes"}, status_code=429)
     raw = await request.body()
-    if len(raw) > MAX_CARD_BYTES:
+    if len(raw) > MAX_CARD_BYTES:   # chunked bodies carry no content-length
         return JSONResponse({"error": "card too large"}, status_code=413)
     try:
         text = raw.decode("utf-8-sig")

@@ -32,5 +32,5 @@ Say out loud, or caption, what the harness numbers are: typed scripts through th
 
 ## Backup order
 1. Browser simulator on the live page (today's main path).
-2. Ring me or a phone on speaker, once a first real call has worked (`/ws/relay` is built and tested offline; no live call yet).
+2. "Call from browser" on `/practice.html` (Voice JavaScript SDK, the same TwiML and relay as a phone call), or Ring me or a phone on speaker, once a first real call has worked (`docs/FIRST_CALL.md`; all built and tested offline, no live call yet).
 3. The recorded video.
