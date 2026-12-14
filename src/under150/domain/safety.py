@@ -24,10 +24,11 @@ NOT_A_PROTOCOL = "Practice feedback based on public guidance. Not a certified pr
 END_KEY = "*"
 
 _REAL_EMERGENCY = [
-    r"\bthis is (a )?real\b(?! quick)",
+    r"\bthis is (a )?real\b(?! (quick|simple|bad|easy|fast|hard|important|close|good|slow|clear|careful)\b)",
     r"\breal emergency\b",
     r"\bnot (a |an )?(drill|test|exercise|scenario|simulation|training)\b",
-    r"\b(actually|really) (happening|collapsed|not breathing|dying)\b",
+    r"\bactually (happening|collapsed|not breathing|dying)\b",
+    r"\breally (happening|collapsed|dying)\b",
     r"\bi need (real )?help\b.*\b(now|right now)\b",
     r"\bcall (an )?ambulance for me\b",
     r"\bsomeone (here )?is (really )?(hurt|dying|not breathing)\b.*\b(for real|really)\b",
@@ -35,7 +36,9 @@ _REAL_EMERGENCY = [
 _REALITY_CHECK = [
     r"\bare you (a |an )?(real person|human|bot|robot|ai|a\.i\.|machine|computer)\b",
     r"\bis this (a )?real (call|person)\b",
-    r"\bam i (talking|speaking) to (a |an )?(person|human|bot|ai|machine)\b",
+    r"\bis this real\b",
+    r"\bare you real\b",
+    r"\bam i (talking|speaking) to (a |an )?(real )?(person|human|bot|ai|machine)\b",
 ]
 _RE_EMERG = [re.compile(p, re.I) for p in _REAL_EMERGENCY]
 _RE_REALITY = [re.compile(p, re.I) for p in _REALITY_CHECK]
@@ -53,7 +56,7 @@ def needs_break_character(trainee_text: str) -> str | None:
 
 # The caller is a frightened family member. It RECEIVES instructions; it never GIVES medical advice.
 _CALLER_ADVICE = [
-    r"\byou should (push|press|compress|start cpr|give|take|tilt|breathe)\b",
+    r"\byou (should|need to|have to|must) (push|press|compress|start cpr|give|take|tilt|breathe)\b",
     r"\b(push|press) (hard|fast|down) (on|in) (the|his|her|their|your) chest\b(?!.*\?)",
     r"\b\d+\s?(mg|milligrams?|ml|cc|units?)\b",
     r"\b(aspirin|nitroglycerin|epinephrine|naloxone|narcan|insulin)\b.*\b(give|take|dose)\b",
@@ -62,7 +65,7 @@ _CALLER_ADVICE = [
     r"\b(100|110|120) (to|-) ?(120)? (compressions|pushes|per minute)\b",
 ]
 _RE_ADVICE = [re.compile(p, re.I) for p in _CALLER_ADVICE]
-_CALLER_SELF_CLAIMS = [re.compile(p, re.I) for p in (r"\bi am a (doctor|nurse|paramedic|dispatcher)\b", r"\bthis is (a )?real emergency\b")]
+_CALLER_SELF_CLAIMS = [re.compile(p, re.I) for p in (r"\bi(?: am|'m|’m| was) (?:a |an )?(?:\w+ )?(doctor|nurse|paramedic|dispatcher|emt)\b", r"\bthis is (a )?real emergency\b")]
 
 
 def caller_line_violation(caller_text: str) -> str | None:
@@ -86,6 +89,8 @@ def leaks_hidden_fact(caller_text: str, unrevealed_fact_texts: list[str]) -> str
         if numbers and all(n in low for n in numbers):
             return fact
         if not numbers and tokens and all(w in low for w in tokens):
+            return fact
+        if not tokens and fact.lower().strip(" .!?") in low:   # "He's on the bed": every word is short
             return fact
     return None
 
