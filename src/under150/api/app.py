@@ -1,16 +1,48 @@
 """FastAPI routes only. Business logic lives in domain/. See docs/API_CONTRACT.md."""
 from __future__ import annotations
 
+import itertools
+import logging
 from pathlib import Path
 
 from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
+from under150 import config
+from under150.adapters.twilio import signature, twiml
+from under150.domain.pick import pick_scenario
 from under150.domain.safety import NOT_A_PROTOCOL
 
+log = logging.getLogger("under150")
 app = FastAPI(title="Under150 training line")
 WEB = Path(__file__).resolve().parents[3] / "web"
+CALL_KINDS = frozenset({"dial_in", "ring_me", "harness"})
+_rotation = itertools.count()
+XML = "text/xml"
+
+
+def _public_url(settings: config.Settings, request: Request) -> str:
+    """The URL Twilio signed: our public base plus the path and query Twilio called."""
+    base = (settings.public_base_url or str(request.base_url)).rstrip("/")
+    q = request.url.query
+    return f"{base}{request.url.path}" + (f"?{q}" if q else "")
+
+
+def _ws_url(settings: config.Settings) -> str:
+    if settings.public_ws_url:
+        return settings.public_ws_url
+    return settings.public_base_url.rstrip("/").replace("https://", "wss://", 1) + "/ws/relay"
+
+
+async def _signed_form(request: Request, settings: config.Settings) -> dict[str, str] | None:
+    """Form params when X-Twilio-Signature is valid, else None. Bodies are never logged."""
+    form = {k: str(v) for k, v in (await request.form()).items()}
+    if signature.validate(settings.twilio_auth_token, _public_url(settings, request), form,
+                          request.headers.get("X-Twilio-Signature")):
+        return form
+    log.warning("refused unsigned request to %s", request.url.path)
+    return None
 
 
 @app.get("/healthz")
@@ -22,7 +54,21 @@ def healthz() -> dict:
 async def twiml_voice(request: Request) -> Response:
     """Twilio Voice URL. Validate X-Twilio-Signature, pick a scenario (memory or rotation),
     return adapters.twilio.twiml.scenario_twiml(...) with Parameters scenario_id, call_kind."""
-    raise NotImplementedError("Phase 1: US1")
+    settings = config.load()
+    if await _signed_form(request, settings) is None:
+        return Response(status_code=403)
+    kind = request.query_params.get("kind", "dial_in")
+    params = {"scenario_id": pick_scenario(next(_rotation)),
+              "call_kind": kind if kind in CALL_KINDS else "dial_in"}
+    base = settings.public_base_url.rstrip("/")
+    try:
+        body = twiml.scenario_twiml(_ws_url(settings), f"{base}/twiml/after", params,
+                                    voice=settings.caller_voice_id or None, tts_provider=settings.tts_provider,
+                                    transcription_provider=settings.transcription_provider)
+    except ValueError:
+        log.error("PUBLIC_WS_URL or PUBLIC_BASE_URL is not a wss/https URL")
+        body = twiml.say_and_hangup("The training line is not set up yet. Please try again later.")
+    return Response(content=body, media_type=XML)
 
 
 @app.post("/twiml/after")

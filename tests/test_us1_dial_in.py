@@ -30,3 +30,31 @@ async def test_signed_call_gets_disclaimer_then_relay(env):
 async def test_unsigned_call_is_refused(env):
     r = await _post({"CallSid": "CA1"}, "bad")
     assert r.status_code == 403
+
+
+async def test_rotation_and_kind(env):
+    seen = set()
+    for _ in range(3):
+        params = {"CallSid": "CA1"}
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+            r = await c.post("/twiml/voice?kind=ring_me", data=params,
+                             headers={"X-Twilio-Signature": compute_signature("tok", URL + "?kind=ring_me", params)})
+        assert r.status_code == 200 and '<Parameter name="call_kind" value="ring_me"/>' in r.text
+        seen.add(r.text.split('name="scenario_id" value="')[1].split('"')[0])
+    assert seen == {"s1_gasping_bed", "s2_speakerphone", "s3_says_breathing"}
+
+
+async def test_unknown_kind_falls_back_to_dial_in(env):
+    params = {"CallSid": "CA1"}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.post("/twiml/voice?kind=evil", data=params,
+                         headers={"X-Twilio-Signature": compute_signature("tok", URL + "?kind=evil", params)})
+    assert '<Parameter name="call_kind" value="dial_in"/>' in r.text
+
+
+def test_pick_prefers_weakest_trap():
+    from under150.domain.pick import pick_scenario
+    traps = {"s1_gasping_bed": ["agonal_breathing"], "s2_speakerphone": [], "s3_says_breathing": ["agonal_breathing"]}
+    picks = {pick_scenario(n, weakest_trap="agonal_breathing", traps_by_scenario=traps) for n in range(4)}
+    assert picks == {"s1_gasping_bed", "s3_says_breathing"}
+    assert pick_scenario(1, weakest_trap="unknown", traps_by_scenario=traps) == "s2_speakerphone"
