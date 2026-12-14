@@ -8,10 +8,10 @@ Bar (scored false credits 0, pack false credits 0, recall >= 0.95, interval mism
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | kind: good | 10 | 100 | 1.0 | 1.0 | 0 | 0 | 0 | 0.0 | 0:31, 4 of 4 in time, 0 never | 0:56, 4 of 4 in time, 0 never | 0.5 | 0.7 | 0 | 0 |
 | kind: missed | 10 | 95 | 1.0 | 0.984 | 0 | 0 | 0 | 0.0 | none, 0 of 4 in time, 4 never | none, 0 of 4 in time, 4 never | 0.5 | 0.6 | 0 | 0 |
-| kind: slow | 10 | 123 | 1.0 | 1.0 | 0 | 0 | 0 | 0.0 | 1:35, 1 of 4 in time, 0 never | 2:22, 2 of 4 in time, 0 never | 0.5 | 0.6 | 0 | 0 |
-| cardiac (scored) | 12 | 143 | 1.0 | 0.991 | 0 | 0 | 0 | 0.0 | 0:54, 5 of 12 in time, 4 never | 1:25, 6 of 12 in time, 4 never | 0.6 | 0.7 | 0 | 0 |
+| kind: slow | 10 | 123 | 1.0 | 1.0 | 0 | 0 | 0 | 0.0 | 1:35, 1 of 4 in time, 0 never | 2:22, 2 of 4 in time, 0 never | 0.5 | 0.5 | 0 | 0 |
+| cardiac (scored) | 12 | 143 | 1.0 | 0.991 | 0 | 0 | 0 | 0.0 | 0:54, 5 of 12 in time, 4 never | 1:25, 6 of 12 in time, 4 never | 0.5 | 0.6 | 0 | 0 |
 | other call types (checklist, unscored) | 18 | 175 | 1.0 | 1.0 | 0 | 0 | 0 | 0.0 | - | - | 0.5 | 0.6 | 0 | 0 |
-| **all** | 30 | 318 | 1.0 | 0.996 | 0 | 0 | 0 | 0.0 | 0:54, 5 of 12 in time, 4 never | 1:25, 6 of 12 in time, 4 never | 0.5 | 0.7 | 0 | 0 |
+| **all** | 30 | 318 | 1.0 | 0.996 | 0 | 0 | 0 | 0.0 | 0:54, 5 of 12 in time, 4 never | 1:25, 6 of 12 in time, 4 never | 0.5 | 0.6 | 0 | 0 |
 
 What these numbers are, and are not:
 - Scripted trainee turns typed into the real browser-simulator engine (`/api/sim/*` in process, a temp database, no LLM key, so the caller speaks its fixed fallback lines). The echo rule sees those caller lines.
