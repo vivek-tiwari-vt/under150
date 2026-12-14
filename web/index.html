@@ -30,7 +30,7 @@
     <section class="wrap hero" aria-labelledby="hero-title">
       <div>
         <h1 id="hero-title">Can you get compressions started in under 150 seconds?</h1>
-        <p class="lede">A practice 911 line for new call-takers. The caller is an AI playing a frightened family member, and it holds back what matters until you ask the right question. Code times you against two lines: recognize the cardiac arrest by 1:30, first compression by 2:30.</p>
+        <p class="lede">A practice line for new call-takers. You pick up and a scared caller is already talking. She won't tell you he's gasping unless you ask how he's breathing. Your call time starts when you answer: call the arrest by 1:30, first push on the chest by 2:30.</p>
         <div class="ctas">
           <a class="btn primary" href="/practice.html">Take a practice call</a>
           <a class="btn" href="#ring">Have it ring my phone</a>
@@ -58,9 +58,9 @@
       <div class="wrap">
         <div class="section-head"><h2 id="how-title">How it works</h2><p>One call, about three minutes.</p></div>
         <ol class="steps">
-          <li><span class="n">1</span><h3>Answer</h3><p>A spoken disclaimer plays first. Then the line rings through and a panicked caller is already talking.</p></li>
-          <li><span class="n">2</span><h3>Work the call</h3><p>Get the address. Ask if he's awake. Ask if he's breathing normally. The caller can interrupt you, talk over you, and leaves out what you don't ask for.</p></li>
-          <li><span class="n">3</span><h3>Read a cited debrief</h3><p>Your two times against the targets, then each note quotes the protocol line it's based on and the words you said, with the second you said them.</p></li>
+          <li><span class="n">1</span><h3>Pick up</h3><p>You hear the training disclaimer, then line 1 rings. Answer it. The caller is already mid-sentence.</p></li>
+          <li><span class="n">2</span><h3>Work the call</h3><p>Address first. Is he awake? Is he breathing normally? The caller talks over you and leaves out anything you don't ask for, same as on the floor.</p></li>
+          <li><span class="n">3</span><h3>Get your debrief</h3><p>Your two times, then notes the way a trainer gives them after a shift: what you said, the second you said it, and the card line it's checked against.</p></li>
         </ol>
       </div>
     </section>
@@ -69,7 +69,7 @@
       <div class="wrap">
         <div class="section-head">
           <h2 id="lib-title">Practice library</h2>
-          <p>Cardiac arrest calls are timed. The other call types are scored against a checklist from their card.</p>
+          <p>Cardiac arrest calls run against the clock. The other call types are checked line by line against their card.</p>
         </div>
         <div class="lib-filters" id="filters" role="group" aria-label="Filter by call type"></div>
         <ul class="library" id="lib" aria-live="polite"><li class="empty">Loading scenarios…</li></ul>
@@ -80,7 +80,7 @@
       <div class="wrap">
         <div class="section-head">
           <h2 id="pipe-title">The AI talks. The code keeps score.</h2>
-          <p>The language model writes the caller's words and nothing else.</p>
+          <p>The language model writes what the caller says. It never decides your score.</p>
         </div>
         <div class="pipe" id="pipe">
           <span class="packet" aria-hidden="true"></span>
@@ -98,16 +98,16 @@
       <div class="wrap trainers">
         <div>
           <h2 id="tr-title">For trainers</h2>
-          <p>Your center's card wins. Load your own protocol card as a CSV with one row per line, and the debrief quotes your wording instead of ours.</p>
+          <p>Your center's card wins. Upload it as a CSV, one row per card line, and the debrief quotes your wording, not ours.</p>
           <pre class="panel mono" style="padding:1rem;overflow-x:auto;font-size:.85rem;margin:0 0 1rem">line_id,step,text,event,source
 L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,Your SOP 4.2</pre>
-          <p class="dim">Card upload arrives with the trainer tools in a later build. If you think a call was scored wrong, the report has an "I disagree" button, and each one becomes a test case for the event rules.</p>
+          <p class="dim">Card upload comes with the trainer tools in a later build. When a trainee thinks the code heard them wrong, they hit "I disagree" on the report. Each one becomes a test case for the rules.</p>
         </div>
         <figure class="panel sample" style="margin:0">
-          <figcaption class="dim" style="margin-bottom:.75rem">Sample report from a made-up practice call</figcaption>
-          <div class="row"><span class="mono" style="color:var(--go)">1:12</span><span>Recognized the arrest. Target 1:30.</span></div>
-          <div class="row"><span class="mono" style="color:var(--red)">2:41</span><span>First compression. Target 2:30.</span></div>
-          <div class="row"><span class="mono" style="color:var(--amber)">L7</span><span>"Get the patient flat on their back on the floor. A bed is too soft."<br><q>Okay, can you get him onto the floor?</q> <span class="mono dim">at 2:05</span></span></div>
+          <figcaption class="dim" style="margin-bottom:.75rem">Sample debrief from a made-up practice call</figcaption>
+          <div class="row"><span class="mono" style="color:var(--go)">0:58</span><span>You had the gasping at 0:58. That was your cue.</span></div>
+          <div class="row"><span class="mono" style="color:var(--go)">1:12</span><span>You called the arrest at 1:12. Eighteen seconds to spare.</span></div>
+          <div class="row"><span class="mono" style="color:var(--red)">2:41</span><span>First push at 2:41, eleven seconds late. He was still on the bed until 2:05. Get him on the floor sooner.<br><span class="dim"><b class="mono" style="color:var(--amber)">L7</b> "Get the patient flat on their back on the floor. A bed is too soft."</span></span></div>
         </figure>
       </div>
     </section>
@@ -116,8 +116,8 @@ L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,You
       <div class="wrap ringme">
         <div>
           <h2 id="ring-title">Have it ring my phone</h2>
-          <p>The line calls you, plays the disclaimer, then the caller starts talking. You need an access code from the person running your session.</p>
-          <p class="dim">The line never calls emergency numbers or short codes. Calls are recorded for your training feedback. Press star at any time to end the scenario.</p>
+          <p>Take the call on your own phone. The line calls you, plays the disclaimer, and the caller starts talking when you pick up. Get an access code from whoever is running your session.</p>
+          <p class="dim">It never dials emergency numbers or short codes. Calls are recorded for your debrief. Press star to hang up at any time.</p>
         </div>
         <form class="panel" id="ring-form" novalidate>
           <div>

@@ -109,7 +109,7 @@ section.block { padding-block: 4rem; border-top: 1px solid var(--rule); }
 .section-head { display: flex; align-items: end; justify-content: space-between; gap: 2rem; flex-wrap: wrap; margin-bottom: 2rem; }
 .section-head p { color: var(--dim); margin: 0; }
 
-.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; counter-reset: s; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
 .steps li { padding: 0 1.75rem 0 0; position: relative; }
 .steps li + li { padding-left: 1.75rem; border-left: 1px solid var(--rule); }
 .steps .n { font: 600 .95rem var(--mono); color: var(--amber); display: block; margin-bottom: .6rem; }
@@ -129,7 +129,6 @@ section.block { padding-block: 4rem; border-top: 1px solid var(--rule); }
 .scard .tease svg { flex: none; width: 16px; height: 16px; margin-top: .2rem; }
 .scard a { margin-top: auto; font-weight: 600; font-size: .95rem; }
 .scard.scored { --type: var(--amber); }
-.library li { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   /* Cards stay visible by default; only cards entering view animate, so a stalled observer never hides content. */
   .library.anim li.in { animation: rise .5s ease-out both; }
@@ -289,6 +288,7 @@ section.block { padding-block: 4rem; border-top: 1px solid var(--rule); }
   .hero .ctas .btn { width: 100%; }
   .transcript { height: 340px; }
   .banner { font-size: .82rem; }
+  .mute span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }   /* icon only; text stays the accessible name */
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

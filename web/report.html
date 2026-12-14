@@ -22,15 +22,15 @@
 
   <main id="main" class="wrap stage">
     <h1 id="title" style="font-size:clamp(2rem,5vw,3rem)">Your practice call</h1>
-    <p class="dim" id="subtitle">Training report. Not a real call.</p>
+    <p class="dim" id="subtitle">Practice call debrief. Not a real call.</p>
 
     <div id="state" class="empty" role="status" hidden></div>
 
     <div id="report" hidden>
       <section aria-label="Your two times">
         <div class="times">
-          <div class="panel time" id="t-rec"><span class="v">--:--</span><span class="verdict"></span><span class="t">Recognized the cardiac arrest. Target under 1:30.</span></div>
-          <div class="panel time" id="t-comp"><span class="v">--:--</span><span class="verdict"></span><span class="t">First compression. Target under 2:30.</span></div>
+          <div class="panel time" id="t-rec"><span class="v">--:--</span><span class="verdict"></span><span class="t">Called the arrest. Line at 1:30.</span></div>
+          <div class="panel time" id="t-comp"><span class="v">--:--</span><span class="verdict"></span><span class="t">First push on the chest. Line at 2:30.</span></div>
         </div>
       </section>
 
@@ -45,23 +45,23 @@
 
       <div class="report-grid" style="margin-top:2.5rem">
         <section aria-labelledby="fb-h">
-          <h2 id="fb-h">Feedback</h2>
-          <p class="dim">Each note quotes the protocol line it's based on and what you said.</p>
+          <h2 id="fb-h">Debrief</h2>
+          <p class="dim">Each note gives the card line it's checked against and what you actually said.</p>
           <ul class="feedback" id="feedback"></ul>
         </section>
         <div>
           <section aria-labelledby="facts-h" id="facts-sec" hidden>
-            <h2 id="facts-h">What the caller was holding back</h2>
+            <h2 id="facts-h">What the caller didn't volunteer</h2>
             <ul class="facts" id="facts"></ul>
           </section>
           <section aria-labelledby="ck-h" id="ck-sec" hidden style="margin-top:2rem">
-            <h2 id="ck-h">Checklist</h2>
+            <h2 id="ck-h">Card checklist</h2>
             <p class="dim" id="ck-score"></p>
             <ul class="checklist" id="checklist"></ul>
           </section>
           <section aria-labelledby="ev-h" style="margin-top:2rem">
-            <h2 id="ev-h">What the code detected</h2>
-            <p class="dim">Think one of these is wrong? Tell us. Each disagreement becomes a test case for the event rules.</p>
+            <h2 id="ev-h">What the rules heard</h2>
+            <p class="dim">Think it heard you wrong? Say so. Every disagreement becomes a test case for the rules.</p>
             <ol class="feedback" id="events"></ol>
           </section>
         </div>

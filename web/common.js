@@ -28,5 +28,11 @@ const U150 = {
     if (!r.ok) throw new Error(`${r.status}`);
     return r.json();
   },
+  /** Scenario cards, cardiac arrest first, then call types in TYPES order. */
+  async scenarios() {
+    const order = Object.keys(this.TYPES);
+    return (await this.getJSON("/api/scenarios"))
+      .sort((a, b) => order.indexOf(a.call_type) - order.indexOf(b.call_type) || a.id.localeCompare(b.id));
+  },
   lockIcon: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
 };

@@ -60,12 +60,10 @@
 (async function library() {
   const list = document.getElementById("lib"), filters = document.getElementById("filters");
   let items;
-  try { items = await U150.getJSON("/api/scenarios"); } catch (e) {
+  try { items = await U150.scenarios(); } catch {
     list.innerHTML = '<li class="empty">The scenario list did not load. Check that the server is running, then reload this page.</li>';
     return;
   }
-  const order = Object.keys(U150.TYPES);
-  items.sort((a, b) => order.indexOf(a.call_type) - order.indexOf(b.call_type) || a.id.localeCompare(b.id));
   const card = (s) => {
     const t = U150.TYPES[s.call_type] || { label: s.call_type, color: "#97a3bb", kind: "" };
     return `<li><article class="panel scard${s.call_type === "cardiac_arrest" ? " scored" : ""}" style="--type:${t.color}">

@@ -25,8 +25,8 @@
     <!-- 1. Pick a scenario -->
     <section class="screen picker" id="scr-pick" aria-labelledby="pick-title">
       <div>
-        <h1 id="pick-title" style="font-size:clamp(2rem,5vw,3rem)">Pick a practice call</h1>
-        <p class="dim">You'll type or speak as the call-taker. The caller only tells you what you ask for.</p>
+        <h1 id="pick-title" style="font-size:clamp(2rem,5vw,3rem)">Pick a call</h1>
+        <p class="dim">You're the call-taker. Type, or hold Space to talk. The caller answers what you ask and not much more. Turn your sound on: the line rings.</p>
       </div>
       <ul class="library" id="pick-list" aria-label="Scenarios"><li class="empty">Loading scenarios…</li></ul>
       <div style="position:sticky;bottom:0;padding:1rem 0;background:linear-gradient(transparent,var(--night) 35%)"><button class="btn primary" id="pick-go" disabled>Continue</button></div>
@@ -38,7 +38,7 @@
         <h1 id="disc-title" style="font-size:1.8rem">Before the line rings</h1>
         <blockquote id="disclaimer-text">Training line. This is not 9 1 1 and no help will be sent. This call is recorded for your training feedback. If you have a real emergency, hang up now and dial 9 1 1. Press star at any time to end the scenario.</blockquote>
         <p class="dim">Content note: <span id="disc-note">a frightened caller describing an emergency</span>. Every person and address is made up.</p>
-        <button class="btn primary" id="disc-ok" disabled>I understand <span class="countdown" id="disc-count"></span></button>
+        <button class="btn primary" id="disc-ok" disabled>Got it, put the call through <span class="countdown" id="disc-count"></span></button>
       </div>
     </section>
 
@@ -48,10 +48,11 @@
         <span class="ring-pulse"></span><span class="ring-pulse two"></span>
         <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>
       </div>
-      <h1 id="ring-title" style="font-size:2rem;margin:0">Incoming call</h1>
-      <p class="dim" id="ring-sub" style="margin:0">Line 1. Practice scenario.</p>
+      <h1 id="ring-title" style="font-size:2rem;margin:0">Line 1 ringing</h1>
+      <p class="dim" id="ring-sub" style="margin:0">Practice call</p>
       <button class="btn primary" id="answer">Answer</button>
-      <p class="dim" style="font-size:.9rem">The clock starts when you answer.</p>
+      <p class="dim" style="font-size:.9rem">Your call time starts when you pick up.</p>
+      <button type="button" class="btn mute" aria-pressed="false" title="Ring, line noise and caller voice"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg><span>Sound on</span></button>
     </section>
 
     <!-- 4. Console -->
@@ -62,7 +63,8 @@
           <p class="dim" id="console-sub" style="margin:0"></p>
         </div>
         <div style="display:flex;align-items:center;gap:1rem">
-          <span class="bigclock" id="bigclock" role="timer" aria-label="Time since you answered">0:00</span>
+          <button type="button" class="btn mute" aria-pressed="false" title="Ring, line noise and caller voice"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg><span>Sound on</span></button>
+          <span style="display:grid;justify-items:end"><span class="dim" style="font-size:.8rem">Call time</span><span class="bigclock" id="bigclock" role="timer" aria-label="Call time since you answered">0:00</span></span>
           <button class="btn danger" id="end-btn" aria-keyshortcuts="*">End call <kbd class="mono">*</kbd></button>
         </div>
       </div>
@@ -81,7 +83,7 @@
         <div class="panel col mid">
           <h2>Transcript</h2>
           <div class="transcript" id="transcript" role="log" aria-live="polite" aria-label="Call transcript">
-            <p class="line system" id="tx-empty">The transcript fills in as you and the caller talk.</p>
+            <p class="line system" id="tx-empty">Pick up and start talking. Everything you and the caller say shows here.</p>
           </div>
           <form class="talk" id="talk">
             <button type="button" class="btn mic" id="mic" aria-pressed="false" title="Hold to talk (or hold Space)">
@@ -92,7 +94,7 @@
             <input id="say" autocomplete="off" placeholder="911, what is the address of your emergency?">
             <button class="btn primary" type="submit">Say it</button>
           </form>
-          <p class="hint">Hold Space or the mic to talk, or type and press Enter. Press <kbd class="mono">*</kbd> to end.</p>
+          <p class="hint">Hold Space or the mic to talk, or type and press Enter. Press <kbd class="mono">*</kbd> to hang up.</p>
         </div>
 
         <aside class="panel col" aria-labelledby="clock-h">
@@ -104,7 +106,7 @@
             <div class="tline" style="top:100%"><span>3:00</span></div>
             <span class="now" id="now"></span>
           </div>
-          <p class="hint" id="ev-empty" style="margin:0 0 1rem">Protocol events pin here at the second they happen.</p>
+          <p class="hint" id="ev-empty" style="margin:0 0 1rem">When you ask the right question or give the right instruction, it pins here at the second you said it.</p>
           <h2 id="facts-h">Facts still hidden</h2>
           <ul class="locked" id="locked" aria-labelledby="facts-h"></ul>
         </aside>
@@ -115,7 +117,7 @@
     <section class="screen" id="scr-ended" hidden aria-labelledby="end-title">
       <div class="panel disclaimer" style="border-color:var(--rule)">
         <h1 id="end-title" style="font-size:1.8rem">Call ended</h1>
-        <p id="end-msg" class="dim">The scenario is over.</p>
+        <p id="end-msg" class="dim">You hung up.</p>
         <p style="display:flex;gap:.75rem;flex-wrap:wrap">
           <a class="btn primary" id="report-link" href="/report.html" hidden>Read your report</a>
           <a class="btn" href="/practice.html">Take another call</a>

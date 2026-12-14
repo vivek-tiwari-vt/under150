@@ -16,9 +16,57 @@
  *   Console.setSpeaking(bool)    Animates the caller waveform.
  *   Console.revealFact({id, label})   Opens the next locked tile with this label.
  *   Console.end({reason, report_id, message})   Stops the clock; with report_id links to /report.html?id=...
+ *   Console.speak(text, panic)   Says a caller line with speechSynthesis; rate and pitch rise with panic (0..3).
+ *                                Resolves {heard_text, interrupted, spoken}. Animates the waveform while talking.
+ *                                Muted or no speechSynthesis: resolves at once with spoken:false.
+ *   Console.hush()               Cuts the caller off mid-line (trainee talks over them); speak() resolves interrupted.
  *   Console.now()                Current t_ms, or null before Answer.
  *   Console.scenario             The picked scenario card from GET /api/scenarios.
  */
+/* Line audio, all synthesized with Web Audio (no files). Started from clicks, so autoplay rules allow it. */
+const Line = (() => {
+  let ctx = null, out = null, ringIv = 0, bed = null, muted = false;
+  const init = () => {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      ctx = new AC(); out = ctx.createGain(); out.gain.value = muted ? 0 : 1; out.connect(ctx.destination);
+    }
+    ctx.resume();
+    return true;
+  };
+  // Phone ringer: 440 + 480 Hz chopped at 20 Hz into a trill, 2 s on and 4 s off (North American cadence).
+  function burst() {
+    const t = ctx.currentTime, env = ctx.createGain(), am = ctx.createGain(), lfo = ctx.createOscillator(), depth = ctx.createGain();
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(0.09, t + 0.02);
+    env.gain.setValueAtTime(0.09, t + 1.96); env.gain.linearRampToValueAtTime(0, t + 2);
+    am.gain.value = 0.5; lfo.type = "square"; lfo.frequency.value = 20; depth.gain.value = 0.5;
+    lfo.connect(depth).connect(am.gain); am.connect(env).connect(out);
+    for (const f of [440, 480]) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(am); o.start(t); o.stop(t + 2.05); }
+    lfo.start(t); lfo.stop(t + 2.05);
+  }
+  function ring() { stopRing(); if (!init()) return; burst(); ringIv = setInterval(burst, 6000); }
+  function stopRing() { clearInterval(ringIv); ringIv = 0; }
+  // Line noise: looped white noise band-limited to the 300-3400 Hz phone band, very quiet.
+  function startBed() {
+    if (!init() || bed) return;
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = buf; src.loop = true; hp.type = "highpass"; hp.frequency.value = 300; lp.type = "lowpass"; lp.frequency.value = 3400;
+    g.gain.value = 0.012;
+    src.connect(hp).connect(lp).connect(g).connect(out); src.start();
+    bed = src;
+  }
+  function stop() { stopRing(); if (bed) { bed.stop(); bed = null; } if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+  function setMuted(m) {
+    muted = m;
+    if (out) out.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.02);
+    if (m && "speechSynthesis" in window) speechSynthesis.cancel();
+  }
+  return { ring, stopRing, startBed, stop, setMuted, get muted() { return muted; } };
+})();
+
 const Console = (() => {
   const $ = (id) => document.getElementById(id);
   const screens = ["pick", "disclaimer", "ring", "console", "ended"];
@@ -65,7 +113,7 @@ const Console = (() => {
       const rest = text.slice(heard_text.length);
       body = `<span class="heard">${U150.esc(heard_text)}</span><del aria-label="interrupted, not heard">${U150.esc(rest)}</del>`;
     }
-    p.innerHTML = `${who ? `<span class="who">${who} <time>${U150.fmt(t_ms)}</time></span>` : ""}${body}`;
+    p.innerHTML = `${who ? `<span class="who">${U150.esc(who)} <time>${U150.fmt(t_ms)}</time></span>` : ""}${body}`;
     $("transcript").append(p);
     $("transcript").scrollTop = $("transcript").scrollHeight;
   }
@@ -96,6 +144,27 @@ const Console = (() => {
     speaking = !!on;
     $("speaking").textContent = speaking ? `${Console.scenario?.caller.name || "Caller"} is talking.` : "Caller is quiet.";
   }
+  let utter = null, heard = 0;
+  function speak(text, panic = 0) {
+    if (Line.muted || !("speechSynthesis" in window) || ended) return Promise.resolve({ heard_text: text, interrupted: false, spoken: false });
+    hush();
+    const p = Math.max(0, Math.min(3, panic));
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US"; u.rate = 0.95 + 0.15 * p; u.pitch = 1 + 0.12 * p;
+    heard = 0; utter = u;
+    u.onboundary = (e) => { heard = e.charIndex; };
+    setSpeaking(true);
+    return new Promise((done) => {
+      const finish = (interrupted) => {
+        if (utter === u) { utter = null; setSpeaking(false); }   // a newer line may already be talking
+        done({ heard_text: interrupted ? text.slice(0, heard).trimEnd() : text, interrupted, spoken: true });
+      };
+      u.onend = () => finish(u.cut === true);   // Chrome reports cancel() as end, Safari as error
+      u.onerror = () => finish(true);
+      speechSynthesis.speak(u);
+    });
+  }
+  function hush() { if (utter) { utter.cut = true; speechSynthesis.cancel(); } }
   function setHiddenFacts(n) {
     $("locked").innerHTML = Array.from({ length: n }, () => `<li>${U150.lockIcon}Hidden</li>`).join("") ||
       '<li style="grid-column:1/-1">No hidden facts in this call.</li>';
@@ -107,11 +176,11 @@ const Console = (() => {
   }
   function end({ reason = "trainee_ended", report_id = null, message = null } = {}) {
     if (ended) return;
-    ended = true; cancelAnimationFrame(raf); setSpeaking(false);
+    ended = true; cancelAnimationFrame(raf); hush(); setSpeaking(false); Line.stop();
     const t = now();
     handlers.end?.({ reason, t_ms: t });
-    $("end-msg").textContent = message || `You ended the call at ${U150.fmt(t)}.` +
-      (report_id ? "" : " This build has no caller engine yet, so there is no report for this call.");
+    $("end-msg").textContent = message || `You hung up at ${U150.fmt(t)}.` +
+      (report_id ? "" : " This build has no caller engine yet, so there's no report for this call.");
     if (report_id) { $("report-link").href = `/report.html?id=${encodeURIComponent(report_id)}`; $("report-link").hidden = false; }
     show("ended");
   }
@@ -122,7 +191,7 @@ const Console = (() => {
     const t_ms = now();
     addLine({ speaker: "trainee", text, t_ms });
     if (handlers.say) handlers.say({ text, t_ms });
-    else if (!say.warned) { say.warned = true; addLine({ speaker: "system", text: "The caller engine isn't connected in this build. Your words are shown but not scored." }); }
+    else if (!say.warned) { say.warned = true; addLine({ speaker: "system", text: "No caller engine on this build yet. Your words show here but nobody is scoring them." }); }
   }
   $("talk").addEventListener("submit", (e) => { e.preventDefault(); say($("say").value); $("say").value = ""; });
   const mic = (on) => {
@@ -142,17 +211,19 @@ const Console = (() => {
   });
   document.addEventListener("keyup", (e) => { if (e.code === "Space" && !$("scr-console").hidden) mic(false); });
   $("end-btn").addEventListener("click", () => end());
+  document.querySelectorAll(".mute").forEach((b) => b.addEventListener("click", () => {
+    Line.setMuted(!Line.muted);
+    document.querySelectorAll(".mute").forEach((x) => { x.setAttribute("aria-pressed", Line.muted); x.querySelector("span").textContent = Line.muted ? "Sound off" : "Sound on"; });
+  }));
 
   /* ---- flow: pick -> disclaimer -> ring -> console ---- */
   async function boot() {
     const list = $("pick-list"), wanted = new URLSearchParams(location.search).get("scenario");
     let items;
-    try { items = await U150.getJSON("/api/scenarios"); } catch {
+    try { items = await U150.scenarios(); } catch {
       list.innerHTML = '<li class="empty">The scenario list did not load. Check that the server is running, then reload this page.</li>';
       return;
     }
-    const order = Object.keys(U150.TYPES);
-    items.sort((a, b) => order.indexOf(a.call_type) - order.indexOf(b.call_type) || a.id.localeCompare(b.id));
     list.innerHTML = items.map((s) => {
       const t = U150.TYPES[s.call_type] || { label: s.call_type, color: "#97a3bb" };
       return `<li><button class="panel scard pick" style="--type:${t.color}" aria-pressed="false" data-id="${U150.esc(s.id)}">
@@ -187,6 +258,7 @@ const Console = (() => {
     const s = Console.scenario;
     $("ring-sub").textContent = `${U150.TYPES[s.call_type]?.label || "Emergency"} practice call`;
     show("ring");
+    Line.ring();
     $("answer").focus();
     $("answer").onclick = answer;
   }
@@ -198,6 +270,8 @@ const Console = (() => {
     $("caller-name").textContent = s.caller.name;
     $("caller-rel").textContent = `Relation: ${s.caller.relation}`;
     setHiddenFacts(s.hidden_facts ?? 0);
+    Line.stopRing();
+    Line.startBed();
     show("console");
     $("say").focus();
     t0 = performance.now();
@@ -206,7 +280,7 @@ const Console = (() => {
 
   const api = {
     onSay: (fn) => (handlers.say = fn), onEnd: (fn) => (handlers.end = fn), onMic: (fn) => (handlers.mic = fn),
-    addLine, addEvent, setPanic, setSpeaking, revealFact, end, now, scenario: null,
+    addLine, addEvent, setPanic, setSpeaking, revealFact, speak, hush, end, now, scenario: null,
   };
   boot();   // script sits at the end of <body>, so the DOM is ready
   drawWave(0);
