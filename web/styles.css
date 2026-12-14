@@ -48,10 +48,10 @@ time, .clock, .num { font-variant-numeric: tabular-nums; }
 
 /* Top bar */
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.05rem; text-decoration: none; }
+.brand { display: inline-flex; align-items: center; min-height: 44px; gap: 10px; font-weight: 600; font-size: 1.05rem; text-decoration: none; }
 .brand svg { width: 22px; height: 22px; }
 .topbar nav { display: flex; gap: 24px; font-size: .94rem; }
-.topbar nav a { text-decoration: none; color: var(--muted); padding-block: 10px; }
+.topbar nav a { text-decoration: none; color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
 .topbar nav a:hover, .topbar nav a[aria-current="page"] { color: var(--text); }
 
 /* Controls */
@@ -263,7 +263,7 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
 .scrub-bar .tick.late { background: var(--amber); }
 @media (prefers-reduced-motion: no-preference) { .scrub-bar .tick { animation: fade var(--med) ease-out both; } }   /* ticks land in call order (delay set in report.js) */
 .scrub-bar .head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); }
-.scrub input[type=range] { min-height: 0; padding: 0; accent-color: var(--text); background: transparent; border: 0; }
+.scrub input[type=range] { min-height: 0; height: 44px; padding: 0; accent-color: var(--text); background: transparent; border: 0; }
 .scrub .at { min-height: 4.5em; margin-top: 12px; }
 .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; list-style: none; padding: 0; margin: 0; }
 .facts li { padding: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); font-size: .92rem; }

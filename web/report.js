@@ -100,7 +100,7 @@ const Report = (() => {
       <time class="${e.t_ms < U150.limitFor(e.type, scenario?.call_type) ? "on-time" : "late-time"}">${fmt(e.t_ms)}</time> <b>${esc(e.type.replace(/_/g, " "))}</b>
       <span class="dim" style="font-size:.85rem">(${esc(e.detector)}${e.rule_id ? `: ${esc(e.rule_id)}` : ""})</span>
       <p class="said">Heard in <q>${esc(e.utterance)}</q></p>
-      <details style="margin-top:.6rem"><summary class="btn" style="min-height:40px;display:inline-flex">I disagree</summary>
+      <details style="margin-top:.6rem"><summary class="btn" style="display:inline-flex">I disagree</summary>
         <form class="contest" data-i="${i}" style="display:grid;gap:.5rem;margin-top:.6rem">
           <label for="why-${i}">What did the code get wrong?</label>
           <textarea id="why-${i}" rows="2" required></textarea>
