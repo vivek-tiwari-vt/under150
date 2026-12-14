@@ -46,12 +46,12 @@ Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account wi
 | `scripts/run_evals.py` | Release gate, exits 1 below the bar |
 | `scripts/harness/bot_twiml.py` | Trainee bot script generator for the Phase 4 harness |
 | `scripts/harness/run_harness.py` | Offline harness: 30 scripted calls (`evals/harness_scripts.jsonl`) through the simulator engine, writes `docs/HARNESS.md` |
-| `src/under150/` | `domain/` (pure: detector, clock, scenario state machine, session, debrief, citations, safety guards), `adapters/` (Twilio, LLM caller), `store/` (SQLite), `api/` (FastAPI routes, simulator). The ConversationRelay WebSocket is not built yet |
+| `src/under150/` | `domain/` (pure: detector, clock, scenario state machine, session, debrief, citations, safety guards), `adapters/` (Twilio, LLM caller), `store/` (SQLite), `api/` (FastAPI routes, simulator). The ConversationRelay socket (`/ws/relay`) is built and tested offline; no live call yet |
 | `web/` | Landing page with Ring me, the browser practice call, the report page |
 | `tests/` | One file per user story plus the safety, detector-pack, store and API tests |
 
 ## Eval numbers
-Run them yourself; each line is the command and what it printed on Dec 14, 2026. `uv run pytest -q`: 318 passed.
+Run them yourself; each line is the command and what it printed on Dec 14, 2026. `uv run pytest -q`: 328 passed.
 
 | Command | Result |
 |---|---|

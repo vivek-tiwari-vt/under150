@@ -14,7 +14,7 @@ All routes are in `src/under150/api/app.py`. JSON unless noted.
   <Connect action="https://HOST/twiml/after">
     <ConversationRelay url="wss://HOST/ws/relay" ttsProvider="ElevenLabs" transcriptionProvider="Deepgram"
         voice="$CALLER_VOICE_ID" hints="CPR,chest,breathing,gasping,floor,apartment,address,heel of your hand,push hard"
-        interruptible="any" dtmfDetection="true" language="en-US" turnDetection="true" includeInPrompt="turn-state">
+        interruptible="any" reportInputDuringAgentSpeech="any" dtmfDetection="true" language="en-US" turnDetection="true" includeInPrompt="turn-state">
       <Parameter name="scenario_id" value="s1_gasping_bed"/>
       <Parameter name="call_kind" value="dial_in"/>
     </ConversationRelay>
@@ -52,7 +52,7 @@ Never sent: `sendDigits`.
 In-memory sessions: 15 min idle TTL, at most 200 live, 20 turns per minute per session (429). Nothing is stored until `end`. `t_ms` is ms since the trainee pressed Answer and never runs backwards.
 
 `POST /api/sim/start`
-- Body `{ "scenario_id": str }` -> 200 `{ "session_id", "badge": "Simulator, not a phone call", "scenario_id", "panic", "caller": {"name", "relation"}, "hidden_facts": int }` | 400 unknown scenario | 503 too many live calls.
+- Body `{ "scenario_id": str, "card_id": str? }` (`card_id`: an uploaded card; the call is scored against its confirmed lines only, 400 if unknown) -> 200 `{ "session_id", "badge": "Simulator, not a phone call", "scenario_id", "panic", "caller": {"name", "relation"}, "hidden_facts": int }` | 400 unknown scenario | 503 too many live calls.
 - `session_id` is a random 16-character token and becomes the report id. The trainee speaks first: no scenario has the caller open the call.
 
 `POST /api/sim/turn`
@@ -62,7 +62,7 @@ In-memory sessions: 15 min idle TTL, at most 200 live, 20 turns per minute per s
 - 400 bad body | 404 unknown session | 429 rate limited.
 
 `POST /api/sim/end`
-- Body `{ "session_id", "t_ms", "heard_text"? }` -> 200 `{ "badge", "report_id": str|null, "reason", "debrief": str|null }`. Stores the call (`kind: "simulator"`), scores it and returns the spoken debrief. `break_character` ends get no report.
+- Body `{ "session_id", "t_ms", "heard_text"? }` -> 200 `{ "badge", "report_id": str|null, "reason", "debrief": str|null, "uncited": [str] }`. `uncited`: notes the uploaded card has no confirmed line for, each ending "no matching line on your card" (empty on the default card). Stores the call (`kind: "simulator"`), scores it and returns the spoken debrief. `break_character` ends get no report.
 
 ### `GET /api/report/{call_id}`
 - 200 `{ "call_id", "scenario_id", "kind", "intervals": {...}, "targets": {"recognition_ms": 90000, "first_compression_ms": 150000}, "timeline": [Utterance], "events": [ProtocolEvent], "feedback": [FeedbackItem], "recording_url": "/api/report/{call_id}/audio" | null, "note": NOT_A_PROTOCOL, "facts": [{"id", "text", "revealed_ms": int|null}] }`

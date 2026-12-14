@@ -19,13 +19,13 @@ from fastapi.staticfiles import StaticFiles
 from under150 import config
 from under150.adapters.llm.caller import caller_reply
 from under150.api import sim
-from under150.adapters.twilio import signature, twiml
+from under150.adapters.twilio import relay as relay_frames, signature, twiml
 from under150.adapters.twilio.voice import TwilioVoice
 from under150.domain.citations import apply_mapping, suggest_mapping
 from under150.domain.clock import compute_intervals
-from under150.domain.debrief import tagged_feedback, voice_debrief
+from under150.domain.debrief import NOT_SCORED, tagged_feedback, uncited, voice_debrief
 from under150.domain.identity import trainee_id
-from under150.domain.models import CallType
+from under150.domain.models import CallType, Intervals
 from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
 from under150.domain.protocol import card_path, load_card, parse_card
 from under150.domain.safety import NOT_A_PROTOCOL, validate_ring_target
@@ -76,17 +76,29 @@ def db() -> sqlite3.Connection:
     return _db(config.load().database_path)
 
 
-def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str) -> str:
-    """Score a finished call from its stored events, save the feedback, return the spoken debrief."""
+def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str, card_id: str | None = None,
+               gaps: list[str] | None = None) -> str:
+    """Score a finished call from its stored events, save the feedback, return the spoken debrief.
+    card_id: an uploaded card (confirmed lines only); notes it has no line for go into `gaps`."""
     call = repo.get_call(conn, call_id)
     s = load_scenario(call["scenario_id"])
     events = repo.load_events(conn, call_id)
+    heard = conn.execute("SELECT 1 FROM utterances WHERE call_id = ? AND speaker = 'trainee' LIMIT 1", (call_id,)).fetchone()
+    if end_reason == "failed" or call["end_reason"] == "failed" or (not heard and not events):
+        # failed sticks: a later close (the socket closing after Twilio's action POST) does not score it
+        conn.execute("DELETE FROM feedback WHERE call_id = ?", (call_id,))
+        repo.finish_call(conn, call_id, Intervals(), "failed" if "failed" in (end_reason, call["end_reason"]) else "no_speech")
+        return NOT_SCORED
     iv = compute_intervals([e for e in events if e.detector.value != "llm"], s.compressions_require)
-    tagged = tagged_feedback(s, events, iv, load_card(card_path(s.call_type.value)))
+    card = uploaded_card(conn, card_id) if card_id else load_card(card_path(s.call_type.value))
+    tagged = tagged_feedback(s, events, iv, card)
+    missing = uncited(s, events, iv, card) if card_id else []
+    if gaps is not None:
+        gaps.extend(missing)
     conn.execute("DELETE FROM feedback WHERE call_id = ?", (call_id,))   # idempotent if Twilio retries
     repo.save_feedback(conn, call_id, tagged)
     repo.finish_call(conn, call_id, iv, end_reason)
-    return voice_debrief(iv, [f for f, _ in tagged], timed=s.call_type is CallType.CARDIAC_ARREST)
+    return voice_debrief(iv, [f for f, _ in tagged], timed=s.call_type is CallType.CARDIAC_ARREST, uncited=len(missing))
 
 
 async def _signed_form(request: Request, settings: config.Settings) -> dict[str, str] | None:
@@ -155,17 +167,54 @@ async def twiml_after(request: Request) -> Response:
     if call is None:
         log.warning("no stored call for this CallSid; plain goodbye")
         return Response(content=twiml.say_and_hangup(f"Scenario over. {NOT_A_PROTOCOL}"), media_type=XML)
-    end_reason = reason or ("failed" if status == "failed" else "hangup")
+    end_reason = "failed" if status == "failed" else (reason or "hangup")
     text = close_call(conn, call["id"], end_reason)
     return Response(content=twiml.say_and_hangup(text), media_type=XML)
 
 
 @app.websocket("/ws/relay")
 async def relay(ws: WebSocket) -> None:
-    """ConversationRelay socket. 1 validate handshake signature, 2 on setup: t0, load scenario,
-    3 on prompt: safety check -> detect events -> scenario.step -> stream caller tokens,
-    4 on interrupt: store heard_text, 5 on dtmf '*': end(reason='trainee_ended')."""
-    raise NotImplementedError("Phase 1: US1, US3, US4, US5")
+    """ConversationRelay socket (#7). The handshake carries X-Twilio-Signature over our public wss URL.
+    The loop lives in adapters/twilio/relay.serve; here: which stored call this is, and how it is saved."""
+    settings = config.load()
+    if not signature.validate(settings.twilio_auth_token, _ws_url(settings), None, ws.headers.get("x-twilio-signature")):
+        log.warning("refused unsigned relay handshake")
+        await ws.close(code=1008)
+        return
+    await ws.accept()
+    call_id = ""
+
+    def start(setup: relay_frames.Setup) -> CallSession:
+        """The call row /twiml/voice made for this CallSid; its scenario wins over the <Parameter>."""
+        nonlocal call_id
+        conn = db()
+        row = repo.call_by_sid(conn, setup.callSid) if setup.callSid else None
+        param = setup.customParameters.get("scenario_id", "")
+        if row is not None:
+            call_id, scenario_id = row["id"], row["scenario_id"]
+        else:   # no /twiml/voice row (a test call, a restart): store it now
+            scenario_id = param if param in SCENARIO_IDS else DEFAULT_ROTATION[0]
+            kind = setup.customParameters.get("call_kind", "dial_in")
+            call_id = repo.create_call(conn, scenario_id, kind if kind in CALL_KINDS else "dial_in", None, setup.callSid or None)
+        s = load_scenario(scenario_id)
+        return CallSession(scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s), seed=call_id)
+
+    def finish(ses: CallSession) -> None:
+        """Rewrite the call's transcript and events (heard_text may have changed), then score it.
+        Runs before an `end` frame and again on close, so both writes must give the same rows."""
+        conn = db()
+        conn.execute("DELETE FROM utterances WHERE call_id = ?", (call_id,))
+        conn.execute("DELETE FROM events WHERE call_id = ?", (call_id,))
+        for u in ses.transcript:
+            repo.save_utterance(conn, call_id, u.speaker.value, u.t_ms, u.text, u.heard_text)
+        repo.save_events(conn, call_id, ses.events)
+        if ses.ended == "break_character":
+            repo.finish_call(conn, call_id, compute_intervals(ses.events, ses.scenario.compressions_require), ses.ended)
+        else:
+            close_call(conn, call_id, ses.ended or "hangup")
+
+    capture = relay_frames.capture_to(settings.relay_capture_dir) if settings.relay_capture_dir else None
+    await relay_frames.serve(ws, start, lambda ses, a, t: caller_reply(ses, a, t, settings), finish, capture=capture)
 
 
 @app.get("/api/scenarios")
@@ -232,13 +281,16 @@ def _new_sim(session_id: str, scenario_id: str, call_id: str) -> sim.SimCall | N
 @app.post("/api/sim/start")
 async def sim_start(payload: dict):
     """{scenario_id} -> a new practice call. The session id is also the report id."""
-    scenario_id = payload.get("scenario_id")
+    scenario_id, card_id = payload.get("scenario_id"), payload.get("card_id")
     if not (isinstance(scenario_id, str) and scenario_id in SCENARIO_IDS):   # also keeps a crafted id out of the scenario file path
         return _bad("no such scenario")
+    if card_id is not None and not (isinstance(card_id, str) and repo.get_card(db(), card_id)):
+        return _bad("no such card")
     call_id = repo.new_call_id()
     call = _new_sim(call_id, scenario_id, call_id)
     if call is None:
         return _bad("too many practice calls right now, try again in a few minutes", 503)
+    call.card_id = card_id
     s = call.session.scenario
     return {"session_id": call_id, "badge": SIM_BADGE, "scenario_id": s.id, "panic": call.session.state.panic,
             "caller": {"name": s.caller.name, "relation": s.caller.relation}, "hidden_facts": len(s.facts)}
@@ -327,9 +379,10 @@ async def sim_end(payload: dict):
         repo.save_events(conn, cid, ses.events)
         if ses.ended == "break_character":
             repo.finish_call(conn, cid, compute_intervals(ses.events, ses.scenario.compressions_require), ses.ended)
-            return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None}
-        debrief = close_call(conn, cid, ses.ended)
-    return {"badge": SIM_BADGE, "report_id": cid, "reason": ses.ended, "debrief": debrief}
+            return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None, "uncited": []}
+        gaps: list[str] = []
+        debrief = close_call(conn, cid, ses.ended, call.card_id, gaps)
+    return {"badge": SIM_BADGE, "report_id": cid, "reason": ses.ended, "debrief": debrief, "uncited": gaps}
 
 
 @app.get("/api/report/{call_id}")

@@ -23,7 +23,7 @@
 
   C.onAnswer(() => {
     countHidden();
-    starting = post("/api/sim/start", { scenario_id: C.scenario.id }).then(async (r) => {
+    starting = post("/api/sim/start", { scenario_id: C.scenario.id, card_id: new URLSearchParams(location.search).get("card") || undefined }).then(async (r) => {
       if (!r.ok) throw new Error(await why(r));
       const d = await r.json();
       sid = d.session_id;

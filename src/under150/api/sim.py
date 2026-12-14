@@ -5,12 +5,11 @@ the store if the app ever runs more than one worker."""
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import time
-from collections.abc import AsyncIterator
 from collections import deque
 from dataclasses import dataclass, field
 
+from under150.adapters.twilio.relay import until as relay_until
 from under150.domain.session import CallSession
 
 TTL_S = 15 * 60          # an idle practice call is dropped after this; a whole call is at most 6 minutes
@@ -22,6 +21,7 @@ TURNS_PER_MIN = 20       # docs/API_CONTRACT.md
 class SimCall:
     session: CallSession
     call_id: str                                   # the report id once the call is stored
+    card_id: str | None = None                     # an uploaded card to score against (D5), else the default
     last_seen: float = field(default_factory=time.monotonic)
     last_t_ms: int = -1                            # the browser clock may not run backwards
     turns: deque[float] = field(default_factory=deque)
@@ -46,25 +46,7 @@ class SimCall:
 SESSIONS: dict[str, SimCall] = {}
 
 
-async def until(gen: AsyncIterator[str], stop: asyncio.Event) -> AsyncIterator[str]:
-    """Items of gen until stop is set. A stop while waiting cancels the pending item, so a slow LLM
-    reply ends at once; the reply's own cleanup stores what it had said."""
-    stopper = asyncio.ensure_future(stop.wait())
-    try:
-        while True:
-            nxt = asyncio.ensure_future(anext(gen))
-            await asyncio.wait({nxt, stopper}, return_when=asyncio.FIRST_COMPLETED)
-            if not nxt.done():
-                nxt.cancel()
-                with contextlib.suppress(asyncio.CancelledError, StopAsyncIteration):
-                    await nxt
-                return
-            try:
-                yield nxt.result()
-            except StopAsyncIteration:
-                return
-    finally:
-        stopper.cancel()
+until = relay_until   # one implementation, shared with the phone socket
 
 
 def add(session_id: str, call: SimCall, now: float) -> bool:

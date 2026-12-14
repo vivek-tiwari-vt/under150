@@ -2,7 +2,7 @@
 
 Judges may only see the video, so open on the call itself: the clock running and the caller counting compressions. Every number on screen comes from a command listed under "Numbers" below, or from the live call itself (the clock). No number is typed in by hand.
 
-**Path:** the browser simulator at `/practice.html` (the session code the phone line will run once `/ws/relay` is built, badged "Simulator, not a phone call"). Until Twilio keys are in, this is the demo. Once the phone path is live, swap in a phone on speaker for 0:00 to 1:30 and keep the simulator as the fallback.
+**Path:** the browser simulator at `/practice.html` (the same session code as the phone line's `/ws/relay`, badged "Simulator, not a phone call"). Until Twilio keys are in, this is the demo. Once the phone path is live, swap in a phone on speaker for 0:00 to 1:30 and keep the simulator as the fallback.
 
 **Rehearsal script:** speak the trainee lines of seed case `s1-good` (`evals/seed_cases.jsonl`), Teresa's call. The practice page times the call with a wall clock, so the on-screen times are whatever the take produces. Spoken at the case's own seconds, the engine lands recognition at 0:38 and the first compression at 1:04 (`uv run pytest -q tests/test_harness.py` checks exactly those two times).
 
@@ -32,5 +32,5 @@ Say out loud, or caption, what the harness numbers are: typed scripts through th
 
 ## Backup order
 1. Browser simulator on the live page (today's main path).
-2. Ring me or a phone on speaker, once the phone path is live (`/ws/relay` is not built yet).
+2. Ring me or a phone on speaker, once a first real call has worked (`/ws/relay` is built and tested offline; no live call yet).
 3. The recorded video.

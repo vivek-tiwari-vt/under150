@@ -50,3 +50,23 @@ async def test_unknown_call_and_bad_signature(conn):
     r = await _post({"CallSid": "CAx", "SessionStatus": "completed"})
     assert r.status_code == 200 and "Not a certified protocol" in r.text
     assert (await _post({"CallSid": "CAx"}, sig="bad")).status_code == 403
+
+
+async def test_a_failed_or_silent_call_is_not_scored_and_feeds_no_memory(conn):
+    """A call that failed or where the line heard nothing is not 'never called the arrest'."""
+    from under150.domain.debrief import NOT_SCORED
+    from under150.domain.identity import trainee_id
+    tid = trainee_id("pepper", "+13125550100")
+    for sid, status in (("CAf", "failed"), ("CAe", "ended")):
+        cid = repo.create_call(conn, "s1_gasping_bed", trainee_id=tid, call_sid=sid)
+        r = await _post({"CallSid": sid, "SessionStatus": status, "HandoffData": json.dumps({"reason": "trainee_ended"})})
+        assert "never called" not in r.text and NOT_SCORED.split(".")[0] in r.text and "Not a certified protocol" in r.text
+        assert repo.load_report(conn, cid)["feedback"] == []
+        assert repo.get_call(conn, cid)["end_reason"] == ("failed" if status == "failed" else "no_speech")
+    assert repo.weakest_cue(conn, tid) is None
+    # failed is sticky: a later close (the socket closing) does not score it
+    cid = repo.call_by_sid(conn, "CAf")["id"]
+    repo.save_events(conn, cid, [])
+    repo.save_utterance(conn, cid, "trainee", 1000, "Is he breathing?")
+    appmod.close_call(conn, cid, "hangup")
+    assert repo.get_call(conn, cid)["end_reason"] == "failed" and repo.load_report(conn, cid)["feedback"] == []

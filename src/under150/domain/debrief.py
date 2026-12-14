@@ -250,7 +250,11 @@ def uncited(scenario: Scenario, events: list[ProtocolEvent], intervals: Interval
     return [i for i in _build(scenario, events, intervals, card) if isinstance(i, str)]
 
 
-def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: bool = True) -> str:
+# A call that failed or where the line heard nothing: not scored, so no misses and nothing for trainee memory
+NOT_SCORED = f"Scenario over. This call did not complete, so nothing was scored. {NOT_A_PROTOCOL}"
+
+
+def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: bool = True, uncited: int = 0) -> str:
     """Short spoken scorecard read in the neutral system voice after the scenario ends.
     Two times, at most two misses, then NOT_A_PROTOCOL. Under 25 seconds spoken (under 70 words)."""
     parts = ["Scenario over."]
@@ -260,6 +264,8 @@ def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: boo
             parts.append(f"{name} {'not reached' if ms is None else 'at ' + fmt_mmss(ms)}, target {target}.")
     misses = [f.message for f in feedback if f.kind == "missed"][:2]
     tail = [NOT_A_PROTOCOL]
+    if uncited:   # an uploaded card without a confirmed line for some notes (D5)
+        tail.insert(0, f"{uncited} {'note has' if uncited == 1 else 'notes have'} {NO_MATCHING_LINE}.")
     while misses and len(" ".join(parts + misses + tail).split()) >= 70:
         misses.pop()
     return " ".join(parts + misses + tail)

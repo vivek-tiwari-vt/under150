@@ -62,3 +62,18 @@ async def test_upload_confirm_round_trip(client_env):
         assert (await c.post("/api/cards", content=b"x" * 70_000)).status_code == 413
     card = appmod.uploaded_card(appmod.db(), cid)
     assert list(card) == ["L7"]
+
+
+async def test_a_practice_call_scored_against_an_uploaded_card(client_env):
+    """The #13 gap: a practice call can name an uploaded card; only confirmed lines are cited, the rest
+    are said out loud as having no matching line."""
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=appmod.app), base_url="http://test") as c:
+        assert (await c.post("/api/sim/start", json={"scenario_id": "s1_gasping_bed", "card_id": "nope"})).status_code == 400
+        cid = (await c.post("/api/cards?name=North", content=ALT.read_bytes())).json()["card_id"]
+        await c.post(f"/api/cards/{cid}/confirm", json={"mapping": {"L1": "asked_address"}})
+        sid = (await c.post("/api/sim/start", json={"scenario_id": "s1_gasping_bed", "card_id": cid})).json()["session_id"]
+        await c.post("/api/sim/turn", json={"session_id": sid, "text": "911, what is the address of your emergency?", "t_ms": 2000})
+        end = (await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 9000})).json()
+        assert NO_MATCHING_LINE in end["debrief"] and end["uncited"] and all(NO_MATCHING_LINE in u for u in end["uncited"])
+        report = (await c.get(f"/api/report/{end['report_id']}")).json()
+    assert {f["protocol_line_id"] for f in report["feedback"]} <= {"L1"}

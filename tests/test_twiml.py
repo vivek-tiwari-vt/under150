@@ -25,3 +25,11 @@ def test_requires_wss():
 
 def test_escapes_text():
     assert "&lt;b&gt;" in say_and_hangup("<b>")
+
+
+def test_trainee_input_reaches_us_while_the_caller_talks():
+    """reportInputDuringAgentSpeech defaults to "none" since May 2025: without "any", a trainee who talks
+    over the counting caller, presses star or says a real-emergency phrase would not be heard until she stops."""
+    from under150.adapters.twilio.twiml import scenario_twiml
+    x = scenario_twiml("wss://h/ws/relay", "https://h/twiml/after", {"scenario_id": "s1_gasping_bed"})
+    assert 'reportInputDuringAgentSpeech="any"' in x and 'interruptible="any"' in x

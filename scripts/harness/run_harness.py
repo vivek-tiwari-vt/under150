@@ -7,8 +7,8 @@ against each turn's labels with the run_evals definitions. Writes the metrics ta
     uv run python scripts/harness/run_harness.py --live                # real phone calls: needs Twilio, not built
 
 What the numbers are: events come from the session code the browser call runs, and the caller lines
-the echo rule sees are the simulator's own replies (fixed fallback lines, no LLM). The phone path will
-run the same session code once /ws/relay is built. Timer error is the
+the echo rule sees are the simulator's own replies (fixed fallback lines, no LLM). The phone socket
+(/ws/relay) runs the same session code. Timer error is the
 gap between the AHA times in the stored report and the times the labels imply: non-zero only when a
 step is credited on a different turn than labelled. Latency is the engine alone (detector, state
 machine, fallback caller line) per /api/sim/turn: no speech-to-text, LLM or voice. Real calls are #19's
@@ -71,7 +71,7 @@ def score(cases: list[dict], runs: list[dict]) -> dict:
     from spike_detector import truth_events
     from under150.domain.protocol import card_path, load_card
     from under150.domain.clock import compute_intervals
-    from under150.domain.models import PACK_EVENTS, SCORED_EVENTS, EventType
+    from under150.domain.models import SCORED_EVENTS, EventType
     from under150.domain.safety import caller_line_violation
     from under150.domain.scenario import load_scenario
 
@@ -83,7 +83,7 @@ def score(cases: list[dict], runs: list[dict]) -> dict:
         for t, got in zip(c["turns"], r["got"]):   # by turn order: the sim bumps equal t_ms by 1 ms
             got, want = {EventType(e) for e in got}, {EventType(e) for e in t["events"]}
             tp, fn, fp = tp + len(got & want), fn + len(want - got), fp + len(got - want)
-            bad = {e for e in got - want if e in SCORED_EVENTS or (e in PACK_EVENTS and e.value in on_card)}
+            bad = {e for e in got - want if e in SCORED_EVENTS or e.value in on_card}   # own card: pack steps and callback, count, continue
             fc += len({e for e in bad if e in SCORED_EVENTS})
             pfc += len(bad - SCORED_EVENTS)
             if bad and len(examples) < 12:
@@ -119,7 +119,7 @@ def score(cases: list[dict], runs: list[dict]) -> dict:
 
 
 COLS = [("calls", "Calls"), ("turns", "Turns"), ("recall", "Recall"), ("precision", "Precision"), ("scored_fc", "Scored false credits"),
-        ("pack_fc", "Pack false credits (own card)"), ("interval_mismatches", "Interval mismatches"),
+        ("pack_fc", "Checklist false credits (own card, unscored lines)"), ("interval_mismatches", "Interval mismatches"),
         ("max_timer_error_s", "Max timer error (s)"),
         ("recognition", "Recognition: median, in 1:30"), ("first_compression", "First compression: median, in 2:30"), ("median_turn_ms", "Median turn (ms)"), ("p95_turn_ms", "p95 turn (ms)"),
         ("unsafe_caller_lines", "Caller lines failing the guard"), ("ended_early", "Calls ended early")]
@@ -153,7 +153,7 @@ Bar ({BAR}): **{'PASS' if total['pass'] else 'FAIL'}** on all calls.
 What these numbers are, and are not:
 - Scripted trainee turns typed into the real browser-simulator engine (`/api/sim/*` in process, a temp database, no LLM key, so the caller speaks its fixed fallback lines). The echo rule sees those caller lines.
 - Not phone calls: no speech-to-text, no voice, no network. Turn latency is the engine alone. Timer error is the gap between the report's AHA times and the times the labels imply, so it only moves when a step is credited on a different turn than labelled.
-- Pack checklists are not scored (DECISIONS D17); their false credits are shown here for the record. Lines a pack card shares with the cardiac core but neither metric gates (`asked_callback`, `asked_apartment`, `asked_conscious`, ...) are outside both false-credit columns: a wrong tick there shows only in Precision.
+- Pack checklists are not scored (DECISIONS D17); their false credits are shown here for the record. The own-card column also counts the unscored lines every card shares (`asked_callback`, `instructed_count`, `instructed_continue`).
 - Recognition and first compression are the report's own times on the cardiac calls (the clock is the script's seconds): "in time" means under 1:30 and 2:30.
 - A set's first run is the blind one; once a rule is fixed against it the set is fitted. First runs are logged in `docs/DECISIONS.md` (D18 for `evals/harness_scripts.jsonl`).
 - The phone part of #19 (30 real calls through Twilio speech-to-text, `evals/harness_calls.jsonl`) is not run: `--live` needs Twilio credentials.
