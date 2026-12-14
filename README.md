@@ -45,7 +45,7 @@ Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account wi
 | `scripts/bench/` | Detector, turn latency and citation spikes; signature cross-check |
 | `scripts/run_evals.py` | Release gate, exits 1 below the bar |
 | `scripts/harness/bot_twiml.py` | Trainee bot script generator for the Phase 4 harness |
-| `src/under150/` | `domain/` (pure: detector, clock, scenario state machine, session, debrief, citations, safety guards), `adapters/` (Twilio, LLM caller), `store/` (SQLite), `api/` (FastAPI routes, simulator). The ConversationRelay WebSocket is not built yet |
+| `src/under150/` | `domain/` (pure: detector, clock, scenario state machine, session, debrief, citations, safety guards), `adapters/` (Twilio, LLM caller), `store/` (SQLite), `api/` (FastAPI routes, simulator). The ConversationRelay WebSocket is implemented and covered by synthetic frame tests; live calls still need verification |
 | `web/` | Landing page with Ring me, the browser practice call, the report page |
 | `tests/` | One file per user story plus the safety, detector-pack, store and API tests |
 

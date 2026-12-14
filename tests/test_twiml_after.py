@@ -1,4 +1,4 @@
-"""Issue #9: /twiml/after speaks the cited debrief; a break_character end just hangs up."""
+"""Issue #9: /twiml/after speaks the cited debrief; a break_character end uses fixed notice without scoring."""
 import json
 
 import httpx
@@ -6,7 +6,7 @@ import pytest
 
 from under150.adapters.twilio.signature import compute_signature
 from under150.api import app as appmod
-from under150.domain.safety import NOT_A_PROTOCOL
+from under150.domain.safety import BREAK_CHARACTER, NOT_A_PROTOCOL
 from under150.store import repo
 
 URL = "http://test/twiml/after"
@@ -41,9 +41,9 @@ async def test_debrief_speaks_both_times(conn, make_event):
     assert len(repo.load_report(conn, cid)["feedback"]) == len(report["feedback"])   # retry is idempotent
 
 
-async def test_break_character_just_hangs_up(conn):
+async def test_break_character_plays_fixed_notice_then_hangs_up(conn):
     r = await _post({"CallSid": "CA9", "HandoffData": json.dumps({"reason": "break_character"})})
-    assert r.status_code == 200 and "<Say>" not in r.text and "<Hangup/>" in r.text
+    assert r.status_code == 200 and BREAK_CHARACTER in r.text and NOT_A_PROTOCOL not in r.text and "<Hangup/>" in r.text
 
 
 async def test_unknown_call_and_bad_signature(conn):

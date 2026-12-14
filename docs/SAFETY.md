@@ -5,7 +5,7 @@ The rules every change to Under150 must keep. Each one names the code and the te
 ## The Safety Law (above every other rule)
 This is a **training line**. Teresa is a fictional caller in a synthetic scenario. She never gives medical advice to anyone, and the line never acts as 911.
 - A spoken disclaimer plays before every scenario (`domain/safety.py: DISCLAIMER`, `adapters/twilio/twiml.py`, `tests/test_twiml.py`).
-- Any real-emergency or reality-check phrase makes the line break character, say "hang up and dial 9 1 1", and end (`safety.needs_break_character`, `tests/test_us8_safety_break.py`).
+- Any real-emergency or reality-check phrase makes the line break character, say "hang up and dial 9 1 1", and end (`safety.needs_break_character`, `tests/test_us8_safety_break.py`). For a phone call, the fixed notice is spoken by the signed TwiML callback after leaving Relay, not by the model (`tests/test_relay_ws.py`).
 - Every caller line passes the advice and role guards before it is spoken (`safety.caller_line_violation`, `tests/test_safety.py`). A failed guard sends a fixed fallback line.
 - Every debrief carries `safety.NOT_A_PROTOCOL`. `Scorecard.training_only` must be `True`; `Scenario.synthetic` must be `True` (`tests/test_models.py`).
 - Ring me never calls emergency numbers or short codes (`safety.validate_ring_target`).

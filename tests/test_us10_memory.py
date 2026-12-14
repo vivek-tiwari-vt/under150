@@ -30,14 +30,14 @@ async def test_second_call_targets_the_most_missed_trap(monkeypatch, tmp_path):
         conn.execute("INSERT INTO calls(id, trainee_id, scenario_id) VALUES (?, ?, 's3_says_breathing')", (f"m{i}", tid))
         conn.execute("INSERT INTO feedback(call_id, kind, trap) VALUES (?, 'missed', 'breathing_yes_but_agonal')", (f"m{i}",))
 
-    async def call(frm):
-        params = {"CallSid": "CA" + frm[-4:], "From": frm, "To": "+13125550199"}
+    async def call(frm, attempt):
+        params = {"CallSid": f"CA{frm[-4:]}-{attempt}", "From": frm, "To": "+13125550199"}
         url = "https://line.example/twiml/voice"
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=appmod.app), base_url="https://line.example") as c:
             r = await c.post("/twiml/voice", data=params, headers={"X-Twilio-Signature": compute_signature("tok", url, params)})
         return r.text.split('name="scenario_id" value="')[1].split('"')[0]
 
-    assert {await call("+13125550100") for _ in range(3)} == {"s3_says_breathing"}
-    assert len({await call("+13125550111") for _ in range(3)}) == 3     # a new trainee just rotates
-    stored = conn.execute("SELECT trainee_id FROM calls WHERE call_sid = 'CA0100' LIMIT 1").fetchone()[0]
+    assert {await call("+13125550100", i) for i in range(3)} == {"s3_says_breathing"}
+    assert len({await call("+13125550111", i) for i in range(3)}) == 3     # a new trainee just rotates
+    stored = conn.execute("SELECT trainee_id FROM calls WHERE call_sid = 'CA0100-0' LIMIT 1").fetchone()[0]
     assert stored == tid and "3125550100" not in stored

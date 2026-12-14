@@ -119,6 +119,23 @@ def create_call(conn: sqlite3.Connection, scenario_id: str, kind: str = "dial_in
     return call_id
 
 
+def get_or_create_twilio_call(conn: sqlite3.Connection, call_sid: str, scenario_id: str, kind: str,
+                             trainee_id: str | None) -> sqlite3.Row:
+    """Return the original call on a Twilio retry. The single insert statement serializes writers."""
+    if not call_sid:
+        raise ValueError("Twilio CallSid is required")
+    if trainee_id:
+        ensure_trainee(conn, trainee_id)
+    conn.execute(
+        "INSERT INTO calls(id, trainee_id, call_sid, scenario_id, kind) "
+        "SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM calls WHERE call_sid = ?)",
+        (new_call_id(), trainee_id, call_sid, scenario_id, kind, call_sid),
+    )
+    call = call_by_sid(conn, call_sid)
+    if call is None:
+        raise RuntimeError("Twilio call missing after insert")
+    return call
+
 def call_by_sid(conn: sqlite3.Connection, call_sid: str) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM calls WHERE call_sid = ? ORDER BY started_at DESC LIMIT 1",
                         (call_sid,)).fetchone()

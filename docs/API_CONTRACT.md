@@ -6,7 +6,7 @@ All routes are in `src/under150/api/app.py`. JSON unless noted.
 
 ### `POST /twiml/voice` (form-encoded, Twilio Voice URL)
 - Header `X-Twilio-Signature`: HMAC-SHA1 of the full URL plus sorted form params, base64, keyed by the Auth Token. Invalid: **403**.
-- Form fields used: `CallSid`, `From`, `To`, `Direction`.
+- Form fields used: `CallSid`, `From`, `To`. Missing `CallSid`: **400**. A retry for the same SID keeps the original scenario and call record.
 - Response `200 text/xml`:
 ```xml
 <Response>
@@ -40,7 +40,7 @@ Never sent: `sendDigits`.
 
 ### `POST /twiml/after` (form-encoded, `<Connect action>`)
 - Signed like `/twiml/voice`. Fields: `CallSid`, `SessionId`, `SessionStatus` (`ended`, `completed`, `failed`), `SessionDuration`, `HandoffData` (JSON string, when we ended it), `ErrorCode`, `ErrorMessage`.
-- Response: `<Response><Say>{voice debrief}</Say><Hangup/></Response>`. For `break_character`: `<Response><Hangup/></Response>`.
+- Response: `<Response><Say>{voice debrief}</Say><Hangup/></Response>`. For `break_character`: a fixed safety message and hangup, with no score or persisted relay transcript. A failed session ends with a fixed training-only message, without a score.
 
 ## Our routes
 

@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 
 from under150 import config
 from under150.adapters.llm.caller import caller_reply
-from under150.api import sim
+from under150.api import relay_ws, sim
 from under150.adapters.twilio import signature, twiml
 from under150.adapters.twilio.voice import TwilioVoice
 from under150.domain.citations import apply_mapping, suggest_mapping
@@ -28,7 +28,7 @@ from under150.domain.identity import trainee_id
 from under150.domain.models import CallType
 from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
 from under150.domain.protocol import card_path, load_card, parse_card
-from under150.domain.safety import NOT_A_PROTOCOL, validate_ring_target
+from under150.domain.safety import BREAK_CHARACTER, NOT_A_PROTOCOL, validate_ring_target
 from under150.domain.scenario import SCENARIOS, initial_state, load_scenario, reveal_times
 from under150.domain.session import CallSession
 from under150.store import repo
@@ -114,15 +114,20 @@ async def twiml_voice(request: Request) -> Response:
         return Response(status_code=403)
     kind = request.query_params.get("kind", "dial_in")
     kind = kind if kind in CALL_KINDS else "dial_in"
-    # The trainee's phone: From on a dial-in, To on a Ring me call. Hashed at once, never stored raw.
-    phone = form.get("To" if kind == "ring_me" else "From", "")
-    tid = trainee_id(settings.server_salt, phone) if settings.server_salt and phone else None
+    call_sid = form.get("CallSid", "")
+    if not call_sid:
+        return Response(status_code=400)
     conn = db()
-    weakest = repo.weakest_cue(conn, tid) if tid else None
-    traps = {sid: load_scenario(sid).traps for sid in DEFAULT_ROTATION} if weakest else None
-    scenario_id = pick_scenario(next(_rotation), weakest_trap=weakest, traps_by_scenario=traps)
-    repo.create_call(conn, scenario_id, kind, tid, form.get("CallSid") or None)
-    params = {"scenario_id": scenario_id, "call_kind": kind}
+    call = repo.call_by_sid(conn, call_sid)
+    if call is None:
+        # Hash the trainee's phone at ingress; the raw value is not stored.
+        phone = form.get("To" if kind == "ring_me" else "From", "")
+        tid = trainee_id(settings.server_salt, phone) if settings.server_salt and phone else None
+        weakest = repo.weakest_cue(conn, tid) if tid else None
+        traps = {sid: load_scenario(sid).traps for sid in DEFAULT_ROTATION} if weakest else None
+        scenario_id = pick_scenario(next(_rotation), weakest_trap=weakest, traps_by_scenario=traps)
+        call = repo.get_or_create_twilio_call(conn, call_sid, scenario_id, kind, tid)
+    params = {"scenario_id": call["scenario_id"], "call_kind": call["kind"]}
     base = settings.public_base_url.rstrip("/")
     try:
         body = twiml.scenario_twiml(_ws_url(settings), f"{base}/twiml/after", params,
@@ -147,11 +152,14 @@ async def twiml_after(request: Request) -> Response:
     except (ValueError, AttributeError):
         reason = ""
     status = form.get("SessionStatus", "")
-    hangup = '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>'
-    if reason == "break_character":
-        return Response(content=hangup, media_type=XML)
     conn = db()
     call = repo.call_by_sid(conn, form.get("CallSid", ""))
+    if (call is not None and call["end_reason"] == "break_character") or reason == "break_character":
+        # Fixed TwiML speech after Relay ends avoids losing the safety message to terminal TTS cancellation.
+        return Response(content=twiml.say_and_hangup(BREAK_CHARACTER), media_type=XML)
+    if status == "failed" or reason == "failed" or (call is not None and call["end_reason"] == "failed"):
+        return Response(content=twiml.say_and_hangup(f"Practice call ended before scoring. {NOT_A_PROTOCOL}"),
+                        media_type=XML)
     if call is None:
         log.warning("no stored call for this CallSid; plain goodbye")
         return Response(content=twiml.say_and_hangup(f"Scenario over. {NOT_A_PROTOCOL}"), media_type=XML)
@@ -165,7 +173,8 @@ async def relay(ws: WebSocket) -> None:
     """ConversationRelay socket. 1 validate handshake signature, 2 on setup: t0, load scenario,
     3 on prompt: safety check -> detect events -> scenario.step -> stream caller tokens,
     4 on interrupt: store heard_text, 5 on dtmf '*': end(reason='trainee_ended')."""
-    raise NotImplementedError("Phase 1: US1, US3, US4, US5")
+    settings = config.load()
+    await relay_ws.run(ws, settings, _ws_url(settings), db)
 
 
 @app.get("/api/scenarios")
@@ -337,7 +346,7 @@ async def report(call_id: str):
     """The report payload (docs/API_CONTRACT.md). The 16-character call id is the only key."""
     conn = db()
     r = repo.load_report(conn, call_id)
-    if r is None:
+    if r is None or r["end_reason"] == "break_character":
         return JSONResponse({"error": "no such report"}, status_code=404)
     s = load_scenario(r["scenario_id"])
     when = reveal_times(s, [e for e in repo.load_events(conn, call_id) if e.detector.value != "llm"])
@@ -350,7 +359,8 @@ async def report_audio(call_id: str):
     """The Twilio recording, streamed through our server. Credentials never reach the page."""
     call = repo.get_call(db(), call_id)
     settings = config.load()
-    if call is None or not call["call_sid"] or not settings.twilio_account_sid:
+    if (call is None or call["end_reason"] == "break_character" or not call["call_sid"]
+            or not settings.twilio_account_sid):
         return JSONResponse({"error": "no recording"}, status_code=404)
     voice = TwilioVoice(settings.twilio_account_sid, settings.twilio_auth_token, settings.twilio_phone_number)
     try:
