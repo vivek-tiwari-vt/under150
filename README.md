@@ -1,10 +1,24 @@
-# Under150: Claude Code starter pack
+# Under150: take the call
 
-**Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC.** Deadline **Mon Jan 25, 2027, 5:00 PM PT = 7:00 PM Chicago**. Our submit target: Mon Jan 25, 12:00 PM Chicago.
+**A practice 911 line where AI callers hide the truth until you ask the right question.**
+Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC. Built on Twilio ConversationRelay.
 
-**What it is:** a practice phone line for new 911 call-takers. The trainee dials a number and takes a realistic cardiac arrest call from Teresa, an AI caller whose father has collapsed. The trainee is the dispatcher. Deterministic code times the two American Heart Association targets (recognize the arrest in under 90 seconds, first compression in under 150 seconds) and the debrief quotes the protocol card line behind each piece of feedback.
+**What it is:** a practice line for new 911 call-takers. The trainee answers a call from a frightened AI caller and works it like a real one: get the address, ask the right questions, give instructions. Each caller holds back key facts (an apartment number, that the "breathing" is really gasping) and only says them when the trainee asks the right question. When the call ends, deterministic code, not the AI, scores the call and quotes the guideline line behind every comment.
 
-**Training line only.** Teresa is fictional, every scenario is synthetic, the line never acts as 911 and the caller never gives medical advice. See the Safety Law in `docs/SAFETY.md`.
+**Practice library: 13 synthetic calls across 6 call types, with more being added.**
+
+| Call type | Practice calls | What the trainee is practising |
+|---|---|---|
+| Cardiac arrest (scored core) | Gasping father on a bed; caller alone on a speakerphone; neighbor who insists "he's breathing" | Recognize the arrest in under 90 s, first compression in under 150 s (AHA T-CPR targets) |
+| Choking | Coworker gone quiet at a diner; mother who coughs, then goes silent | Tell a mild obstruction from a severe one; re-check when things change |
+| Stroke | Husband who woke up slurring; roommate who says "she's just tired" | Get the last-known-well time, not the time it was noticed; face, arm, speech |
+| Overdose | Roommate with gurgling breathing and a naloxone kit; brother slumped in a parked car | Breathing checks, naloxone, and when it becomes a CPR call |
+| Structure fire | Kitchen fire with a grandfather upstairs; caller trapped in a smoky bedroom | Get people out, keep them out, close doors, stay on the line |
+| Domestic violence | Caller whispering from a locked bathroom; neighbor hearing a fight through the wall | Safe-to-talk checks, weapons, where the suspect is, caller safety |
+
+Cardiac arrest calls are scored against the two AHA times. The other call types end with a call-review checklist weighted by the APCO/NENA sample call-taking forms. Scoring for those comes once each has labelled eval calls. A new practice call is one JSON file in `data/scenarios/`, checked by `tests/test_call_types.py`.
+
+**Training line only.** Every caller is fictional, every scenario is synthetic, the line never acts as 911 and the caller never gives medical advice. See the Safety Law in `docs/SAFETY.md`.
 
 **Evidence rating: SUPPORTED** (Reddit check, Dec 13). Four r/911dispatchers threads on trainee fear, sign-off pressure and CPR calls; links in `docs/research/reddit-x-evidence.md`. Not yet shown: that trainees or trainers would use a phone simulator. Talk to 2 or 3 people with dispatch or EMS background (Phase 5).
 
@@ -34,7 +48,6 @@ Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account wi
 | `src/under150/` | Real: models, clock, safety guards, protocol card, identity hash, Twilio signature, relay frames, TwiML. Stubs: detector, scenario step, session, debrief, LLM caller, store, routes |
 | `web/` | Report and Ring me page stubs |
 | `tests/` | 11 green test files for the real pieces (incl. `test_call_types.py` and `test_qa_review.py`), 11 red files (one per user story) |
-| `.claude/skills/` | Harness skills plus `twilio-conversationrelay` and `training-line-safety` |
 
 ## Benchmarks
 **Ran** in this sandbox on Sun Dec 13, 2026 (Linux x86_64, 4 CPUs, Python 3.13.18; details in `docs/DECISIONS.md`):
@@ -60,4 +73,4 @@ The seed set and the rules share an author, so 1.000 is a floor check, not proof
 - Scenario-pack cards (D11): lines marked UNVERIFIED in `data/cards/*.csv` (choking CH3, stroke ST6, overdose OD7) come from search results, not a read primary page. Pack events are **not scored** yet: no detector rules or labelled eval turns.
 
 ## Content note
-The demo depicts a simulated cardiac arrest call. No real calls, patients, addresses or audio are used. Keep the YouTube description note: "Simulated cardiac arrest call for 911 training."
+The practice calls depict simulated emergencies: cardiac arrest, choking, stroke, overdose, fire and domestic violence. No real calls, patients, addresses or audio are used. Keep the YouTube description note: "Simulated cardiac arrest call for 911 training."
