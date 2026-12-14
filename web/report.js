@@ -96,8 +96,8 @@ const Report = (() => {
         <span><b class="mono">${esc(f.protocol_line_id)}</b> ${esc(f.quoted_line)} <span class="visually-hidden">${f.kind === "missed" ? "not heard" : "covered"}</span></span></li>`).join("");
     }
 
-    $("events").innerHTML = events.map((e, i) => `<li class="panel fb" style="--k:${e.t_ms < U150.limitFor(e.type, scenario?.call_type) ? "var(--green)" : "var(--amber)"}">
-      <time>${fmt(e.t_ms)}</time> <b>${esc(e.type.replace(/_/g, " "))}</b>
+    $("events").innerHTML = events.map((e, i) => `<li class="panel fb">
+      <time class="${e.t_ms < U150.limitFor(e.type, scenario?.call_type) ? "on-time" : "late-time"}">${fmt(e.t_ms)}</time> <b>${esc(e.type.replace(/_/g, " "))}</b>
       <span class="dim" style="font-size:.85rem">(${esc(e.detector)}${e.rule_id ? `: ${esc(e.rule_id)}` : ""})</span>
       <p class="said">Heard in <q>${esc(e.utterance)}</q></p>
       <details style="margin-top:.6rem"><summary class="btn" style="min-height:40px;display:inline-flex">I disagree</summary>

@@ -268,9 +268,10 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
 .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; list-style: none; padding: 0; margin: 0; }
 .facts li { padding: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); font-size: .92rem; }
 .feedback { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
-.fb { padding: 16px 20px; border-left: 3px solid var(--k, var(--line)); }
+.fb { padding: 16px 20px; }   /* state is the coloured word in .kind, not a side stripe */
 .fb.met { --k: var(--green); } .fb.late { --k: var(--amber); } .fb.missed { --k: var(--red); }
 .fb .kind { font-weight: 600; color: var(--k, var(--text)); }
+.fb .on-time { color: var(--green); font-weight: 600; } .fb .late-time { color: var(--amber); font-weight: 600; }
 .fb .cite { margin: 10px 0; padding: 10px 12px; background: var(--bg); border-radius: var(--r-sm); font-size: .92rem; }
 .fb .cite b { font-weight: 600; }
 .fb .said { font-size: .92rem; color: var(--muted); margin: 0; }
