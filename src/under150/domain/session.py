@@ -84,12 +84,22 @@ class CallSession:
             return self._end("break_character", t_ms, safety.BREAK_CHARACTER)
         if over := self.tick(t_ms):
             return over
-        found = detect(text, t_ms)
+        found = detect(text, t_ms, self._last_caller_turn())
         self.events.extend(found)
         self.state, released = step(self.scenario, self.state, [e.type for e in found],
                                     confident=not HEDGES.search(text))
         return Action(kind="speak", released_facts=[f.text for f in released], panic=self.state.panic,
                       compressing=self.state.compressing, commanded=any(e.type in CLEAR_COMMANDS for e in found))
+
+    def _last_caller_turn(self) -> str:
+        """What the caller said (or was heard saying, if cut off) since the trainee's previous turn."""
+        lines: list[str] = []
+        for u in reversed(self.transcript[:-1]):   # [-1] is the trainee turn being scored
+            if u.speaker is Speaker.TRAINEE:
+                break
+            if u.speaker is Speaker.CALLER:
+                lines.insert(0, u.text if u.heard_text is None else u.heard_text)
+        return " ".join(lines)
 
     def guard(self, text: str, t_ms: int) -> str | None:
         """Advice, role, hidden-fact and jargon guards on caller text. Returns the reason, logged, or None.

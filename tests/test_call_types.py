@@ -101,3 +101,29 @@ def test_after_names_real_facts(sid):
     s = load_scenario(sid)
     ids = {f.id for f in s.facts}
     assert all(set(f.after) <= ids - {f.id} for f in s.facts)
+
+
+def test_echo_back_earns_no_checklist_credit():
+    """An echo of the caller's last line asks nothing; a real question in the same turn still counts."""
+    from under150.domain.detector import detect
+    from under150.domain.models import EventType as E
+    got = lambda text, caller="": {e.type for e in detect(text, 0, caller)}  # noqa: E731
+    caller = "He has a knife, he's in the kitchen"
+    assert got("Okay, so he has a knife.") == set()               # a plain statement asks nothing, caller line or not
+    assert got("Okay, so he has a knife.", caller) == set()
+    assert got("Okay, he has a knife. Is anyone hurt?", caller) == {E.ASKED_INJURIES}
+    assert E.ASKED_WEAPONS in got("He has a knife? Any other weapons in the house?", caller)
+    assert got("You're doing back blows, good.", "I'm hitting his back") == set()
+    assert E.RECOGNIZED_ARREST not in got("Don't do compressions yet, wait for me.")
+
+
+def test_session_passes_the_callers_last_line_to_the_detector():
+    from under150.domain.models import EventType as E
+    from under150.domain.scenario import initial_state
+    from under150.domain.session import CallSession
+    s = load_scenario("dv1_whispering_bathroom")
+    sess = CallSession(scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s))
+    sess.on_prompt("911, where is your emergency?", 1000)
+    sess.accept_caller_line("He has a knife, he's in the kitchen.", 2000)
+    sess.on_prompt("Okay, so he has a knife.", 3000)
+    assert E.ASKED_WEAPONS not in {e.type for e in sess.events}
