@@ -69,7 +69,10 @@ async def test_twilio_rest_call_shape():
     v = TwilioVoice("AC_test", "tok", "+13125550199", transport=httpx.MockTransport(handler))
     assert await v.ring("+13125550100", "https://line.example/twiml/voice?kind=ring_me") == "CA0123456789"
     assert seen["url"].endswith("/Accounts/AC_test/Calls.json")
-    assert "To=%2B13125550100" in seen["body"] and "Record=true" in seen["body"]
+    assert "To=%2B13125550100" in seen["body"] and "Record=" not in seen["body"]
+    await v.ring("+13125550100", "https://line.example/twiml/voice?kind=ring_me", record=True)
+    assert "Record=true" in seen["body"]
+    await v.aclose()
 
 
 async def test_twilio_failure_is_not_echoed(monkeypatch):

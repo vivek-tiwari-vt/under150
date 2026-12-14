@@ -204,22 +204,35 @@ async def _call(fn, *args):
 
 
 def capture_to(folder: str) -> Callable[[object, str], None]:
-    """Save the first frame of each type to folder/<type>.json for tests/fixtures/live_samples/,
-    with phone numbers replaced and accountSid dropped (fixtures README)."""
+    """Capture fixture shapes, never raw wire values, with one new file per supported type."""
     from pathlib import Path
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
 
-    def save(frame, raw: str) -> None:
-        path = out / f"{frame.type}.json"
-        if path.exists():
+    def save(frame, _raw: str) -> None:
+        # Build from an allowlist of types. Never start from the wire dict or preserve free text.
+        if isinstance(frame, Setup):
+            data = {"type": "setup", "sessionId": "VXfixture", "callSid": "CAfixture",
+                    "from": "+15550000000", "to": "+15550000000", "callerName": "", "customParameters": {}}
+        elif isinstance(frame, Prompt):
+            data = {"type": "prompt", "voicePrompt": "Synthetic fixture speech", "last": frame.last}
+            if frame.turnState in {"start", "interim", "end"}:
+                data["turnState"] = frame.turnState
+        elif isinstance(frame, Interrupt):
+            data = {"type": "interrupt", "utteranceUntilInterrupt": "Synthetic fragment",
+                    "durationUntilInterruptMs": frame.durationUntilInterruptMs}
+        elif isinstance(frame, Dtmf):
+            data = {"type": "dtmf", "digit": "*" if frame.digit == "*" else "0"}
+        elif isinstance(frame, Info):
+            data = {"type": "info"}
+        elif isinstance(frame, Error):
+            data = {"type": "error", "description": "Synthetic error"}
+        else:
             return
-        d = json.loads(raw)
-        d.pop("accountSid", None)
-        if d.get("callerName"):
-            d["callerName"] = ""   # caller ID name: a real person's name
-        for k in ("from", "to", "forwardedFrom"):
-            if d.get(k):
-                d[k] = "+15550000000"
-        path.write_text(json.dumps(d, indent=2) + "\n")
+        try:
+            with (out / f"{data['type']}.json").open("x") as file:
+                json.dump(data, file, indent=2)
+                file.write("\n")
+        except FileExistsError:
+            pass
     return save
