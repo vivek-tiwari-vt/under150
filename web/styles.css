@@ -57,7 +57,7 @@ time, .clock, .num { font-variant-numeric: tabular-nums; }
 /* Controls */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 18px;
   border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--text);
-  font: 600 .94rem var(--sans); text-decoration: none; cursor: pointer; transition: background var(--fast), border-color var(--fast); }
+  font: 600 .94rem var(--sans); white-space: nowrap; text-decoration: none; cursor: pointer; transition: background var(--fast), border-color var(--fast); }
 .btn:hover { background: var(--raised); border-color: #3a404a; }
 .btn.primary { background: var(--text); border-color: var(--text); color: var(--bg); }
 .btn.primary:hover { background: #fff; }
@@ -70,6 +70,8 @@ input, select, textarea { width: 100%; min-height: 44px; padding: 10px 12px; bac
   border: 1px solid var(--line); border-radius: var(--r-sm); font: 1rem var(--sans); }
 input:focus, select:focus, textarea:focus { border-color: var(--focus); outline: none; }
 textarea { resize: vertical; }
+input[type=file] { padding: 8px; }
+input[type=file]::file-selector-button { margin-right: 12px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: 600 .875rem var(--sans); cursor: pointer; }
 .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .8rem; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .status { min-height: 1.5em; font-size: .94rem; margin: 0; }
 .status.err { color: var(--red); }
@@ -314,6 +316,8 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
 }
 @media (max-width: 560px) {
   .topbar nav a:not(.keep) { display: none; }
+  .rows a { grid-template-columns: 1fr; }
+  .rows .go { display: none; }   /* the whole row is the link */
   .safety { grid-template-columns: 1fr; }
   .hero .actions .btn { width: 100%; }
   .transcript { height: 360px; }

@@ -60,10 +60,16 @@
     const lines = parseCsv(csv);
     const opts = (pick) => `<option value="">No line</option>` + lines.map((l) =>
       `<option value="${esc(l.line_id)}"${l.line_id === pick ? " selected" : ""}>${esc(l.line_id)}: ${esc(l.text.slice(0, 90))}${l.text.length > 90 ? "…" : ""}</option>`).join("");
-    $("map-rows").innerHTML = body.suggestions.map((s, i) => `<tr>
+    // A line covers one check: the strongest match keeps a shared suggestion, the others start at "No line".
+    const owner = {};
+    [...body.suggestions].sort((a, b) => b.score - a.score).forEach((s) => { if (s.line_id && !(s.line_id in owner)) owner[s.line_id] = s.event; });
+    $("map-rows").innerHTML = body.suggestions.map((s, i) => {
+      const mine = s.line_id && owner[s.line_id] === s.event;
+      return `<tr>
       <td><label for="m-${i}" style="color:var(--text);margin:0">${esc(CHECKS[s.event] || s.event.replace(/_/g, " "))}</label>
-        <span class="sug">${s.line_id ? `Suggested: ${esc(s.line_id)}` : "No match found"}</span></td>
-      <td><select id="m-${i}" data-event="${esc(s.event)}">${opts(s.line_id)}</select></td></tr>`).join("");
+        <span class="sug">${!s.line_id ? "No match found" : mine ? `Suggested: ${esc(s.line_id)}` : `Closest: ${esc(s.line_id)}, already used for another check`}</span></td>
+      <td><select id="m-${i}" data-event="${esc(s.event)}">${opts(mine ? s.line_id : "")}</select></td></tr>`;
+    }).join("");
     $("map-step").hidden = false; $("done-step").hidden = true; say("map-status", "");
     $("map-h").focus();
   });
