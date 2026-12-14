@@ -138,6 +138,7 @@ What these numbers are, and are not:
 - Scripted trainee turns typed into the real browser-simulator engine (`/api/sim/*` in process, a temp database, no LLM key, so the caller speaks its fixed fallback lines). The echo rule sees those caller lines.
 - Not phone calls: no speech-to-text, no voice, no network. Turn latency is the engine alone. Timer error is the gap between the report's AHA times and the times the labels imply, so it only moves when a step is credited on a different turn than labelled.
 - Pack checklists are not scored (DECISIONS D17); their false credits are shown here for the record.
+- A set's first run is the blind one; once a rule is fixed against it the set is fitted. First runs are logged in `docs/DECISIONS.md` (D18 for `evals/harness_scripts.jsonl`).
 - The phone part of #19 (30 real calls through Twilio speech-to-text, `evals/harness_calls.jsonl`) is not run: `--live` needs Twilio credentials.
 
 False credits (scored and own-card pack), first 12:

@@ -27,15 +27,15 @@ R = {
     "apt": re.compile(r"\b(what|which)('s| is)?( the| your)? (apartment|unit)\b|\b(apartment|unit) (number|or)\b|\bhouse or\b"
                       r"|\bis (it|that|this) an? apartment\b"),
     "cb": re.compile(r"\bcalling from\b|\bcall ?back\b|\bphone number\b|\breach you\b|\bnumber (to|i can) (call|reach)\b|\bget your number\b"
-                    r"|\bwhat('s| is) (a |your |a good )?(good )?number\b|\bnumber (for you|if we)\b|^number$"),
-    "consc": re.compile(r"\b(awake|conscious|responsive|answering you)\b"),
+                    r"|\bwhat('s| is) (a |your |a good )?(good )?number\b|\bnumber (for you|if we)\b|^number$|^(and )?your number$|^number you('re| are) (on|calling from)$"),
+    "consc": re.compile(r"\b(awake|conscious|responsive|answering you)\b|\b(will|does|can|is) (he|she|they) answer(ing)? (you|me)\b"),
     "breath_norm_q": re.compile(r"\bbreath\w*\b.*\bnormal\w*\b|\bnormal\w*\b.*\bbreath\w*\b|\bhow('s| is) (he|she|they) breathing\b"
                                 r"|\b(snoring|gasping)\b|\bdescribe the breathing\b|^is it normal\b"),
     "breath_q": re.compile(r"\bbreath(ing|e)\b"),
     "recog": re.compile(r"\bnot (breathing normally|normal breathing)\b|\b(isn't|aren't|is not|are not|that's not|thats not|not) normal breathing\b"
                         r"|\bcardiac arrest\b|\bheart (has )?stopped\b|\btreat it as not breathing\b"
                         r"|\b(start|starting|begin|do|doing) (cpr|chest compressions|compressions)\b|\b(how to do|through|start) cpr\b"),
-    "floor": re.compile(r"\b(get|pull|put|move|lay|lower|drag|slide)\b.{0,30}\b(floor|ground)\b|\b(be|onto|to) (on )?the (floor|ground)\b"
+    "floor": re.compile(r"\b(get|pull|put|move|lay|lower|drag|slide)\b.{0,30}\b(floor|ground)\b|\b(be|onto|to) (on )?the (floor|ground)\b|\b(need|want) (him|her|them) (down )?on the (floor|ground)\b"
                        r"|\b(get|pull|put|lay|roll)\b.{0,15}\bflat on (his|her|their) back\b"),
     "hands": re.compile(r"\b(center|centre|middle) of (the |his |her |their )?chest\b|\bhands? on (his|her|their|the) chest\b|\bother hand on top\b"),
     "push": re.compile(r"\b(push|press|pump)(ing)?\b(\s+\w+){0,3}?\s+(hard|fast|down)\b|\bpush hard\b|\bkeep (pushing|pressing)\b"),
