@@ -107,7 +107,8 @@ async def until(gen: AsyncIterator[str], stop: asyncio.Event) -> AsyncIterator[s
 
 
 async def serve(ws, start: Callable[[Setup], object], reply: Callable[[object, object, int], AsyncIterator[str]],
-                finish: Callable[[object], Awaitable[None] | None], clock: Callable[[], float] | None = None) -> None:
+                finish: Callable[[object], Awaitable[None] | None], clock: Callable[[], float] | None = None,
+                capture: Callable[[object, str], None] | None = None) -> None:
     """One ConversationRelay session on an accepted socket.
     start(setup) -> CallSession; reply(session, action, t_ms) -> filler then guarded sentences;
     finish(session) stores and scores the call. It runs before an `end` frame goes out (Twilio then
@@ -152,6 +153,8 @@ async def serve(ws, start: Callable[[Setup], object], reply: Callable[[object, o
             except (ValueError, ValidationError):   # json errors are ValueErrors; frames are untrusted, never fatal
                 log.warning("unparsed relay frame dropped")
                 continue
+            if capture:
+                capture(frame, raw)
             if isinstance(frame, Setup):
                 if ses is None:
                     t0, ses = clock(), start(frame)
@@ -191,3 +194,23 @@ async def _call(fn, *args):
     r = fn(*args)
     if asyncio.iscoroutine(r):
         await r
+
+
+def capture_to(folder: str) -> Callable[[object, str], None]:
+    """Save the first frame of each type to folder/<type>.json for tests/fixtures/live_samples/,
+    with phone numbers replaced and accountSid dropped (fixtures README)."""
+    from pathlib import Path
+    out = Path(folder)
+    out.mkdir(parents=True, exist_ok=True)
+
+    def save(frame, raw: str) -> None:
+        path = out / f"{frame.type}.json"
+        if path.exists():
+            return
+        d = json.loads(raw)
+        d.pop("accountSid", None)
+        for k in ("from", "to", "forwardedFrom"):
+            if d.get(k):
+                d[k] = "+15550000000"
+        path.write_text(json.dumps(d, indent=2) + "\n")
+    return save

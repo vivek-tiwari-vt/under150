@@ -213,7 +213,8 @@ async def relay(ws: WebSocket) -> None:
         else:
             close_call(conn, call_id, ses.ended or "hangup")
 
-    await relay_frames.serve(ws, start, lambda ses, a, t: caller_reply(ses, a, t, settings), finish)
+    capture = relay_frames.capture_to(settings.relay_capture_dir) if settings.relay_capture_dir else None
+    await relay_frames.serve(ws, start, lambda ses, a, t: caller_reply(ses, a, t, settings), finish, capture=capture)
 
 
 @app.get("/api/scenarios")

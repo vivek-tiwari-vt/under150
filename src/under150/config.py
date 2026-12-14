@@ -27,6 +27,7 @@ class Settings:
     server_salt: str
     database_path: str
     sms_enabled: bool
+    relay_capture_dir: str = ""   # set for the first real call: saves one redacted frame per type
 
 
 def load() -> Settings:
@@ -52,4 +53,5 @@ def load() -> Settings:
         server_salt=g("SERVER_SALT"),
         database_path=g("DATABASE_PATH", "./under150.db"),
         sms_enabled=g("SMS_ENABLED", "false").lower() == "true",
+        relay_capture_dir=g("RELAY_CAPTURE_DIR"),
     )

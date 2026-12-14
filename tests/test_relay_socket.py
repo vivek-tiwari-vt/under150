@@ -137,3 +137,14 @@ def test_the_trainee_cuts_in_while_the_caller_is_still_talking(env, monkeypatch)
     report = repo.load_report(env, repo.call_by_sid(env, "CA4")["id"])
     caller = [u for u in report["timeline"] if u["speaker"] == "caller"]
     assert caller == [{"speaker": "caller", "t_ms": caller[0]["t_ms"], "text": "Oh God, okay.", "heard_text": "Oh God"}]
+
+
+def test_capture_saves_one_redacted_frame_per_type(env, monkeypatch, tmp_path):
+    monkeypatch.setenv("RELAY_CAPTURE_DIR", str(tmp_path / "cap"))
+    with TestClient(appmod.app) as c, connect(c) as ws:
+        ws.send_text(setup(call_sid="CA5"))
+        ws.send_text(json.dumps({"type": "dtmf", "digit": "*"}))
+        ws.receive_text()
+    saved = json.loads((tmp_path / "cap" / "setup.json").read_text())
+    assert "accountSid" not in saved and saved["from"] == saved["to"] == "+15550000000"
+    assert (tmp_path / "cap" / "dtmf.json").exists()
