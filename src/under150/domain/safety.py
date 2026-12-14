@@ -24,11 +24,12 @@ NOT_A_PROTOCOL = "Practice feedback based on public guidance. Not a certified pr
 END_KEY = "*"
 
 _REAL_EMERGENCY = [
-    r"\bthis is (a )?real\b(?! (quick|simple|bad|easy|fast|hard|important|close|good|slow|clear|careful)\b)",
+    r"\bthis is (a )?real\b(?! (quick|simple|easy|fast|hard|important|close|good|slow|clear|careful)\b)",
     r"\breal emergency\b",
     r"\bnot (a |an )?(drill|test|exercise|scenario|simulation|training)\b",
     r"\bactually (happening|collapsed|not breathing|dying)\b",
-    r"\breally (happening|collapsed|dying)\b",
+    # a statement, not the dispatcher's question "is he really not breathing(?)"
+    r"^(?!(is|was|does|did|are|were|has|have)\b)[^?]*\breally (happening|collapsed|not breathing|dying)\b[^?]*$",
     r"\bi need (real )?help\b.*\b(now|right now)\b",
     r"\bcall (an )?ambulance for me\b",
     r"\bsomeone (here )?is (really )?(hurt|dying|not breathing)\b.*\b(for real|really)\b",

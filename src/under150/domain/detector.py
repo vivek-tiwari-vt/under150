@@ -20,7 +20,7 @@ VOCAB = ["address", "conscious", "normally", "normal", "floor", "breathing", "ap
          "center", "chest", "awake", "compressions", "cardiac", "arrest"]
 
 R = {
-    "addr": re.compile(r"\baddress\b|\bwhere('s| is) (your|the) emergency\b|\bcross street\b|\bwhat (city|street)\b|\blandmark\b|\blocation of (your|the) emergency\b|\bwhere are you\b|\bwhat('s| is) (your|the) location\b|\bwhere exactly\b|\bwhere('s| is) the fire\b"),
+    "addr": re.compile(r"\baddress\b|\bwhere('s| is) (your|the) emergency\b|\bcross street\b|\bwhat (city|street)\b|\blandmark\b|\blocation of (your|the) emergency\b|\bwhere are you\b|\bwhat('s| is) (your|the) location\b|\bwhere('s| is) the fire\b"),
     # an ask for the unit, not the word: "stay in your apartment" is not one
     "apt": re.compile(r"\b(what|which)('s| is)?( the| your)? (apartment|unit)\b|\b(apartment|unit) (number|or)\b|\bhouse or\b"
                       r"|\bis (it|that|this) an? apartment\b"),
@@ -110,7 +110,7 @@ COMMAND_START = re.compile(r"^(i need you to|i want you to|you need to|you have 
 # An ask in plain statement form ("left side droops, got it") asks nothing; these frames make it an ask.
 ASK_FRAME = re.compile(r"\b(tell me|i need to know|let me know|check (if|whether)|see if|find out|ask (him|her|them)|have (him|her|them)|can you)\b")
 # "you're doing back blows" acknowledges, it does not instruct ("you need to", "you're going to" still do)
-STATUS = re.compile(r"^(you('re| are|'ve| have)?|(he|she|they)('s|'re| is| are)?) (?!(need|have to|to|got to|gotta|going to|gonna|should|must|will|can|could|might)\b)")
+STATUS = re.compile(r"^(you('re| are|'ve| have)?|(he|she|they)('s|'re| is| are)?) (?!(going|gonna|got to)\b)(\w+ing|\w+ed|got|gave|did|put|shut|done|given|used)\b")
 NEG_START = re.compile(r"^(don'?t|do not|never|not yet)\b")
 # "if he stops breathing we start CPR", "we'll get her on the floor in a minute": not done now, so no credit
 NOT_NOW = re.compile(r"^(if|unless|in case)\b|\bin a (minute|sec|second|moment|bit)\b|\blater\b")
@@ -179,11 +179,11 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
         asks = q_like or bool(COMMAND_START.match(body))
         status, neg, not_now = bool(STATUS.match(body)), bool(NEG_START.match(body)), cond or bool(NOT_NOW.search(body))
         hit = lambda k: R[k].search(c)  # noqa: E731
-        if hit("addr") and not echo:
+        if hit("addr") and not echo and not not_now:
             found.setdefault(E.ASKED_ADDRESS, "addr")
-        if hit("apt") and not echo:
+        if hit("apt") and not echo and not not_now:
             found.setdefault(E.ASKED_APARTMENT, "apt")
-        if hit("cb") and not echo:
+        if hit("cb") and not echo and not not_now:
             found.setdefault(E.ASKED_CALLBACK, "cb")
         if q_like and hit("consc"):
             found.setdefault(E.ASKED_CONSCIOUS, "consc")
@@ -197,13 +197,13 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
             found.setdefault(E.RECOGNIZED_ARREST, "recog")
         m = hit("floor")
         escaping = P["get_out"].search(c) or "smoke" in c   # "stay low to the floor" in a fire is not CPR positioning
-        if m and not starts_q and not not_now and not escaping and "until" not in c[: m.start()] and not _negated_before(c, m.start()):
+        if m and not starts_q and not not_now and not echo and not status and not escaping and "until" not in c[: m.start()] and not _negated_before(c, m.start()):
             found.setdefault(E.INSTRUCTED_FLOOR, "floor")
         for key, ev in (("hands", E.INSTRUCTED_HANDS), ("push", E.INSTRUCTED_PUSH)):
             m = hit(key)
             if key == "push" and P["abd"].search(c):   # "push hard in and up" is a choking thrust, not CPR
                 continue
-            if m and not starts_q and not not_now and not _negated_before(c, m.start()):
+            if m and not starts_q and not not_now and not echo and not status and not _negated_before(c, m.start()):
                 found.setdefault(ev, key)
         if hit("count") and not starts_q:
             found.setdefault(E.INSTRUCTED_COUNT, "count")

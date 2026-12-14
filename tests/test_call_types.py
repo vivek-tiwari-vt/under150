@@ -122,6 +122,10 @@ def test_echo_back_earns_no_checklist_credit():
     assert E.RECOGNIZED_ARREST not in got("If he stops breathing completely, we start CPR.")            # if, then a comma
     assert E.RECOGNIZED_ARREST not in got("Good. You're doing compressions, good.")                     # acknowledgement
     assert E.INSTRUCTED_FLOOR not in got("Alright. We'll get him on the floor in a sec.")
+    assert E.INSTRUCTED_FLOOR not in got("Okay, you got him onto the floor", "I got him onto the floor")   # cardiac echo
+    assert E.INSTRUCTED_PUSH not in got("So you're pushing hard and fast, good", "I'm pushing hard")
+    assert E.INSTRUCTED_PUSH in got("You push hard and fast, right in the middle")                   # still an instruction
+    assert E.ASKED_CALLBACK not in got("112 Quarry Road. I'll get your number in a minute.")
 
 
 def test_session_passes_the_callers_last_line_to_the_detector():

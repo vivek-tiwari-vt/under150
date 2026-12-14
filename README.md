@@ -54,7 +54,7 @@ Run them yourself; each line is the command and what it printed on Dec 14, 2026.
 
 | Command | Result |
 |---|---|
-| `uv run python scripts/run_evals.py --engine src` | **PASS**: 64 calls, 357 trainee turns, recall 1.0, precision 0.997, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
+| `uv run python scripts/run_evals.py --engine src` | **PASS**: 64 calls, 357 trainee turns, recall 0.997, precision 0.997, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
 | `uv run python scripts/run_evals.py --engine spike` | **PASS** on the 16 cardiac calls the old bench strategies were built for (pack calls and calls with caller lines skipped) |
 
 The seed set is fitted: its blind-set turns were added after the rules were fixed against them, so 1.0 is a floor check, not proof. The honest numbers are the first runs on blind sets nobody tuned against, logged in `docs/DECISIONS.md` D17. On the last one the rules missed the bar, which is why pack checklists stay unscored. The real test is 30 harness calls placed from a second phone (Phase 4, not run).
