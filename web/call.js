@@ -12,7 +12,8 @@
     const s = document.createElement("script");
     s.src = SDK; s.onload = ok; s.onerror = fail; document.head.append(s);
   });
-  let call = null;
+  let call = null, device = null, starred = false;
+  const reset = () => { hang.hidden = true; go.disabled = false; device?.destroy(); device = null; };
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -25,13 +26,14 @@
       try { body = await r.json(); } catch { /* non-JSON error page */ }
       if (!r.ok) { go.disabled = false; return say(body.error || "The browser call isn't switched on for this server yet.", "err"); }
       await loadSdk();
-      const device = new Twilio.Device(body.token, { closeProtection: true });
+      device = new Twilio.Device(body.token, { closeProtection: true });
       call = await device.connect();
+      starred = false; hang.textContent = "End call *";
       say("Connecting. You'll hear the disclaimer first.", "ok");
       hang.hidden = false;
       call.on("accept", () => say("On the call. End call (or *) finishes the scenario and plays your debrief.", "ok"));
       call.on("disconnect", async () => {
-        hang.hidden = true; go.disabled = false; device.destroy();
+        reset();
         const sid = call.parameters?.CallSid;
         say("Call ended.");
         if (!sid) return;
@@ -40,9 +42,13 @@
       });
       call.on("error", () => say("The call dropped. Check your microphone permission and try again.", "err"));
     } catch {
-      go.disabled = false; hang.hidden = true;
+      reset();
       say("The call couldn't start. Allow the microphone, or take a practice call above instead.", "err");
     }
   });
-  hang.addEventListener("click", () => call?.sendDigits("*"));
+  // First press: star, so the relay ends the scenario and plays the debrief. If no relay answers, the second press hangs up.
+  hang.addEventListener("click", () => {
+    if (!starred) { starred = true; call?.sendDigits("*"); hang.textContent = "Hang up now"; }
+    else call?.disconnect();
+  });
 })();

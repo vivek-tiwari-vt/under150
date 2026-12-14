@@ -96,3 +96,18 @@ def test_practice_page_has_the_button_and_no_secrets():
     assert 'id="browser-call"' in html and "call.js" in html
     assert "/api/voice-token" in js and "Twilio.Device" in js
     assert "API_KEY" not in js and "SECRET" not in js.upper()
+
+
+async def test_browser_call_stores_no_trainee(monkeypatch, tmp_path):
+    """The identity is random per token, so hashing it would add a new trainee every call (memory never applies)."""
+    monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://line.example")
+    monkeypatch.setenv("SERVER_SALT", "salt")
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "t2.db"))
+    url = "https://line.example/twiml/voice?kind=browser"
+    form = {"CallSid": "CAbrowser2", "From": "client:browser-cd34"}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        await c.post("/twiml/voice?kind=browser", data=form, headers={"X-Twilio-Signature": compute_signature("tok", url, form)})
+    from under150.api.app import db
+    from under150.store import repo
+    assert repo.call_by_sid(db(), "CAbrowser2")["trainee_id"] is None

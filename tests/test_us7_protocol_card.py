@@ -77,3 +77,13 @@ async def test_a_practice_call_scored_against_an_uploaded_card(client_env):
         assert NO_MATCHING_LINE in end["debrief"] and end["uncited"] and all(NO_MATCHING_LINE in u for u in end["uncited"])
         report = (await c.get(f"/api/report/{end['report_id']}")).json()
     assert {f["protocol_line_id"] for f in report["feedback"]} <= {"L1"}
+
+
+async def test_upload_refuses_big_bodies_and_floods(client_env, monkeypatch):
+    """The route is open: a size cap before reading the body, and 10 uploads per 10 minutes per client."""
+    monkeypatch.setattr(appmod, "_ring_log", __import__("collections").defaultdict(__import__("collections").deque))
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=appmod.app), base_url="http://test") as c:
+        big = await c.post("/api/cards", content=b"x", headers={"content-length": str(appmod.MAX_CARD_BYTES + 1)})
+        assert big.status_code == 413
+        codes = [(await c.post("/api/cards", content=ALT.read_bytes())).status_code for _ in range(11)]
+    assert codes == [200] * 10 + [429]

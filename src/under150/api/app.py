@@ -42,18 +42,24 @@ CALL_KINDS = frozenset({"dial_in", "ring_me", "harness", "browser"})
 _rotation = itertools.count()
 XML = "text/xml"
 RING_LIMIT, RING_WINDOW_S = 3, 600
+# shortcut: per-process memory; a second worker or a restart resets every limit. Move to the store past one worker.
 _ring_log: dict[str, deque[float]] = defaultdict(deque)
 
 
-def _rate_limited(key: str, now: float) -> bool:
-    """3 calls per 10 minutes per access code (DECISIONS D10). Records the call when allowed."""
+def _rate_limited(key: str, now: float, limit: int = RING_LIMIT) -> bool:
+    """`limit` per 10 minutes per key: 3 calls per access code (DECISIONS D10). Records the use when allowed."""
     q = _ring_log[key]
     while q and now - q[0] >= RING_WINDOW_S:
         q.popleft()
-    if len(q) >= RING_LIMIT:
+    if len(q) >= limit:
         return True
     q.append(now)
     return False
+
+
+def _code_ok(settings: config.Settings, code: str) -> bool:
+    """The Ring me access code, shared by the browser call (US12)."""
+    return bool(settings.ring_me_access_code) and hmac.compare_digest(code.encode(), settings.ring_me_access_code.encode())
 
 
 def _public_url(settings: config.Settings, request: Request) -> str:
@@ -129,7 +135,8 @@ async def twiml_voice(request: Request) -> Response:
     kind = request.query_params.get("kind", "dial_in")
     kind = kind if kind in CALL_KINDS else "dial_in"
     # The trainee's phone: From on a dial-in, To on a Ring me call. Hashed at once, never stored raw.
-    phone = form.get("To" if kind == "ring_me" else "From", "")
+    # A browser call's From is a random client identity: no trainee, or every call would add one.
+    phone = "" if kind == "browser" else form.get("To" if kind == "ring_me" else "From", "")
     tid = trainee_id(settings.server_salt, phone) if settings.server_salt and phone else None
     conn = db()
     weakest = repo.weakest_cue(conn, tid) if tid else None
@@ -236,7 +243,7 @@ async def ring_me(payload: dict) -> dict:
     """{to, access_code} -> places an outbound call. Access code + allowlist + rate limit."""
     settings = config.load()
     code = str(payload.get("access_code", ""))
-    if not settings.ring_me_access_code or not hmac.compare_digest(code.encode(), settings.ring_me_access_code.encode()):
+    if not _code_ok(settings, code):
         return JSONResponse({"error": "wrong access code"}, status_code=403)
     try:
         to = validate_ring_target(str(payload.get("to", "")), set(settings.ring_me_allowlist) or None)
@@ -262,7 +269,7 @@ async def browser_voice_token(payload: dict) -> JSONResponse:
     NEEDS A LIVE CHECK: only the token format is tested offline."""
     settings = config.load()
     code = str(payload.get("access_code", ""))
-    if not settings.ring_me_access_code or not hmac.compare_digest(code.encode(), settings.ring_me_access_code.encode()):
+    if not _code_ok(settings, code):
         return _bad("wrong access code", 403)
     if not (settings.twilio_account_sid and settings.twilio_api_key_sid and settings.twilio_api_key_secret
             and settings.twilio_twiml_app_sid):
@@ -276,7 +283,7 @@ async def browser_voice_token(payload: dict) -> JSONResponse:
 
 
 @app.get("/api/calls/by-sid/{call_sid}")
-def call_id_by_sid(call_sid: str) -> JSONResponse:
+async def call_id_by_sid(call_sid: str) -> JSONResponse:
     """The browser knows its CallSid, not our call id: this links it to its report."""
     row = repo.call_by_sid(db(), call_sid)
     return JSONResponse({"call_id": row["id"]}) if row else _bad("no such call", 404)
@@ -356,7 +363,7 @@ async def sim_turn(payload: dict, request: Request):
     """Browser practice call, same engine, no Twilio: {session_id, text, t_ms, heard_text?} ->
     JSON per docs/API_CONTRACT.md, or NDJSON frames with Accept: application/x-ndjson."""
     sid, text, t_ms, heard = (payload.get(k) for k in ("session_id", "text", "t_ms", "heard_text"))
-    if not (isinstance(sid, str) and isinstance(text, str) and 0 < len(text.strip()) <= MAX_TURN_CHARS
+    if not (isinstance(sid, str) and 0 < len(sid) <= 64 and isinstance(text, str) and 0 < len(text.strip()) <= MAX_TURN_CHARS
             and _ms(t_ms) and (heard is None or (isinstance(heard, str) and len(heard) <= MAX_HEARD_CHARS))):
         return _bad(f"send {{session_id, text under {MAX_TURN_CHARS} characters, t_ms >= 0}}")
     call = sim.SESSIONS.get(sid)
@@ -469,15 +476,20 @@ async def contest(call_id: str, payload: dict):
     return {"ok": True}
 
 
-MAX_CARD_BYTES, MAX_CARD_LINES = 64_000, 200
+MAX_CARD_BYTES, MAX_CARD_LINES, CARDS_PER_WINDOW = 64_000, 200, 10
 
 
 @app.post("/api/cards")
 async def upload_card(request: Request, name: str = "Uploaded card"):
     """Body: CSV text (line_id,step,text,event,source). Parsed as data only; every line starts
     unconfirmed and gets a BM25 suggestion. Nothing is cited until POST /api/cards/{id}/confirm."""
+    if int(request.headers.get("content-length") or 0) > MAX_CARD_BYTES:   # refuse before reading it into memory
+        return JSONResponse({"error": "card too large"}, status_code=413)
+    host = request.client.host if request.client else "?"
+    if _rate_limited(f"card:{host}", time.monotonic(), CARDS_PER_WINDOW):
+        return JSONResponse({"error": "too many uploads: 10 per 10 minutes"}, status_code=429)
     raw = await request.body()
-    if len(raw) > MAX_CARD_BYTES:
+    if len(raw) > MAX_CARD_BYTES:   # chunked bodies carry no content-length
         return JSONResponse({"error": "card too large"}, status_code=413)
     try:
         text = raw.decode("utf-8-sig")

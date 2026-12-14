@@ -85,6 +85,7 @@ Streams the Twilio recording through our server (Twilio media URLs need account 
 
 ### `POST /api/cards` (Phase 3)
 - Body: CSV text with `line_id,step,text,event,source`. Missing `event` values get BM25 suggestions: 200 `{ "card_id", "suggestions": [{"line_id", "event", "score"}] }`. `POST /api/cards/{id}/confirm` stores the trainer's mapping.
+- 413 over 64 KB (refused from `Content-Length` before the body is read) | 429 past 10 uploads per 10 minutes per client address.
 
 ### `GET /healthz`
 `{ "ok": true, "training_only": true, "note": "..." }`
