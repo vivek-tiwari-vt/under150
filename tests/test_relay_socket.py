@@ -34,7 +34,7 @@ def setup(call_sid="CA00000000000000000000000000000001", scenario_id="s1_gasping
     return json.dumps({"type": "setup", "sessionId": "VX00000000000000000000000000000000",
                        "accountSid": "ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", "parentCallSid": "", "callSid": call_sid,
                        "from": "+15550000000", "to": "+15550000001", "forwardedFrom": "", "callType": "PSTN",
-                       "callerName": "", "direction": "inbound", "callStatus": "RINGING",
+                       "callerName": "Real Person", "direction": "inbound", "callStatus": "RINGING",
                        "customParameters": {"scenario_id": scenario_id, "call_kind": "dial_in"}})
 
 
@@ -146,5 +146,18 @@ def test_capture_saves_one_redacted_frame_per_type(env, monkeypatch, tmp_path):
         ws.send_text(json.dumps({"type": "dtmf", "digit": "*"}))
         ws.receive_text()
     saved = json.loads((tmp_path / "cap" / "setup.json").read_text())
-    assert "accountSid" not in saved and saved["from"] == saved["to"] == "+15550000000"
+    assert "accountSid" not in saved and saved["from"] == saved["to"] == "+15550000000" and saved["callerName"] == ""
     assert (tmp_path / "cap" / "dtmf.json").exists()
+
+
+def test_a_silent_open_line_ends_at_six_minutes(env, monkeypatch):
+    """No prompt ever comes: the socket's own timer ends the call with max_duration (Twilio bills an open line)."""
+    times = iter([0.0] + [400.0] * 50)   # setup at 0 s, every later clock read is 6:40
+    import under150.adapters.twilio.relay as relay
+    real_serve = relay.serve
+    monkeypatch.setattr(relay, "serve", lambda *a, **k: real_serve(*a, clock=lambda: next(times), **k))
+    with TestClient(appmod.app) as c, connect(c) as ws:
+        ws.send_text(setup(call_sid="CA6"))
+        f = json.loads(ws.receive_text())
+        assert f["type"] == "end" and json.loads(f["handoffData"])["reason"] == "max_duration"
+    assert repo.call_by_sid(env, "CA6")["end_reason"] == "no_speech"   # nothing said: not scored either

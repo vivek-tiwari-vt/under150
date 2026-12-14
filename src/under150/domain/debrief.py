@@ -251,7 +251,7 @@ def uncited(scenario: Scenario, events: list[ProtocolEvent], intervals: Interval
 
 
 # A call that failed or where the line heard nothing: not scored, so no misses and nothing for trainee memory
-NOT_SCORED = f"Scenario over. Nothing was scored: the line did not hear you on this call. {NOT_A_PROTOCOL}"
+NOT_SCORED = f"Scenario over. This call did not complete, so nothing was scored. {NOT_A_PROTOCOL}"
 
 
 def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: bool = True, uncited: int = 0) -> str:

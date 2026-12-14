@@ -24,6 +24,7 @@ def scenario_twiml(ws_url: str, action_url: str, params: dict[str, str], voice: 
         "transcriptionProvider": transcription_provider,
         "hints": hints,
         "interruptible": "any",
+        "reportInputDuringAgentSpeech": "any",   # default "none" since May 2025: star and break-character phrases must get through
         "dtmfDetection": "true",
         "language": "en-US",
     }

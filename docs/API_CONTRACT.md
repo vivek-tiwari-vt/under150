@@ -14,7 +14,7 @@ All routes are in `src/under150/api/app.py`. JSON unless noted.
   <Connect action="https://HOST/twiml/after">
     <ConversationRelay url="wss://HOST/ws/relay" ttsProvider="ElevenLabs" transcriptionProvider="Deepgram"
         voice="$CALLER_VOICE_ID" hints="CPR,chest,breathing,gasping,floor,apartment,address,heel of your hand,push hard"
-        interruptible="any" dtmfDetection="true" language="en-US" turnDetection="true" includeInPrompt="turn-state">
+        interruptible="any" reportInputDuringAgentSpeech="any" dtmfDetection="true" language="en-US" turnDetection="true" includeInPrompt="turn-state">
       <Parameter name="scenario_id" value="s1_gasping_bed"/>
       <Parameter name="call_kind" value="dial_in"/>
     </ConversationRelay>

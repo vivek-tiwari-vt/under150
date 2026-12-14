@@ -147,7 +147,14 @@ async def serve(ws, start: Callable[[Setup], object], reply: Callable[[object, o
     from fastapi import WebSocketDisconnect   # the route's framework; kept local so the parsers import without it
     try:
         while True:
-            raw = await ws.receive_text()
+            # a silent open line still bills: our own timer ends it at the session's max duration
+            wait = None if ses is None or ses.ended else max(0.0, (ses.max_duration_ms - now()) / 1000)
+            try:
+                raw = await asyncio.wait_for(ws.receive_text(), wait)
+            except TimeoutError:
+                if a := ses.tick(now()):
+                    await end_call(a.reason)
+                continue
             try:
                 frame = parse_inbound(raw)
             except (ValueError, ValidationError):   # json errors are ValueErrors; frames are untrusted, never fatal
@@ -209,6 +216,8 @@ def capture_to(folder: str) -> Callable[[object, str], None]:
             return
         d = json.loads(raw)
         d.pop("accountSid", None)
+        if d.get("callerName"):
+            d["callerName"] = ""   # caller ID name: a real person's name
         for k in ("from", "to", "forwardedFrom"):
             if d.get(k):
                 d[k] = "+15550000000"

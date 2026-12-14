@@ -7,8 +7,8 @@ against each turn's labels with the run_evals definitions. Writes the metrics ta
     uv run python scripts/harness/run_harness.py --live                # real phone calls: needs Twilio, not built
 
 What the numbers are: events come from the session code the browser call runs, and the caller lines
-the echo rule sees are the simulator's own replies (fixed fallback lines, no LLM). The phone path will
-run the same session code once /ws/relay is built. Timer error is the
+the echo rule sees are the simulator's own replies (fixed fallback lines, no LLM). The phone socket
+(/ws/relay) runs the same session code. Timer error is the
 gap between the AHA times in the stored report and the times the labels imply: non-zero only when a
 step is credited on a different turn than labelled. Latency is the engine alone (detector, state
 machine, fallback caller line) per /api/sim/turn: no speech-to-text, LLM or voice. Real calls are #19's
