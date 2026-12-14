@@ -101,3 +101,40 @@ def test_after_names_real_facts(sid):
     s = load_scenario(sid)
     ids = {f.id for f in s.facts}
     assert all(set(f.after) <= ids - {f.id} for f in s.facts)
+
+
+def test_echo_back_earns_no_checklist_credit():
+    """An echo of the caller's last line asks nothing; a real question in the same turn still counts."""
+    from under150.domain.detector import detect
+    from under150.domain.models import EventType as E
+    got = lambda text, caller="": {e.type for e in detect(text, 0, caller)}  # noqa: E731
+    caller = "He has a knife, he's in the kitchen"
+    assert got("Okay, so he has a knife.") == set()               # a plain statement asks nothing, caller line or not
+    assert got("Okay, so he has a knife.", caller) == set()
+    assert got("Okay, he has a knife. Is anyone hurt?", caller) == {E.ASKED_INJURIES}
+    assert E.ASKED_WEAPONS in got("He has a knife? Any other weapons in the house?", caller)
+    assert got("You're doing back blows, good.", "I'm hitting his back") == set()
+    assert E.RECOGNIZED_ARREST not in got("Don't do compressions yet, wait for me.")
+    assert E.RECOGNIZED_ARREST not in got("Still gurgling, okay. If he stops breathing we start CPR.")   # conditional
+    assert E.INSTRUCTED_FLOOR not in got("We'll get her on the floor in a minute, first your number?")  # deferred
+    assert E.INSTRUCTED_ABDOMINAL_THRUSTS not in got("I wouldn't do abdominal thrusts right now.")      # modal negation
+    assert E.ASKED_CONSCIOUS in got("She's gasping, okay. Just tell me is she awake")                  # embedded ask
+    assert E.RECOGNIZED_ARREST not in got("If he stops breathing completely, we start CPR.")            # if, then a comma
+    assert E.RECOGNIZED_ARREST not in got("Good. You're doing compressions, good.")                     # acknowledgement
+    assert E.INSTRUCTED_FLOOR not in got("Alright. We'll get him on the floor in a sec.")
+    assert E.INSTRUCTED_FLOOR not in got("Okay, you got him onto the floor", "I got him onto the floor")   # cardiac echo
+    assert E.INSTRUCTED_PUSH not in got("So you're pushing hard and fast, good", "I'm pushing hard")
+    assert E.INSTRUCTED_PUSH in got("You push hard and fast, right in the middle")                   # still an instruction
+    assert E.ASKED_CALLBACK not in got("112 Quarry Road. I'll get your number in a minute.")
+
+
+def test_session_passes_the_callers_last_line_to_the_detector():
+    from under150.domain.models import EventType as E
+    from under150.domain.scenario import initial_state
+    from under150.domain.session import CallSession
+    s = load_scenario("dv1_whispering_bathroom")
+    sess = CallSession(scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s))
+    sess.on_prompt("911, where is your emergency?", 1000)
+    sess.accept_caller_line("He has a knife, he's in the kitchen.", 2000)
+    sess.on_prompt("Okay, so he has a knife.", 3000)
+    assert E.ASKED_WEAPONS not in {e.type for e in sess.events}

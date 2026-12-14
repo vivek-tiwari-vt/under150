@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from under150.domain.clock import compute_intervals  # noqa: E402
 from under150.domain.models import PACK_EVENTS, SCORED_EVENTS, Detector, EventType, ProtocolEvent  # noqa: E402
+from under150.domain.protocol import card_path, load_card  # noqa: E402
 from under150.domain.scenario import load_scenario  # noqa: E402
 
 CASES = ROOT / "evals" / "seed_cases.jsonl"
@@ -193,10 +194,10 @@ def load_cases(path: Path = CASES) -> list[dict]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
-def events_from(turns: list[dict], detect) -> list[ProtocolEvent]:
+def events_from(turns: list[dict], run) -> list[ProtocolEvent]:
     out = []
     for t in turns:
-        for ev in sorted(detect(t["text"])):
+        for ev in sorted(run(t)):
             out.append(ProtocolEvent(type=ev, t_ms=t["t_s"] * 1000, utterance=t["text"], detector=Detector.RULE, rule_id="spike"))
     return out
 
@@ -208,17 +209,21 @@ def truth_events(turns: list[dict]) -> list[ProtocolEvent]:
 
 def evaluate(name: str, cases: list[dict] | None = None) -> dict:
     detect = STRATEGIES[name]
+    # only the src detector takes the caller's previous line (a turn's optional "caller" field)
+    run = (lambda t: detect(t["text"], t.get("caller", ""))) if name == "src" else (lambda t: detect(t["text"]))
     cases = cases or load_cases()
-    tp = fp = fn = false_credits = pack_false_credits = 0
+    tp = fp = fn = false_credits = pack_false_credits = off_card = 0
     timer_errors: list[float] = []
     interval_misses = 0
     timings: list[float] = []
     fp_examples: list[str] = []
     for c in cases:
-        req = load_scenario(c["scenario"]).compressions_require
+        sc = load_scenario(c["scenario"])
+        req = sc.compressions_require
+        on_card = {ln.event for ln in load_card(card_path(sc.call_type.value)).values()}
         for t in c["turns"]:
             t0 = time.perf_counter()
-            got = detect(t["text"])
+            got = run(t)
             timings.append((time.perf_counter() - t0) * 1e6)
             want = {EventType(e) for e in t["events"]}
             tp += len(got & want)
@@ -226,13 +231,15 @@ def evaluate(name: str, cases: list[dict] | None = None) -> dict:
             fp += len(got - want)
             fc = {e for e in got - want if e in SCORED_EVENTS}
             false_credits += len(fc)
-            pfc = {e for e in got - want if e in PACK_EVENTS}  # a pack checklist line ticked that was not said
+            # a line on THIS call's checklist ticked that was not said; an off-card event ticks nothing
+            pfc = {e for e in got - want if e in PACK_EVENTS and e.value in on_card}
             pack_false_credits += len(pfc)
+            off_card += len({e for e in got - want if e in PACK_EVENTS} - pfc)
             fc |= pfc
             if fc and len(fp_examples) < 6:
                 fp_examples.append(f"{c['id']}@{t['t_s']}s {sorted(fc)}: {t['text'][:60]}")
         truth = compute_intervals(truth_events(c["turns"]), req)
-        got_iv = compute_intervals(events_from(c["turns"], detect), req)
+        got_iv = compute_intervals(events_from(c["turns"], run), req)
         for a, b in ((truth.recognition_ms, got_iv.recognition_ms), (truth.first_compression_ms, got_iv.first_compression_ms)):
             if a is None and b is None:
                 continue
@@ -247,6 +254,7 @@ def evaluate(name: str, cases: list[dict] | None = None) -> dict:
         "precision": round(tp / (tp + fp), 3) if tp + fp else 1.0,
         "false_credits": false_credits,
         "pack_false_credits": pack_false_credits,
+        "pack_extra_off_card": off_card,
         "interval_mismatches": interval_misses,
         "max_timer_error_s": max(timer_errors) if timer_errors else 0.0,
         "median_us_per_turn": round(statistics.median(timings), 1),

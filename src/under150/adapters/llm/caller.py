@@ -83,7 +83,7 @@ def messages(session: CallSession, new_facts: list[str] = ()) -> list[dict]:
         if u.speaker is Speaker.TRAINEE:
             out.append({"role": "user", "content": "The call-taker said: " + json.dumps(u.text)})
         elif u.speaker is Speaker.CALLER:
-            out.append({"role": "assistant", "content": u.heard_text or u.text})
+            out.append({"role": "assistant", "content": u.text if u.heard_text is None else u.heard_text})
     return out
 
 

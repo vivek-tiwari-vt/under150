@@ -71,3 +71,38 @@ def test_ring_me_allowlist():
 def test_fixed_copy_says_training_and_not_911():
     assert "Training line" in DISCLAIMER and "not 9 1 1" in DISCLAIMER and "recorded" in DISCLAIMER
     assert "not a real emergency" in BREAK_CHARACTER and "dial 9 1 1" in BREAK_CHARACTER
+
+
+@pytest.mark.parametrize("text", ["am I talking to a real person?", "is this real?", "are you real"])
+def test_more_reality_checks_break_character(text):
+    assert needs_break_character(text) == "reality_check"
+
+
+@pytest.mark.parametrize("text", [
+    "okay this is real simple, put your hands on his chest", "this is real important, listen to me",
+    "is he really not breathing?", "is he really not breathing", "I know this is real hard, keep pushing",
+])
+def test_dispatcher_turns_with_real_or_really_do_not_break(text):
+    assert needs_break_character(text) is None
+
+
+@pytest.mark.parametrize("line", ["I'm a nurse, I know what to do.", "I was a paramedic years ago",
+                                  "You need to push on his chest", "You have to give him the spray"])
+def test_caller_role_and_advice_in_other_forms(line):
+    assert caller_line_violation(line) is not None
+
+
+def test_short_word_fact_still_guarded():
+    assert leaks_hidden_fact("He's on the bed, please hurry", ["He's on the bed"]) == "He's on the bed"
+    assert leaks_hidden_fact("Please hurry", ["He's on the bed"]) is None
+
+
+def test_ring_me_refuses_non_ascii_digits():
+    with pytest.raises(ValueError):
+        validate_ring_target("+1" + "٣١٢٥٥٥٠١٠٠")
+
+
+@pytest.mark.parametrize("text", ["my husband is really not breathing", "no seriously, this is real bad",
+                                  "he is really not breathing please help"])
+def test_sincere_real_emergency_still_breaks(text):
+    assert needs_break_character(text) == "real_emergency"

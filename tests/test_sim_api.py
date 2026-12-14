@@ -201,3 +201,14 @@ async def test_two_turns_at_the_same_browser_time_stay_two_asks():
         await _turn(c, sid, "What is the address?", 2000)
         r = (await _turn(c, sid, "What is the address?", 2000)).json()
     assert [f["id"] for f in r["released"]] == ["street"] and r["events"][0]["t_ms"] == 2001
+
+
+def test_bad_scenario_id_types_and_huge_t_ms_are_400_not_500():
+    from fastapi.testclient import TestClient
+    from under150.api.app import app
+    c = TestClient(app)
+    for bad in ([], {}, 3):
+        assert c.post("/api/sim/start", json={"scenario_id": bad}).status_code == 400
+    assert c.post("/api/sim/turn", json={"session_id": "x-new", "text": "hi", "t_ms": 1, "scenario_id": []}).status_code == 404
+    sid = c.post("/api/sim/start", json={"scenario_id": "s1_gasping_bed"}).json()["session_id"]
+    assert c.post("/api/sim/turn", json={"session_id": sid, "text": "hello", "t_ms": 10**20}).status_code == 400

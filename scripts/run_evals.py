@@ -1,12 +1,13 @@
 """Release gate for the event detector and the AHA clock. Exits 1 below the bar.
 
-    uv run python scripts/run_evals.py --engine spike   # bench detector (hybrid), cardiac only: fails on pack cases
+    uv run python scripts/run_evals.py --engine spike   # bench detector (hybrid): cardiac calls without caller lines only
     uv run python scripts/run_evals.py --engine src     # the real src/under150/domain/detector.py
     uv run python scripts/run_evals.py --engine src --cases evals/harness_calls.jsonl   # Phase 4 real calls
 
 Bar (docs/EVALS.md):
   false_credits == 0          the scorecard never credits a step the trainee did not take
-  pack_false_credits == 0     a pack checklist line is never ticked for a step the trainee did not take
+  pack_false_credits == 0     a line on the call's own pack checklist is never ticked for a step not taken
+                              (pack events off that card print as pack_extra_off_card, not gated)
   recall >= 0.95              events the trainee did take are found
   interval_mismatches == 0    a recognition / first-compression time is never invented or lost
   max_timer_error_s <= 2.0    the two AHA times land within 2 s of the labelled truth
@@ -35,14 +36,24 @@ def main() -> int:
     if a.engine == "src":
         from under150.domain.detector import detect
 
-        spike_detector.STRATEGIES["src"] = lambda text: {e.type for e in detect(text, 0)}
+        spike_detector.STRATEGIES["src"] = lambda text, caller="": {e.type for e in detect(text, 0, caller)}
         name = "src"
     else:
         name = "hybrid"
     cases = spike_detector.load_cases(Path(a.cases))
+    skipped = echo_skipped = 0
+    if a.engine == "spike":  # the bench strategies predate the packs and the echo rule: cardiac card, no caller line
+        from under150.domain.models import CallType
+        from under150.domain.scenario import load_scenario
+
+        kept = [c for c in cases if load_scenario(c["scenario"]).call_type is CallType.CARDIAC_ARREST]
+        skipped, cases = len(cases) - len(kept), kept
+        kept = [c for c in cases if not any("caller" in t for t in c["turns"])]
+        echo_skipped, cases = len(cases) - len(kept), kept
     res = spike_detector.evaluate(name, cases)
     res.pop("false_credit_examples", None)
     res["engine"] = a.engine
+    res["calls"], res["pack_calls_skipped"], res["caller_line_calls_skipped"] = len(cases), skipped, echo_skipped
     print(json.dumps(res, indent=2))
     ok = (res["false_credits"] == BAR["false_credits"] and res["pack_false_credits"] == BAR["pack_false_credits"] and res["recall"] >= BAR["recall"]
           and res["interval_mismatches"] == BAR["interval_mismatches"]

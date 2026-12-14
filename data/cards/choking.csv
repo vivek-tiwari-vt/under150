@@ -1,7 +1,7 @@
 line_id,step,text,event,source
 CH1,Location,"Get the address first, including the business name, unit or floor.",asked_address,"APCO/NENA ANS 1.107.1-2015 sample call-taking review forms, informative (read Dec 13, 2026)"
 CH2,Location,Confirm a callback number in case the call drops.,asked_callback,"APCO/NENA ANS 1.107.1-2015 sample call-taking review forms, informative (read Dec 13, 2026)"
-CH3,Assess,"Ask: Can the person talk, cough or breathe? Someone who cannot talk or cough has a blocked airway.",asked_can_speak,"Public first-aid guidance (Mayo Clinic first aid: choking). UNVERIFIED: search result only, primary page not read; verify before quoting"
+CH3,Assess,"Ask: Can the person talk or cough? Someone who cannot speak, cry or cough has a blocked airway.",asked_can_speak,"American Red Cross, 'Adult/Child Choking', redcross.org/take-a-class/resources/learn-first-aid/adult-child-choking: 'If the airway is totally blocked, the person will not be able to speak, cry or cough' (read Dec 14, 2026)"
 CH4,Instruct,Tell the caller to give 5 back blows.,instructed_back_blows,"AHA 2025 CPR and ECC Guidelines, newsroom release Oct 22, 2025 (read Dec 13, 2026)"
 CH5,Instruct,Then tell the caller to give 5 abdominal thrusts.,instructed_abdominal_thrusts,"AHA 2025 CPR and ECC Guidelines, newsroom release Oct 22, 2025 (read Dec 13, 2026)"
 CH6,Instruct,Keep alternating 5 back blows and 5 abdominal thrusts until the object comes out or the person becomes unresponsive.,instructed_alternate,"AHA 2025 CPR and ECC Guidelines, newsroom release Oct 22, 2025 (read Dec 13, 2026)"

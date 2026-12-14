@@ -43,7 +43,7 @@ const Report = (() => {
     $("bar").querySelectorAll(".tick").forEach((n) => n.remove());
     events.forEach((e) => {
       const s = document.createElement("span");
-      s.className = `tick${e.t_ms >= U150.limitFor(e.type) ? " late" : ""}`;
+      s.className = `tick${e.t_ms >= U150.limitFor(e.type, scenario?.call_type) ? " late" : ""}`;
       s.style.left = pct(e.t_ms);
       $("bar").append(s);
     });
@@ -92,7 +92,7 @@ const Report = (() => {
         <span><b class="mono">${esc(f.protocol_line_id)}</b> ${esc(f.quoted_line)} <span class="visually-hidden">${f.kind === "missed" ? "not heard" : "covered"}</span></span></li>`).join("");
     }
 
-    $("events").innerHTML = events.map((e, i) => `<li class="panel fb" style="--k:${e.t_ms < U150.limitFor(e.type) ? "var(--go)" : "var(--amber)"}">
+    $("events").innerHTML = events.map((e, i) => `<li class="panel fb" style="--k:${e.t_ms < U150.limitFor(e.type, scenario?.call_type) ? "var(--go)" : "var(--amber)"}">
       <span class="mono">${fmt(e.t_ms)}</span> <b>${esc(e.type.replace(/_/g, " "))}</b>
       <span class="dim" style="font-size:.85rem">(${esc(e.detector)}${e.rule_id ? `: ${esc(e.rule_id)}` : ""})</span>
       <p class="said">Heard in <q>${esc(e.utterance)}</q></p>
