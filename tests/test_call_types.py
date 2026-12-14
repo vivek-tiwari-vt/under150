@@ -73,3 +73,31 @@ def test_no_real_chicago_streets():
     real = re.compile(r"\b(kedzie|cermak|pulaski|halsted|ashland|western|michigan avenue)\b", re.I)
     for sid in ALL:
         assert not real.search(SCENARIOS.joinpath(f"{sid}.json").read_text()), sid
+
+
+GOOD_CALLS = {"ch1_cant_speak_diner": "ch-good", "st1_woke_up_this_way": "st-good", "od1_roommate_gurgling": "od-good",
+              "fi1_kitchen_fire_grandfather": "fi-good", "dv1_whispering_bathroom": "dv-good"}
+
+
+@pytest.mark.parametrize("sid", sorted(GOOD_CALLS))
+def test_a_good_pack_call_unlocks_every_checklist_fact(sid):
+    # Issue #15: the detector hears pack steps, so the state machine releases what the caller knows.
+    import json
+    from under150.domain.session import CallSession
+    from under150.domain.scenario import initial_state
+    case = next(c for c in map(json.loads, (SCENARIOS.parents[1] / "evals" / "seed_cases.jsonl").read_text().splitlines())
+                if c["id"] == GOOD_CALLS[sid])
+    s = load_scenario(sid)
+    sess = CallSession(scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s))
+    for t in case["turns"]:
+        assert sess.on_prompt(t["text"], t["t_s"] * 1000).kind == "speak"
+    want = {f.id for f in s.facts if set(f.revealed_by) & set(s.required_events)}
+    assert want <= sess.state.revealed, want - sess.state.revealed
+    assert set(s.required_events) <= {e.type for e in sess.events}
+
+
+@pytest.mark.parametrize("sid", ALL)
+def test_after_names_real_facts(sid):
+    s = load_scenario(sid)
+    ids = {f.id for f in s.facts}
+    assert all(set(f.after) <= ids - {f.id} for f in s.facts)

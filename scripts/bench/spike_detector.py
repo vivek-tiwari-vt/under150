@@ -27,7 +27,7 @@ from rapidfuzz import fuzz, process
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from under150.domain.clock import compute_intervals  # noqa: E402
-from under150.domain.models import SCORED_EVENTS, Detector, EventType, ProtocolEvent  # noqa: E402
+from under150.domain.models import PACK_EVENTS, SCORED_EVENTS, Detector, EventType, ProtocolEvent  # noqa: E402
 from under150.domain.scenario import load_scenario  # noqa: E402
 
 CASES = ROOT / "evals" / "seed_cases.jsonl"
@@ -209,7 +209,7 @@ def truth_events(turns: list[dict]) -> list[ProtocolEvent]:
 def evaluate(name: str, cases: list[dict] | None = None) -> dict:
     detect = STRATEGIES[name]
     cases = cases or load_cases()
-    tp = fp = fn = false_credits = 0
+    tp = fp = fn = false_credits = pack_false_credits = 0
     timer_errors: list[float] = []
     interval_misses = 0
     timings: list[float] = []
@@ -226,6 +226,9 @@ def evaluate(name: str, cases: list[dict] | None = None) -> dict:
             fp += len(got - want)
             fc = {e for e in got - want if e in SCORED_EVENTS}
             false_credits += len(fc)
+            pfc = {e for e in got - want if e in PACK_EVENTS}  # a pack checklist line ticked that was not said
+            pack_false_credits += len(pfc)
+            fc |= pfc
             if fc and len(fp_examples) < 6:
                 fp_examples.append(f"{c['id']}@{t['t_s']}s {sorted(fc)}: {t['text'][:60]}")
         truth = compute_intervals(truth_events(c["turns"]), req)
@@ -243,6 +246,7 @@ def evaluate(name: str, cases: list[dict] | None = None) -> dict:
         "recall": round(tp / (tp + fn), 3) if tp + fn else 1.0,
         "precision": round(tp / (tp + fp), 3) if tp + fp else 1.0,
         "false_credits": false_credits,
+        "pack_false_credits": pack_false_credits,
         "interval_mismatches": interval_misses,
         "max_timer_error_s": max(timer_errors) if timer_errors else 0.0,
         "median_us_per_turn": round(statistics.median(timings), 1),

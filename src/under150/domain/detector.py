@@ -20,9 +20,11 @@ VOCAB = ["address", "conscious", "normally", "normal", "floor", "breathing", "ap
          "center", "chest", "awake", "compressions", "cardiac", "arrest"]
 
 R = {
-    "addr": re.compile(r"\baddress\b|\bwhere is (your|the) emergency\b|\blocation of (your|the) emergency\b|\bwhere are you\b"),
-    "apt": re.compile(r"\bapartment\b|\bunit\b|\bhouse or\b"),
-    "cb": re.compile(r"\bcalling from\b|\bcall ?back\b"),
+    "addr": re.compile(r"\baddress\b|\bwhere('s| is) (your|the) emergency\b|\bcross street\b|\bwhat (city|street)\b|\blandmark\b|\blocation of (your|the) emergency\b|\bwhere are you\b"),
+    # an ask for the unit, not the word: "stay in your apartment" is not one
+    "apt": re.compile(r"\b(what|which)('s| is)?( the| your)? (apartment|unit)\b|\b(apartment|unit) (number|or)\b|\bhouse or\b"
+                      r"|\bis (it|that|this) an? apartment\b"),
+    "cb": re.compile(r"\bcalling from\b|\bcall ?back\b|\bphone number\b|\breach you\b"),
     "consc": re.compile(r"\b(awake|conscious|responsive|answering you)\b"),
     "breath_norm_q": re.compile(r"\bbreath\w*\b.*\bnormal\w*\b|\bnormal\w*\b.*\bbreath\w*\b|\bhow is (he|she|they) breathing\b"
                                 r"|\b(snoring|gasping)\b|\bdescribe the breathing\b|^is it normal\b"),
@@ -36,6 +38,65 @@ R = {
     "count": re.compile(r"\bcount\b|\bone two three\b"),
     "cont": re.compile(r"\bdon'?t stop\b|\bkeep going\b|\buntil (the )?(paramedics|help|ems|they) (take over|arrive|get there)\b"),
 }
+# Scenario-pack rules (issue #15). Each is grounded in a line of data/cards/<call_type>.csv.
+SUBJ = r"(he|she|they|the (patient|person|man|woman))"
+P = {
+    # choking, CH3-CH6
+    "can_speak": re.compile(rf"\b(can|could|is|are|was|were) {SUBJ} (still |even |able to )?(talk|talking|speak|speaking"
+                            r"|cough|coughing|say anything|make (a |any )?(sound|noise))\b(?! (normal|clear|strange|funny|right|okay|ok|well))"),
+    "back_blows": re.compile(r"\bback blows?\b|\bblows? (on|to|between) (his|her|their|the) (back|shoulder)"
+                             r"|\b(hit|slap|strike|thump|pound)\b.{0,20}\b(his|her|their|the) back\b|\bbetween (the|his|her|their) shoulder blades\b"),
+    "abd": re.compile(r"\babdominal thrusts?\b|\bheimlich\b|\b(above|over) (the|his|her|their) (belly button|navel)\b"
+                      r"|\b(in and up|inward and upward|up and in)\b"),
+    "alternate": re.compile(r"\balternat\w*\b|\bback and forth\b|\bswitch(ing)? between\b|\bkeep (doing|giving|repeating) (that|it|this|them|those)\b.{0,30}\buntil\b|\bkeep repeating\b|\bover and over\b"),
+    # stroke, ST3-ST6
+    "face": re.compile(r"\bsmile\b|\bdroop\w*\b|\bone side of (the|his|her|their) (face|mouth)\b|\b(his|her|their) face\b"),
+    "arm": re.compile(r"\b(raise|lift|hold|put up|stretch out)\b.{0,25}\barms?\b|\barms?\b.{0,20}\b(drift\w*|drop\w*|weak\w*|numb\w*)\b"
+                      r"|\b(drift\w*|weak\w*|numb\w*)\b.{0,20}\barms?\b|\bone drift\w*\b"),
+    "speech": re.compile(r"\bspeech\b|\bslur\w*\b|\brepeat (after me|a (simple )?(sentence|phrase))\b"
+                         r"|\b(talk\w*|speak\w*) (normal\w*|clear\w*|strange\w*|funny)\b"),
+    "lkw": re.compile(r"\blast (known|seen)\b|\blast\b.{0,15}\b(normal|her usual|his usual|their usual)\b|\blast time (he|she|they) (was|were) (normal|fine|okay|ok|well)\b"
+                      r"|\bwhen was (he|she|they) (last )?(normal|fine|okay|ok|well|himself|herself)\b|\bbefore (he|she|they) went to (bed|sleep)\b"),
+    # overdose, OD6-OD7
+    "substance": re.compile(r"\bwhat (did |might |could |has |have |do you think )?(he|she|they) (take|took|taken|use|used|swallow\w*)\b"
+                            r"|\b(did|has|have) (he|she|they) (take|taken|use|used) (any )?(anything|something|drugs?|pills?)\b"
+                            r"|\b(took|taken|using) (any )?(anything|something|drugs?|pills?)\b"),  # not "does he take anything for his heart"
+    "naloxone_q": re.compile(r"\b(naloxone|narcan)\b"),
+    "naloxone": re.compile(r"\b(use|give|get|grab|spray|bring)\b.{0,30}\b(naloxone|narcan|the kit|nasal spray)\b"),
+    # structure fire, FI3-FI7
+    "inside": re.compile(r"\b(anyone|anybody|someone|somebody|people|everyone|everybody)\b.{0,20}\b(inside|in there|in the (house|building)|still in|left in|upstairs)\b"
+                         r"|\bis (everyone|everybody) out\b|\bwho (else )?is (still )?(inside|in there)\b"),
+    "get_out": re.compile(r"\bget (everyone |everybody |yourself )?out\b|\b(go|leave|evacuate)\b.{0,15}\b(outside|the house|the building)\b|\bstay low\b|\bcrawl\b"),
+    "close_doors": re.compile(r"\b(close|shut)\b.{0,25}\bdoors?\b|\bdoors? (closed|shut)\b"),
+    "stay_out": re.compile(r"\bstay out\w*\b|\b(don'?t|do not|never) go back( in\w*)?\b"),
+    "stay_on_line": re.compile(r"\bstay on the (line|phone)\b|\b(don'?t|do not) hang up\b|\bstay with me\b"),
+    # domestic violence, DV2-DV7
+    "safe_to_talk": re.compile(r"\b(safe|free) (for you )?to (talk|speak)\b|\b(are|were) you (okay|ok|able) to (talk|speak)\b|\b(talk|speak) freely\b|\byes or no\b"
+                               r"|\b(can|could) you (talk|speak)\b"),
+    "caller_safe": re.compile(r"\bare you (somewhere |in a )?safe\b(?! to)|\b(somewhere|someplace|a place) safe\b|\bsafe (place|location|room|spot)\b"
+                              r"|\block (the |your )?door\b|\b(don'?t|do not) go (over|next door)\b"),
+    "suspect": re.compile(r"\bwhere('s| is) (he|she|they)( right)? now\b|\bwhere('s| is) (the (suspect|person|man|woman|guy|attacker)|your (partner|boyfriend|husband|wife|girlfriend|ex))\b"
+                          r"|\b(is|are) (he|she|they) still (there|in|inside|home|here|around)\b|\bwhich room is (he|she|they)\b|\bdid (he|she|they) leave\b|\bwhere did (he|she|they) go\b"),
+    "weapons": re.compile(r"\bweapons?\b|\bguns?\b|\bknife\b|\bknives\b|\bfirearms?\b|\barmed\b"),
+    "injuries": re.compile(r"\b(are|is|were|was|did) (you|anyone|anybody|someone|he|she|they)( \w+)? (hurt|injured|bleeding)\b|\bget hurt\b"
+                           r"|\binjur(y|ies|ed)\b|\bneed (an ambulance|medical)\b"),
+    "others": re.compile(r"\b(anyone|anybody|someone|somebody) else\b|\bwho else\b|\b(kids|children|child|baby|babies)\b"
+                         r"|\bare you alone\b"),
+}
+# Instructions a negator would wrongly cancel: "don't hang up" IS the instruction.
+NEGATIVE_FORM = {"stay_out", "stay_on_line", "caller_safe"}
+PACK_RULES = [  # (rule, event, when): "q" needs a question, "cmd" needs a statement that is not negated, "any" always
+    ("can_speak", E.ASKED_CAN_SPEAK, "any"), ("back_blows", E.INSTRUCTED_BACK_BLOWS, "cmd"),
+    ("abd", E.INSTRUCTED_ABDOMINAL_THRUSTS, "cmd"), ("alternate", E.INSTRUCTED_ALTERNATE, "cmd"),
+    ("face", E.ASKED_FACE, "any"), ("arm", E.ASKED_ARM, "any"), ("speech", E.ASKED_SPEECH, "any"),
+    ("lkw", E.ASKED_LAST_KNOWN_WELL, "any"), ("substance", E.ASKED_SUBSTANCE, "any"),
+    ("naloxone_q", E.ASKED_SUBSTANCE, "q"), ("naloxone", E.INSTRUCTED_NALOXONE, "cmd"),
+    ("inside", E.ASKED_ANYONE_INSIDE, "q"), ("get_out", E.INSTRUCTED_GET_OUT, "cmd"),
+    ("close_doors", E.INSTRUCTED_CLOSE_DOORS, "cmd"), ("stay_out", E.INSTRUCTED_STAY_OUT, "cmd"),
+    ("stay_on_line", E.INSTRUCTED_STAY_ON_LINE, "cmd"), ("safe_to_talk", E.ASKED_SAFE_TO_TALK, "any"),
+    ("caller_safe", E.ASKED_CALLER_SAFE, "any"), ("suspect", E.ASKED_SUSPECT_LOCATION, "any"),
+    ("weapons", E.ASKED_WEAPONS, "any"), ("injuries", E.ASKED_INJURIES, "any"), ("others", E.ASKED_OTHERS_PRESENT, "any"),
+]
 COUNT_SEQ = re.compile(r"\bone\W+two\W+three\b")  # "one, two, three" across commas
 
 
@@ -88,16 +149,26 @@ def _match(text: str) -> dict[E, str]:
         if hit("recog") and not is_q:
             found.setdefault(E.RECOGNIZED_ARREST, "recog")
         m = hit("floor")
-        if m and not starts_q and "until" not in c[: m.start()] and not _negated_before(c, m.start()):
+        escaping = P["get_out"].search(c) or "smoke" in c   # "stay low to the floor" in a fire is not CPR positioning
+        if m and not starts_q and not escaping and "until" not in c[: m.start()] and not _negated_before(c, m.start()):
             found.setdefault(E.INSTRUCTED_FLOOR, "floor")
         for key, ev in (("hands", E.INSTRUCTED_HANDS), ("push", E.INSTRUCTED_PUSH)):
             m = hit(key)
+            if key == "push" and P["abd"].search(c):   # "push hard in and up" is a choking thrust, not CPR
+                continue
             if m and not starts_q and not _negated_before(c, m.start()):
                 found.setdefault(ev, key)
         if hit("count") and not starts_q:
             found.setdefault(E.INSTRUCTED_COUNT, "count")
         if hit("cont"):
             found.setdefault(E.INSTRUCTED_CONTINUE, "cont")
+        for key, ev, when in PACK_RULES:
+            m = P[key].search(c)
+            if not m or (when == "q" and not is_q):
+                continue
+            if when == "cmd" and (starts_q or (key not in NEGATIVE_FORM and _negated_before(c, m.start()))):
+                continue
+            found.setdefault(ev, key)
     if COUNT_SEQ.search(text.lower()):
         found.setdefault(E.INSTRUCTED_COUNT, "count_seq")
     if E.ASKED_BREATHING_NORMALLY in found:

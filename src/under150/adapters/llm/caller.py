@@ -132,7 +132,8 @@ async def caller_reply(session: CallSession, action: Action, t_ms: int, settings
         if len(said) == 1:  # nothing from the LLM: the scripted line keeps the call going
             outcome = "scripted" if outcome == "llm" else outcome
             tired = session.state.compress_turns >= TIRED_AFTER
-            said.append(scripted_line(action.released_facts, panic, action.compressing, rng, tired))
+            said.append(scripted_line(action.released_facts, panic, action.compressing, rng, tired,
+                                      action.commanded, session.scenario.call_type.value))
             yield said[-1]
     finally:  # also on an early close (interrupt): store what was sent, write the guard log
         session.accept_caller_line(" ".join(said), t_ms)

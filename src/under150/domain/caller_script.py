@@ -1,7 +1,8 @@
 """Scripted caller lines: the filler (D3), and the whole line when there is no LLM key or it times out. Pure.
 
 She sounds like a real frightened relative: high panic is fragments and pleading and she repeats
-herself; low panic is short and she follows directions. While compressing she counts out loud,
+herself; low panic is short and she follows directions. Pack callers (a choking coworker, a stroke spouse, a
+caller hiding in a bathroom) plead in their own way. While compressing she counts out loud,
 breathless and uneven, and tires. Lines are picked with a seeded Random, so two calls differ but a
 test is repeatable. Built only from facts released this turn plus fixed copy, so a scripted line
 never carries an unreleased fact. Every line passes the caller guards (tests/test_caller_prompt.py).
@@ -13,7 +14,7 @@ from random import Random
 
 # Dispatcher words a frightened relative would not use unless the call-taker said them first.
 JARGON = re.compile(r"\b(agonal|cardiac arrest|cardiopulmonary|cpr|unresponsive|respiratory|apneic|cyanotic"
-                    r"|naloxone|narcan)\b", re.I)
+                    r"|naloxone|narcan|heimlich|abdominal thrusts?|back blows?|last known well|opioids?)\b", re.I)
 
 
 def has_jargon(text: str, allowed: str = "") -> bool:
@@ -22,24 +23,36 @@ def has_jargon(text: str, allowed: str = "") -> bool:
     return any(m.group(0).lower() not in low for m in JARGON.finditer(text))
 
 
+# The filler opens every turn, so nothing after it starts with "Okay" again ("Got it, Okay." was the bug).
 _FILLER = {
-    3: ["Okay, okay,", "Oh God, okay,", "Please, okay,", "Wait, wait,"],
-    2: ["Okay, okay,", "Okay,", "Um, okay,"],
-    1: ["Okay,", "Alright,", "Okay, yeah,"],
-    0: ["Okay,", "Got it,", "Alright,"],
-}
-_OPENER = {
-    3: ["Please, please!", "Oh God. Oh God.", "Please hurry, please!", "I, I, okay!"],
-    2: ["Okay, okay.", "Okay. Um.", "Yeah, yeah."],
-    1: ["Okay.", "Yeah.", "Alright."],
-    0: ["Okay.", "Yes.", "Alright."],
+    3: ["Okay, okay.", "Oh God, okay.", "Please, okay.", "Wait, wait."],
+    2: ["Okay, okay.", "Okay.", "Um, okay."],
+    1: ["Okay.", "Alright.", "Okay, yeah."],
+    0: ["Okay.", "Got it.", "Alright."],
 }
 _NOTHING_NEW = {
     3: ["Please, you have to hurry, please!", "I don't, I can't, please just hurry!", "Oh God, oh God, please!",
         "Are they coming? Please, are they coming?"],
-    2: ["I'm here, I'm here!", "Okay, what do I do? What do I do?", "I don't know! I don't know!"],
-    1: ["Okay, I'm listening.", "Okay. Tell me what to do.", "I'm here. What do I do?"],
-    0: ["Okay. What next?", "I'm doing it. What else?", "Okay, I'm ready."],
+    2: ["I'm here, I'm here!", "What do I do? What do I do?", "I don't know! I don't know!"],
+    1: ["I'm listening.", "Tell me what to do.", "I'm here. What do I do?"],
+    0: ["What next?", "I'm doing it. What else?", "I'm ready."],
+}
+# After a clear command or "this is cardiac arrest": scared, but with the call-taker, never "I don't know!".
+_FOLLOWING = {
+    3: ["Oh God. What do I do? Tell me what to do!", "I'm listening, I'm listening, please!", "Please, just tell me what to do!"],
+    2: ["I'm listening. Tell me what to do.", "Oh God. What do I do?", "I'm here. What do I do next?"],
+    1: ["I'm listening.", "What do I do next?", "Go on, I'm listening."],
+    0: ["What next?", "I'm with you. What next?", "Go ahead."],
+}
+# A frightened lay person on each kind of call, at high panic. State-free on purpose: a line keyed by call
+# type must not assert anything a scenario hides or contradicts ("I can't talk loud" would answer the
+# safe-to-talk question unasked; "it's still stuck" is wrong for a caller whose mother can still cough).
+_PACK_NOTHING_NEW = {
+    "choking": ["Please hurry, please!", "What do I do? Please!", "Are they coming? Please, are they coming?"],
+    "stroke": ["I'm scared. Are they on the way?", "Please, are they coming?", "What do I do? Please hurry."],
+    "overdose": ["Please hurry, I don't know what to do!", "Are they coming? Please!", "Please, please hurry."],
+    "structure_fire": ["Please hurry! Are they coming?", "Are they on the way? Please!", "Please, please hurry!"],
+    "domestic_violence": ["Please... are they coming?", "Please hurry.", "Are they on the way?"],
 }
 _COUNT_FRESH = ["One... two... three, four... five... six...", "One, two... three... four, five... six...",
                 "One... two, three... four... five, six, seven..."]
@@ -70,14 +83,19 @@ def _say(fact: str, panic: int) -> str:
     return f"{_sentence(fact)} {last[:1].upper() + last[1:]}!"
 
 
-def scripted_line(released: list[str], panic: int, compressing: bool, rng: Random, tired: bool = False) -> str:
-    """The caller's line from the facts released THIS turn. While compressing she counts out loud."""
+def scripted_line(released: list[str], panic: int, compressing: bool, rng: Random, tired: bool = False,
+                  commanded: bool = False, call_type: str = "cardiac_arrest") -> str:
+    """The caller's line after the filler, from the facts released THIS turn. While compressing she counts
+    out loud. `commanded`: the trainee just gave a clear command, so she follows instead of floundering."""
     if released:
-        parts = [rng.choice(_OPENER[panic]), *(_say(f, panic) for f in released)]
+        parts = [_say(f, panic) for f in released]
     elif compressing:
         parts = []  # nothing new to say: she just keeps counting
+    elif commanded:
+        parts = [rng.choice(_FOLLOWING[panic])]
     else:
-        parts = [rng.choice(_NOTHING_NEW[panic])]
+        lines = _PACK_NOTHING_NEW.get(call_type) if panic >= 2 else None
+        parts = [rng.choice(lines or _NOTHING_NEW[panic])]
     if compressing:
         parts.append(count_line(rng, tired))
     return " ".join(parts)

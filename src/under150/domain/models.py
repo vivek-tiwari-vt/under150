@@ -172,6 +172,7 @@ class Fact(BaseModel):
     text: str
     revealed_by: list[EventType] = Field(min_length=1)
     repeat_needed: bool = False
+    after: list[str] = Field(default_factory=list, description="Fact ids that must be out on an EARLIER turn first")
 
 
 class Patient(BaseModel):

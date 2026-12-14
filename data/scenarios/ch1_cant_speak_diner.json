@@ -51,6 +51,31 @@
         "asked_breathing",
         "asked_breathing_normally"
       ]
+    },
+    {
+      "id": "doing_blows",
+      "text": "I'm hitting his back, nothing's coming out",
+      "revealed_by": [
+        "instructed_back_blows"
+      ]
+    },
+    {
+      "id": "doing_thrusts",
+      "text": "I'm doing it, in and up, it's still stuck",
+      "revealed_by": [
+        "instructed_abdominal_thrusts"
+      ]
+    },
+    {
+      "id": "cleared",
+      "text": "It came out! He's coughing, he's coughing",
+      "revealed_by": [
+        "instructed_alternate"
+      ],
+      "after": [
+        "doing_blows",
+        "doing_thrusts"
+      ]
     }
   ],
   "traps": [

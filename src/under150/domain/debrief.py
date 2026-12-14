@@ -2,33 +2,69 @@
 Every item quotes a protocol line and the call moment (Law 1, enforced by FeedbackItem)."""
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 from under150.domain.citations import NO_MATCHING_LINE
 from under150.domain.clock import RECOGNITION_SIGNALS, fmt_mmss
 from under150.domain.models import (
-    COMPRESSION_TARGET_MS, PACK_EVENTS, RECOGNITION_TARGET_MS, CallType, Detector, EventType, FeedbackItem, Intervals,
+    COMPRESSION_TARGET_MS, RECOGNITION_TARGET_MS, CallType, Detector, EventType, FeedbackItem, Intervals,
     ProtocolEvent, ProtocolLine, Scenario,
 )
 from under150.domain.safety import NOT_A_PROTOCOL
 
-NOT_HEARD = "Not scored yet: the rules can't hear this step. Check the transcript."
 # Events with no line of their own on the cardiac card are cited by the nearest line's event.
 LINE_EVENT = {EventType.ASKED_APARTMENT.value: EventType.ASKED_ADDRESS.value,
               EventType.ASKED_BREATHING.value: EventType.ASKED_BREATHING_NORMALLY.value}
 # Cardiac checklist on top of compressions_require. Callback is on the card but not scored.
 CARDIAC_REQUIRED = (EventType.ASKED_ADDRESS, EventType.ASKED_APARTMENT, EventType.ASKED_CONSCIOUS,
                     EventType.ASKED_BREATHING_NORMALLY, EventType.RECOGNIZED_ARREST)
+E = EventType
+# A trainer's voice after the call: short, plain, the why in a few words. "I didn't hear" because the
+# rules can miss a step that was said; the trainee can contest it on the report.
 MISSED_SAY = {
-    EventType.ASKED_ADDRESS: "You never asked for the address.",
-    EventType.ASKED_APARTMENT: "You never asked for the apartment or unit.",
-    EventType.ASKED_CONSCIOUS: "You never asked if the patient was awake.",
-    EventType.ASKED_BREATHING_NORMALLY: "You never asked if the patient was breathing normally.",
-    EventType.RECOGNIZED_ARREST: "You never said this was cardiac arrest.",
-    EventType.INSTRUCTED_FLOOR: "You never moved the patient to the floor.",
-    EventType.INSTRUCTED_HANDS: "You never placed the caller's hands.",
-    EventType.INSTRUCTED_PUSH: "You never told the caller to push.",
+    E.ASKED_ADDRESS: "I didn't hear you get the address. Get it first, every call: nobody rolls without it.",
+    E.ASKED_APARTMENT: "I didn't hear you ask for the unit. A street with no door number costs the crew minutes.",
+    E.ASKED_CALLBACK: "I didn't hear you get a callback number. If the line drops, you can't get them back.",
+    E.ASKED_CONSCIOUS: "I didn't hear you ask if they were awake. That's one of the two questions that find an arrest.",
+    E.ASKED_BREATHING_NORMALLY: "I didn't hear you ask if the breathing was normal. Ask for normal: gasping gets a yes to 'breathing'.",
+    E.RECOGNIZED_ARREST: "I didn't hear you call it cardiac arrest out loud. Saying it is what starts CPR.",
+    E.INSTRUCTED_FLOOR: "I didn't hear you get the patient on the floor. A bed is too soft to push on.",
+    E.INSTRUCTED_HANDS: "I didn't hear you place their hands: heel of the hand, center of the chest.",
+    E.INSTRUCTED_PUSH: "I didn't hear you tell them to push hard and fast.",
+    E.ASKED_CAN_SPEAK: "I didn't hear you ask if they could talk or cough. That's how you tell a blocked airway from a working cough.",
+    E.INSTRUCTED_BACK_BLOWS: "I didn't hear back blows. Five firm ones between the shoulder blades come first.",
+    E.INSTRUCTED_ABDOMINAL_THRUSTS: "I didn't hear abdominal thrusts. Five of them go right after the back blows.",
+    E.INSTRUCTED_ALTERNATE: "I didn't hear you tell them to keep alternating until it comes out. One round is rarely enough.",
+    E.ASKED_FACE: "I didn't hear the smile check. One side drooping is a stroke sign you can hear described.",
+    E.ASKED_ARM: "I didn't hear the arm check: both arms up, does one drift down?",
+    E.ASKED_SPEECH: "I didn't hear the speech check: a simple sentence, repeated back.",
+    E.ASKED_LAST_KNOWN_WELL: "I didn't hear you ask when they were last normal. When the caller noticed is a different time.",
+    E.ASKED_SUBSTANCE: "I didn't hear you ask what they took, or whether there's a naloxone kit.",
+    E.INSTRUCTED_NALOXONE: "I didn't hear you tell them to use the naloxone kit as the package directs.",
+    E.ASKED_ANYONE_INSIDE: "I didn't hear you ask if anyone was still inside. The crew needs that before they pull up.",
+    E.INSTRUCTED_GET_OUT: "I didn't hear you tell them to get out, staying low under the smoke.",
+    E.INSTRUCTED_CLOSE_DOORS: "I didn't hear you tell them to close doors. A shut door holds back smoke and fire.",
+    E.INSTRUCTED_STAY_OUT: "I didn't hear you tell them to stay out. Callers go back in for people; say it plainly.",
+    E.INSTRUCTED_STAY_ON_LINE: "I didn't hear you keep them on the line.",
+    E.ASKED_SAFE_TO_TALK: "I didn't hear you check if they could talk freely. Yes-or-no questions keep a quiet caller safe.",
+    E.ASKED_CALLER_SAFE: "I didn't hear you ask if the caller was safe where they are.",
+    E.ASKED_SUSPECT_LOCATION: "I didn't hear you ask where the other person is now.",
+    E.ASKED_WEAPONS: "I didn't hear you ask about weapons. Officers need that before they walk in.",
+    E.ASKED_INJURIES: "I didn't hear you ask if anyone was hurt.",
+    E.ASKED_OTHERS_PRESENT: "I didn't hear you ask who else is there, kids included.",
 }
+
+
+def _q(text: str, words: int = 8) -> str:
+    """The trainee's own words, short: the first sentence, at most `words` words."""
+    first = re.split(r"(?<=[.?!])\s", text.strip(), maxsplit=1)[0].rstrip(".?!,")
+    w = first.split()
+    return f"“{' '.join(w[:words])}{'...' if len(w) > words else ''}”"
+
+
+def _over(t_ms: int, target_ms: int) -> str:
+    return f"{(t_ms - target_ms) // 1000} seconds past {fmt_mmss(target_ms)}"
 
 
 def _line(card: dict[str, ProtocolLine], event: str) -> ProtocolLine | None:
@@ -60,17 +96,20 @@ def _time_items(events: list[ProtocolEvent], iv: Intervals, s: Scenario,
     last = next((e for e in sorted(events, key=lambda e: e.t_ms)
                  if e.type in set(s.compressions_require) and e.t_ms == iv.first_compression_ms), None)
     if rec is None:
-        out.append(_item(card, "recognized_arrest", "missed", "The arrest was never recognized."))
+        out.append(_item(card, "recognized_arrest", "missed",
+                         "The arrest was never called. Not awake and not breathing normally: say it out loud, then CPR."))
     else:
         kind = "met" if rec.t_ms < RECOGNITION_TARGET_MS else "late"
-        out.append(_item(card, "clock", kind, f"Recognized the arrest at {fmt_mmss(rec.t_ms)}. "
-                         f"Target is under {fmt_mmss(RECOGNITION_TARGET_MS)}.", rec))
+        out.append(_item(card, "clock", kind, f"You called it at {fmt_mmss(rec.t_ms)}: {_q(rec.utterance)}. " + (
+            f"Inside {fmt_mmss(RECOGNITION_TARGET_MS)}, that's the job." if kind == "met" else
+            f"That's {_over(rec.t_ms, RECOGNITION_TARGET_MS)}. Call it the moment the breathing sounds wrong."), rec))
     if last is None:   # never started, or only an LLM-detected event claimed it
-        out.append(_item(card, "clock", "missed", "Compressions never started."))
+        out.append(_item(card, "clock", "missed", "Compressions never started. Once you've called it, get straight to push hard and fast."))
     else:
         kind = "met" if last.t_ms < COMPRESSION_TARGET_MS else "late"
-        out.append(_item(card, "clock", kind, f"First compression at {fmt_mmss(last.t_ms)}. "
-                         f"Target is under {fmt_mmss(COMPRESSION_TARGET_MS)}.", last))
+        out.append(_item(card, "clock", kind, f"Hands on the chest at {fmt_mmss(last.t_ms)}: {_q(last.utterance)}. " + (
+            f"Under {fmt_mmss(COMPRESSION_TARGET_MS)}, good." if kind == "met" else
+            f"That's {_over(last.t_ms, COMPRESSION_TARGET_MS)}. Fewer questions before the first push."), last))
     return out
 
 
@@ -88,15 +127,15 @@ def _trap_items(s: Scenario, events: list[ProtocolEvent], card: dict[str, Protoc
     def agonal() -> FeedbackItem | str | None:
         if breath and rec and rec.t_ms - breath.t_ms > 15_000:
             return _item(card, "recognized_arrest", "late",
-                         f"The caller described the breathing at {fmt_mmss(breath.t_ms)}, but you called it "
-                         f"cardiac arrest at {fmt_mmss(rec.t_ms)}.", breath)
+                         f"You heard about the breathing at {fmt_mmss(breath.t_ms)} but didn't call it until "
+                         f"{fmt_mmss(rec.t_ms)}. Gasping isn't breathing: call it right there.", breath)
         return None
 
     def on_bed() -> FeedbackItem | str | None:
         floor, cpr = _first(events, {EventType.INSTRUCTED_FLOOR}), _first(
             events, {EventType.INSTRUCTED_HANDS, EventType.INSTRUCTED_PUSH})
         if floor and cpr and floor.t_ms > cpr.t_ms:
-            return _item(card, "instructed_floor", "late", "You started CPR on the bed and moved the patient later.",
+            return _item(card, "instructed_floor", "late", "CPR started on the bed and the move came after. Floor first, then hands.",
                          floor)
         return None
 
@@ -104,14 +143,16 @@ def _trap_items(s: Scenario, events: list[ProtocolEvent], card: dict[str, Protoc
         asks = of(EventType.ASKED_ADDRESS)
         if len(asks) == 1:
             return _item(card, "asked_address", "note",
-                         "The caller did not give the street on the first ask, and you did not ask again.", asks[0])
+                         "They dodged the address the first time and you let it go. Ask again until you have it.",
+                         asks[0])
         return None
 
     def breathing_normally() -> FeedbackItem | str | None:
         plain = _first(events, {EventType.ASKED_BREATHING})
         if plain and EventType.ASKED_BREATHING_NORMALLY in missed:
             return _item(card, "asked_breathing_normally", "note",
-                         "You asked if the patient was breathing, not if they were breathing normally.", plain)
+                         f"You asked {_q(plain.utterance)} and stopped there. Ask if it's normal: "
+                         "a gasping patient gets a yes to 'breathing'.", plain)
         return None
 
     checks = {"agonal_breathing": agonal, "breathing_yes_but_agonal": breathing_normally,
@@ -123,6 +164,18 @@ def _trap_items(s: Scenario, events: list[ProtocolEvent], card: dict[str, Protoc
         if fn and fn not in done:
             done.add(fn)
             out.append(fn())
+    return out
+
+
+def _second_ask(s: Scenario, events: list[ProtocolEvent], card: dict[str, ProtocolLine]) -> list[FeedbackItem | str]:
+    """Pack traps: this caller only gives the whole answer on a second ask (the time they noticed before the
+    last-known-normal time; the naloxone kit after the pills). One ask means the trainee took the first answer."""
+    out: list[FeedbackItem | str] = []
+    for ev in dict.fromkeys(e for f in s.facts if f.repeat_needed for e in f.revealed_by if e in s.required_events):
+        asks = sorted((x for x in events if x.type is ev), key=lambda x: x.t_ms)
+        if len(asks) == 1:
+            out.append(_item(card, ev.value, "note", f"You asked once, {_q(asks[0].utterance)}, and took the first "
+                             "answer. This caller only gives the rest when you ask again.", asks[0]))
     return out
 
 
@@ -172,16 +225,16 @@ def _build(scenario: Scenario, events: list[ProtocolEvent], intervals: Intervals
     for e in required:
         if not cardiac and e in seen:   # a pack review is a checklist: covered steps show with the call moment
             hit = _first(events, {e})
-            items.append(_item(card, e.value, "met", f"You covered this at {fmt_mmss(hit.t_ms)}.", hit))
+            # The report prints the trainee's words right under this, so the message does not quote them again.
+            items.append(_item(card, e.value, "met", ("Right question" if e.value.startswith("asked_") else "Clear instruction")
+                               + f", at {fmt_mmss(hit.t_ms)}.", hit))
             continue
         if e in seen:
             continue
         if cardiac and e is EventType.RECOGNIZED_ARREST and intervals.recognition_ms is None:
             continue   # already said by the recognition time item
-        # Pack events have no detector rules yet (PRD US13): saying "you missed it" could be false.
-        say = NOT_HEARD if e in PACK_EVENTS else None
-        items.append(_item(card, e.value, "missed", MISSED_SAY.get(e, say)))
-    items += _trap_items(scenario, events, card, set(missed))
+        items.append(_item(card, e.value, "missed", MISSED_SAY.get(e)))
+    items += _trap_items(scenario, events, card, set(missed)) if cardiac else _second_ask(scenario, events, card)
     return [i for i in items if i is not None]
 
 
@@ -204,7 +257,7 @@ def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: boo
     if timed:
         parts.append(f"Recognition at {fmt_mmss(intervals.recognition_ms)}, target 1:30.")
         parts.append(f"First compression at {fmt_mmss(intervals.first_compression_ms)}, target 2:30.")
-    misses = [f.message for f in feedback if f.kind == "missed" and f.message != NOT_HEARD][:2]
+    misses = [f.message for f in feedback if f.kind == "missed"][:2]
     tail = [NOT_A_PROTOCOL]
     while misses and len(" ".join(parts + misses + tail).split()) >= 70:
         misses.pop()

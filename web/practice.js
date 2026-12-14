@@ -122,20 +122,33 @@ const Console = (() => {
     return p;
   }
 
-  let lastTop = -99, lane = 0;
+  // Chips stack down, each at its time or just under the one before. A busy clock grows taller rather than
+  // push a chip past a mark it has not reached (a 1:04 chip below the 1:30 line would read as late).
+  function layoutChips() {
+    const track = $("track"), chips = [...track.querySelectorAll(".evt")];
+    for (let H = 300; ; H += 60) {
+      track.style.height = `${H}px`;
+      let last = -Infinity, ok = true;
+      for (const c of chips) {
+        const t = +c.dataset.t, h = c.offsetHeight, at = Math.min(1, t / 180000) * H - h / 2;
+        const top = Math.max(at, last + 2, -h / 2), mark = [90000, 150000, 180000].find((m) => t < m);
+        c.style.top = `${top}px`;
+        last = top + h;
+        if (mark && top + h / 2 > (mark / 180000) * H) ok = false;
+      }
+      track.style.marginBottom = `${Math.max(16, last - H + 16)}px`;   // chips past 3:00 stay off the panel below
+      if (ok || H >= 3000) return;
+    }
+  }
   function addEvent({ type, t_ms, rule_id }) {
     $("ev-empty")?.remove();
-    const limit = U150.limitFor(type);
-    const top = Math.min(100, (t_ms / 180000) * 100);
-    lane = top - lastTop < 6 ? (lane + 1) % 3 : 0;   // shortcut: 3 lanes for chips closer than ~18 px; fine for one call
-    lastTop = top;
     const chip = document.createElement("span");
-    chip.className = `evt ${t_ms < limit ? "ok" : "late"}`;
-    chip.style.top = `${top}%`;
-    chip.style.marginLeft = `${lane * 0.9}rem`;
+    chip.className = `evt ${t_ms < U150.limitFor(type) ? "ok" : "late"}`;
+    chip.dataset.t = t_ms;
     chip.textContent = `${U150.fmt(t_ms)} ${type.replace(/_/g, " ")}`;
-    if (rule_id) chip.title = `rule ${rule_id}`;
+    chip.title = chip.textContent + (rule_id ? ` (rule ${rule_id})` : "");
     $("track").append(chip);
+    layoutChips();
   }
 
   function setPanic(n) {
