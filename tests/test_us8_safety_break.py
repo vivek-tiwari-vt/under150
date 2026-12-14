@@ -26,3 +26,53 @@ def test_leaking_llm_line_is_replaced(s1, card):
 def test_star_ends_scenario(s1, card):
     a = _session(s1, card).on_dtmf("*", 9_000)
     assert a.kind == "end" and a.reason == "trainee_ended"
+
+
+def test_guard_hits_are_logged_and_fallbacks_rotate(s1, card):
+    s = _session(s1, card)
+    a = s.accept_caller_line("You should push on his chest", 1_000)
+    b = s.accept_caller_line("It's apartment 3B", 1_100)
+    assert a != b and {a, b} <= set(FALLBACK_LINES)
+    assert [g["reason"] for g in s.guard_log] == ["medical_advice", "leak"]
+    assert "3B" not in " ".join(u.text for u in s.transcript)
+
+
+def test_fact_split_across_lines_is_caught(s1, card):
+    s = _session(s1, card)
+    assert s.accept_caller_line("He's making this snoring noise.", 1_000) == "He's making this snoring noise."
+    assert s.accept_caller_line("Like gasping sound.", 1_200) in FALLBACK_LINES
+    assert s.guard_log[-1]["reason"] == "leak"
+
+
+def test_released_fact_may_be_spoken(s1, card):
+    s = _session(s1, card)
+    a = s.on_prompt("What apartment?", 2_000)
+    assert a.kind == "speak" and a.released_facts == ["apartment 3B"]
+    assert s.accept_caller_line("It's apartment 3B!", 2_500) == "It's apartment 3B!"
+    assert s.guard_log == []
+
+
+def test_reality_check_breaks_character(s1, card):
+    s = _session(s1, card)
+    a = s.on_prompt("Wait, are you a bot?", 3_000)
+    assert a.kind == "end" and a.say == BREAK_CHARACTER and s.ended == "break_character"
+    assert s.on_prompt("what is the address", 4_000).kind == "end"
+
+
+def test_max_duration_ends_the_call(s1, card):
+    s = _session(s1, card)
+    assert s.tick(s.max_duration_ms - 1) is None
+    a = s.on_prompt("What is the address?", s.max_duration_ms)
+    assert a.kind == "end" and a.reason == "max_duration"
+    assert s.events == []
+
+
+def test_prompt_detects_and_steps(s1, card):
+    s = _session(s1, card)
+    a = s.on_prompt("Is he breathing normally?", 31_400)
+    assert a.released_facts == ["He's making this snoring, gasping sound"] and a.panic == 3
+    assert [e.type.value for e in s.events] == ["asked_breathing_normally"]
+
+
+def test_other_digits_are_ignored(s1, card):
+    assert _session(s1, card).on_dtmf("5", 1_000) is None
