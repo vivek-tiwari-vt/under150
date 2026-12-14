@@ -98,5 +98,30 @@ def test_pack_checklist_lists_met_steps_with_the_call_moment(make_event):
 def test_voice_debrief_says_a_missed_time_plainly():
     from under150.domain.models import Intervals
     text = voice_debrief(Intervals(), [])
-    assert "Recognition not reached, target 1:30." in text and "First compression not reached, target 2:30." in text
+    assert "Recognition not reached, practice target 1:30." in text and "Required instructions not completed, practice target 2:30." in text
     assert " at not reached" not in text
+
+
+def test_instruction_completion_ignores_earlier_push_and_later_count_prompt(s1, card, make_event):
+    # Out-of-order instructions: the first push is early; the last required
+    # instruction and a later count prompt are different events.
+    events = [make_event("instructed_push", 130), make_event("instructed_floor", 140),
+              make_event("instructed_hands", 147), make_event("instructed_count", 152)]
+    iv = compute_intervals(events, s1.compressions_require)
+    feedback = build_feedback(s1, events, iv, card)
+    assert iv.first_compression_ms == 147_000
+    assert "Required instructions complete at 2:27" in voice_debrief(iv, feedback)
+    assert any("Recognition inferred from an instruction at 2:10" in f.message for f in feedback)
+    assert any("Required instructions complete at 2:27" in f.message for f in feedback)
+    assert "2:32" not in voice_debrief(iv, feedback)
+
+
+def test_missing_instruction_is_not_observed_compression(s1, card, make_event):
+    events = [make_event("instructed_push", 130), make_event("instructed_hands", 147),
+              make_event("instructed_count", 152)]
+    iv = compute_intervals(events, s1.compressions_require)
+    feedback = build_feedback(s1, events, iv, card)
+    assert iv.first_compression_ms is None
+    spoken = voice_debrief(iv, feedback)
+    assert "Required instructions not completed" in spoken
+    assert "Compressions never started" not in spoken

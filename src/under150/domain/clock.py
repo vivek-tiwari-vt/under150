@@ -1,12 +1,12 @@
-"""The AHA clock. Pure, deterministic, real code (not a stub).
+"""The deterministic simulation clock, with AHA-inspired reference lines.
 
 t0 is the ConversationRelay `setup` message: the training disclaimer plays in <Say> BEFORE <Connect>,
 so the scenario clock starts when the caller line opens (docs/DECISIONS.md D4).
 
 - Recognition = the first moment the trainee shows they recognized the arrest: an explicit
   recognition, or a CPR instruction (hands or push), whichever comes first.
-- First compression = the moment the LAST instruction the scenario requires is given
-  (for example floor + hands + push when the patient is on a bed). The caller starts counting then.
+- The legacy first_compression_ms field is set when the last required instruction is
+  detected. It does not measure physical compressions or when simulated counting is heard.
 """
 from __future__ import annotations
 

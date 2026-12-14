@@ -100,16 +100,17 @@ def _time_items(events: list[ProtocolEvent], iv: Intervals, s: Scenario,
                          "The arrest was never called. Not awake and not breathing normally: say it out loud, then CPR."))
     else:
         kind = "met" if rec.t_ms < RECOGNITION_TARGET_MS else "late"
-        out.append(_item(card, "clock", kind, f"You called it at {fmt_mmss(rec.t_ms)}: {_q(rec.utterance)}. " + (
+        source = "You called it" if rec.type is EventType.RECOGNIZED_ARREST else "Recognition inferred from an instruction"
+        out.append(_item(card, "clock", kind, f"{source} at {fmt_mmss(rec.t_ms)}: {_q(rec.utterance)}. " + (
             f"Inside {fmt_mmss(RECOGNITION_TARGET_MS)}, that's the job." if kind == "met" else
             f"That's {_over(rec.t_ms, RECOGNITION_TARGET_MS)}. Call it the moment the breathing sounds wrong."), rec))
-    if last is None:   # never started, or only an LLM-detected event claimed it
-        out.append(_item(card, "clock", "missed", "Compressions never started. Once you've called it, get straight to push hard and fast."))
+    if last is None:   # at least one scenario-required instruction not detected
+        out.append(_item(card, "clock", "missed", "I did not detect all the instructions required by this scenario."))
     else:
         kind = "met" if last.t_ms < COMPRESSION_TARGET_MS else "late"
-        out.append(_item(card, "clock", kind, f"Hands on the chest at {fmt_mmss(last.t_ms)}: {_q(last.utterance)}. " + (
+        out.append(_item(card, "clock", kind, f"Required instructions complete at {fmt_mmss(last.t_ms)}: {_q(last.utterance)}. " + (
             f"Under {fmt_mmss(COMPRESSION_TARGET_MS)}, good." if kind == "met" else
-            f"That's {_over(last.t_ms, COMPRESSION_TARGET_MS)}. Fewer questions before the first push."), last))
+            f"That's {_over(last.t_ms, COMPRESSION_TARGET_MS)}. Review when you gave the last required instruction."), last))
     return out
 
 
@@ -259,9 +260,11 @@ def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: boo
     Two times, at most two misses, then NOT_A_PROTOCOL. Under 25 seconds spoken (under 70 words)."""
     parts = ["Scenario over."]
     if timed:
-        for name, ms, target in (("Recognition", intervals.recognition_ms, "1:30"),
-                                 ("First compression", intervals.first_compression_ms, "2:30")):
-            parts.append(f"{name} {'not reached' if ms is None else 'at ' + fmt_mmss(ms)}, target {target}.")
+        rec = intervals.recognition_ms
+        comp = intervals.first_compression_ms
+        parts.append(f"Recognition {'not reached' if rec is None else 'at ' + fmt_mmss(rec)}, practice target 1:30.")
+        status = "not completed" if comp is None else "complete at " + fmt_mmss(comp)
+        parts.append(f"Required instructions {status}, practice target 2:30.")
     misses = [f.message for f in feedback if f.kind == "missed"][:2]
     tail = [NOT_A_PROTOCOL]
     if uncited:   # an uploaded card without a confirmed line for some notes (D5)
@@ -274,7 +277,7 @@ def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: boo
 def sms_scorecard(intervals: Intervals, feedback: list[FeedbackItem], report_url: str) -> str:
     """Only if A2P 10DLC (or toll-free verification) is approved (DECISIONS D7). Under 320 chars."""
     head = (f"Under150 Training call. Recognition {fmt_mmss(intervals.recognition_ms)} (target 1:30), "
-            f"first compression {fmt_mmss(intervals.first_compression_ms)} (target 2:30).")
+            f"required instructions: {fmt_mmss(intervals.first_compression_ms)} (practice target 2:30).")
     tail = f" Report: {report_url} Not a certified protocol."
     miss = next((f.message for f in feedback if f.kind == "missed"), "")
     body = f"{head} {miss}".rstrip() + tail

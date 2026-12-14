@@ -30,7 +30,7 @@
     <section class="wrap hero" aria-labelledby="hero-title">
       <div>
         <h1 id="hero-title">Can you get compressions started in under 150 seconds?</h1>
-        <p class="lede">A practice line for new call-takers. You pick up and a scared caller is already talking. She won't tell you he's gasping unless you ask how he's breathing. Your call time starts when you answer: call the arrest by 1:30, first push on the chest by 2:30.</p>
+        <p class="lede">A practice line for new call-takers. You pick up and a scared caller is already talking. She won't tell you he's gasping unless you ask how he's breathing. The simulator uses two practice lines: recognition at 1:30 and required instructions complete at 2:30.</p>
         <div class="ctas">
           <a class="btn primary" href="/practice.html">Take a practice call</a>
           <a class="btn" href="#ring">Have it ring my phone</a>
@@ -87,7 +87,7 @@
           <div class="node panel ai"><span class="owner">AI</span><h3>Caller voice</h3><p>Writes what the caller says, in character, from only the facts already released.</p></div>
           <div class="node panel"><span class="owner" style="color:var(--dim);border:1px solid var(--rule)">speech to text</span><h3>Your words</h3><p>Each turn you speak becomes text, timed from the moment you answered.</p></div>
           <div class="node panel code"><span class="owner">code</span><h3>Event rules</h3><p>Rules match what you said to protocol events, like asked about breathing normally.</p></div>
-          <div class="node panel code"><span class="owner">code</span><h3>Clock and hidden facts</h3><p>Starts the clock, releases a fact only when you've asked for it, and stops at the first compression.</p></div>
+          <div class="node panel code"><span class="owner">code</span><h3>Clock and hidden facts</h3><p>Starts the clock, releases a fact only when you've asked for it, and marks when all required instructions have been detected.</p></div>
           <div class="node panel code"><span class="owner">code</span><h3>Cited debrief</h3><p>Each note names a card line and the moment in your call. No line, no note.</p></div>
         </div>
         <div class="pipe-key"><span><b style="color:#c9b8ff">AI</b> writes words</span><span><b style="color:var(--go)">code</b> decides everything scored</span></div>
@@ -107,7 +107,7 @@ L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,You
           <figcaption class="dim" style="margin-bottom:.75rem">Sample debrief from a made-up practice call</figcaption>
           <div class="row"><span class="mono" style="color:var(--go)">0:58</span><span>You had the gasping at 0:58. That was your cue.</span></div>
           <div class="row"><span class="mono" style="color:var(--go)">1:12</span><span>You called the arrest at 1:12. Eighteen seconds to spare.</span></div>
-          <div class="row"><span class="mono" style="color:var(--red)">2:41</span><span>First push at 2:41, eleven seconds late. He was still on the bed until 2:05. Get him on the floor sooner.<br><span class="dim"><b class="mono" style="color:var(--amber)">L7</b> "Get the patient flat on their back on the floor. A bed is too soft."</span></span></div>
+          <div class="row"><span class="mono" style="color:var(--red)">2:41</span><span>Required instructions complete at 2:41, eleven seconds past the practice line. He was still on the bed until 2:05. Get him on the floor sooner.<br><span class="dim"><b class="mono" style="color:var(--amber)">L7</b> "Get the patient flat on their back on the floor. A bed is too soft."</span></span></div>
         </figure>
       </div>
     </section>
@@ -148,7 +148,7 @@ L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,You
   <footer class="wrap foot">
     <p class="note">Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.</p>
     <p>Content note: practice calls include medical emergencies, fire and domestic violence. Every person and address is made up.</p>
-    <p>Under150 is a training tool for 911 call-takers. Targets from published telecommunicator CPR performance measures: recognition under 90 seconds, first compression under 150 seconds.</p>
+    <p>Under150 is a training tool for 911 call-takers. Our practice lines are inspired by <a href="https://cpr.heart.org/en/resuscitation-science/telecommunicator-cpr/telecommunicator-cpr-recommendations-and-performance-measures/">AHA performance measures</a>, which are median goals across real calls. The simulator does not measure physical compressions.</p>
   </footer>
 
   <script src="common.js"></script>

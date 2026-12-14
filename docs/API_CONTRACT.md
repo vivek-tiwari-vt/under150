@@ -74,6 +74,7 @@ In-memory sessions: 15 min idle TTL, at most 200 live, 20 turns per minute per s
 - Body `{ "session_id", "t_ms", "heard_text"? }` -> 200 `{ "badge", "report_id": str|null, "reason", "debrief": str|null, "uncited": [str] }`. `uncited`: notes the uploaded card has no confirmed line for, each ending "no matching line on your card" (empty on the default card). Stores the call (`kind: "simulator"`), scores it and returns the spoken debrief. `break_character` ends get no report.
 
 ### `GET /api/report/{call_id}`
+- The legacy `first_compression_ms` field (also in the simulator clock) is when the scenario’s last required instruction was detected, or null if incomplete. It is not a physical or audio-playback measurement.
 - 200 `{ "call_id", "scenario_id", "kind", "intervals": {...}, "targets": {"recognition_ms": 90000, "first_compression_ms": 150000}, "timeline": [Utterance], "events": [ProtocolEvent], "feedback": [FeedbackItem], "recording_url": "/api/report/{call_id}/audio" | null, "note": NOT_A_PROTOCOL, "facts": [{"id", "text", "revealed_ms": int|null}] }`
 - `facts`: when each hidden fact was released (replayed from the events), `null` if the trainee never asked.
 - `call_id` is a random 16-character token; the report URL is the only key. No phone numbers in the payload.

@@ -24,7 +24,7 @@
       g.append(t);
     }
   }
-  for (const [s, cls, txt] of [[90, "90", "1:30 recognize"], [150, "150", "2:30 compress"]]) {
+  for (const [s, cls, txt] of [[90, "90", "1:30 recognize"], [150, "150", "2:30 instructions"]]) {
     const [x1, y1] = pt(s, 132), [x2, y2] = pt(s, 172);
     const l = document.createElementNS(ns, "line");
     Object.entries({ x1, y1, x2, y2, class: `mark${cls}` }).forEach(([k, v]) => l.setAttribute(k, v));
@@ -43,8 +43,8 @@
     out.textContent = U150.fmt(s * 1000);
     out.style.fill = s >= 150 ? "var(--red)" : s >= 90 ? "var(--amber)" : "var(--ink)";
   };
-  if (U150.reducedMotion()) { set(150); sub.textContent = "The first compression target, 2:30 after you answer."; return; }
-  sub.textContent = "From the moment you answer. Shown at 12x speed.";
+  if (U150.reducedMotion()) { set(150); sub.textContent = "The practice line for completing required instructions: 2:30."; return; }
+  sub.textContent = "From the start of the scenario. Shown at 12x speed.";
   const SPEED = 12, HOLD = 2600, END = 150;
   let start = null;
   const tick = (now) => {

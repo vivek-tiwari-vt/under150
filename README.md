@@ -9,7 +9,7 @@ Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC. Built on Twilio C
 
 | Call type | Practice calls | What the trainee is practising |
 |---|---|---|
-| Cardiac arrest (scored core) | Gasping father on a bed; caller alone on a speakerphone; neighbor who insists "he's breathing" | Recognize the arrest in under 90 s, first compression in under 150 s (AHA T-CPR targets) |
+| Cardiac arrest (scored core) | Gasping father on a bed; caller alone on a speakerphone; neighbor who insists "he's breathing" | Practice lines: recognition under 90 s and detection of all required instructions under 150 s (inspired by AHA T-CPR system goals) |
 | Choking | Coworker gone quiet at a diner; mother who coughs, then goes silent | Tell a mild obstruction from a severe one; re-check when things change |
 | Stroke | Husband who woke up slurring; roommate who says "she's just tired" | Get the last-known-well time, not the time it was noticed; face, arm, speech |
 | Overdose | Roommate with gurgling breathing and a naloxone kit; brother slumped in a parked car | Breathing checks, naloxone, and when it becomes a CPR call |
