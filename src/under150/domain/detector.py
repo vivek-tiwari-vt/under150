@@ -102,7 +102,7 @@ PACK_RULES = [  # (rule, event, when): "q" needs a question, "cmd" needs a state
     ("weapons", E.ASKED_WEAPONS, "any"), ("injuries", E.ASKED_INJURIES, "any"), ("others", E.ASKED_OTHERS_PRESENT, "any"),
 ]
 # Echo-backs: "okay, so he has a knife" restates the caller and asks nothing (issue: echo false credits).
-WH_START = re.compile(r"^(what|where|when|who|whose|which|why|how|can|could|will|would|do|any|anything|anyone|anybody)\b")
+WH_START = re.compile(r"^(what|where|when|who|whose|why|how|can|could|will|would|do|any|anything|anyone|anybody)\b")
 COMMAND_START = re.compile(r"^(i need you to|i want you to|you need to|you have to|you've got to|have (him|her|them|everyone)|tell (him|her|them)"
                            r"|keep|give|do|don'?t|get|go|push|press|hit|put|close|shut|stay|use|lock|raise|lift|make|try|start|stop"
                            r"|grab|spray|leave|check|look|listen|lay|pull|move|hold|let|bring|crawl|alternate|switch|continue|repeat"
@@ -113,7 +113,7 @@ ASK_FRAME = re.compile(r"\b(tell me|i need to know|let me know|check (if|whether
 STATUS = re.compile(r"^(you('re| are|'ve| have)?|(he|she|they)('s|'re| is| are)?) (?!(need|have to|to|got to|gotta|going to|gonna|should|must|will|can|could|might)\b)")
 NEG_START = re.compile(r"^(don'?t|do not|never|not yet)\b")
 # "if he stops breathing we start CPR", "we'll get her on the floor in a minute": not done now, so no credit
-NOT_NOW = re.compile(r"^(if|unless|in case)\b|\bin a (minute|second|moment|bit)\b|\blater\b")
+NOT_NOW = re.compile(r"^(if|unless|in case)\b|\bin a (minute|sec|second|moment|bit)\b|\blater\b")
 ECHO_FILLER = re.compile(r"^((okay|ok|so|alright|all right|right|got it|i understand|i see|you said|understood|yeah|yes|good|oh|um+|uh+|and|well|now)\b ?)+")
 STOP = set("a an the and or but so to of in on at for with is are was were be been it it's its that this there there's he she they him her them "
            "his their he's she's they're i i'm me my you you're your we our just still now okay ok yeah got right all".split())
@@ -148,15 +148,17 @@ def _stt_fix(text: str, cutoff: int = 85) -> str:
     return re.sub(r"[A-Za-z']+", fix, text)
 
 
-def _clauses(text: str) -> list[tuple[str, bool]]:
-    """Split into clauses; mark each as a question. Commas split clauses (negation scope)."""
-    out: list[tuple[str, bool]] = []
+def _clauses(text: str) -> list[tuple[str, bool, bool]]:
+    """Split into clauses; mark each as a question, and as conditional when an earlier clause of its
+    sentence opened with "if" ("if he stops breathing, we start CPR"). Commas split clauses (negation scope)."""
+    out: list[tuple[str, bool, bool]] = []
     for sent in re.findall(r"[^.?!]+[.?!]?", text):
-        q = sent.strip().endswith("?")
+        q, cond = sent.strip().endswith("?"), False
         for part in re.split(r"[,;]", sent):
             p = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9' ]", " ", part.lower())).strip()
             if p:
-                out.append((p, q))
+                out.append((p, q, cond))
+                cond = cond or bool(re.match(r"(if|unless|in case)\b", p))
     return out
 
 
@@ -167,15 +169,15 @@ def _negated_before(clause: str, start: int) -> bool:
 def _match(text: str, caller: str = "") -> dict[E, str]:
     """Event -> id of the first rule that matched it. `caller` is the caller's line just before this turn."""
     found: dict[E, str] = {}
-    said = {_stem(w) for c, _ in _clauses(caller) for w in c.split() if w not in STOP}
-    for c, ends_q in _clauses(text):
+    said = {_stem(w) for c, _, _ in _clauses(caller) for w in c.split() if w not in STOP}
+    for c, ends_q, cond in _clauses(text):
         body = ECHO_FILLER.sub("", c)   # "so is anyone inside" is still a question
         starts_q = bool(QUESTION_START.match(body))
         is_q = ends_q or starts_q  # STT often drops "?", so an auxiliary-verb start is a question too
         echo = not is_q and _is_echo(c, said)  # restating the caller asks and instructs nothing
         q_like = is_q or bool(WH_START.match(body) or ASK_FRAME.search(body))   # "just tell me is she awake"
         asks = q_like or bool(COMMAND_START.match(body))
-        status, neg, not_now = bool(STATUS.match(body)), bool(NEG_START.match(body)), bool(NOT_NOW.search(body))
+        status, neg, not_now = bool(STATUS.match(body)), bool(NEG_START.match(body)), cond or bool(NOT_NOW.search(body))
         hit = lambda k: R[k].search(c)  # noqa: E731
         if hit("addr") and not echo:
             found.setdefault(E.ASKED_ADDRESS, "addr")
@@ -190,7 +192,8 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
         elif q_like and hit("breath_q"):
             found.setdefault(E.ASKED_BREATHING, "breath_q")
         m = hit("recog")
-        if m and not is_q and not not_now and not _negated_before(c, m.start()):
+        acking = re.match(r"(you're|you are) (doing|giving)\b", body)   # "you're doing compressions, good" acknowledges
+        if m and not is_q and not not_now and not acking and not _negated_before(c, m.start()):
             found.setdefault(E.RECOGNIZED_ARREST, "recog")
         m = hit("floor")
         escaping = P["get_out"].search(c) or "smoke" in c   # "stay low to the floor" in a fire is not CPR positioning

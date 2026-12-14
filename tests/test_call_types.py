@@ -119,6 +119,9 @@ def test_echo_back_earns_no_checklist_credit():
     assert E.INSTRUCTED_FLOOR not in got("We'll get her on the floor in a minute, first your number?")  # deferred
     assert E.INSTRUCTED_ABDOMINAL_THRUSTS not in got("I wouldn't do abdominal thrusts right now.")      # modal negation
     assert E.ASKED_CONSCIOUS in got("She's gasping, okay. Just tell me is she awake")                  # embedded ask
+    assert E.RECOGNIZED_ARREST not in got("If he stops breathing completely, we start CPR.")            # if, then a comma
+    assert E.RECOGNIZED_ARREST not in got("Good. You're doing compressions, good.")                     # acknowledgement
+    assert E.INSTRUCTED_FLOOR not in got("Alright. We'll get him on the floor in a sec.")
 
 
 def test_session_passes_the_callers_last_line_to_the_detector():
