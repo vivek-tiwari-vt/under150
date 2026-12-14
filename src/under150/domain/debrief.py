@@ -255,8 +255,9 @@ def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: boo
     Two times, at most two misses, then NOT_A_PROTOCOL. Under 25 seconds spoken (under 70 words)."""
     parts = ["Scenario over."]
     if timed:
-        parts.append(f"Recognition at {fmt_mmss(intervals.recognition_ms)}, target 1:30.")
-        parts.append(f"First compression at {fmt_mmss(intervals.first_compression_ms)}, target 2:30.")
+        for name, ms, target in (("Recognition", intervals.recognition_ms, "1:30"),
+                                 ("First compression", intervals.first_compression_ms, "2:30")):
+            parts.append(f"{name} {'not reached' if ms is None else 'at ' + fmt_mmss(ms)}, target {target}.")
     misses = [f.message for f in feedback if f.kind == "missed"][:2]
     tail = [NOT_A_PROTOCOL]
     while misses and len(" ".join(parts + misses + tail).split()) >= 70:

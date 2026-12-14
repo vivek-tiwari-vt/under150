@@ -93,3 +93,10 @@ def test_pack_checklist_lists_met_steps_with_the_call_moment(make_event):
                         load_card(card_path("choking")))
     assert [f.protocol_line_id for f in fb] == ["CH1", "CH2", "CH3", "CH4", "CH5", "CH6"]   # card order
     assert fb[0].kind == "met" and fb[0].evidence_t_ms == 2000 and fb[0].evidence_text == "What's the address?"
+
+
+def test_voice_debrief_says_a_missed_time_plainly():
+    from under150.domain.models import Intervals
+    text = voice_debrief(Intervals(), [])
+    assert "Recognition not reached, target 1:30." in text and "First compression not reached, target 2:30." in text
+    assert " at not reached" not in text
