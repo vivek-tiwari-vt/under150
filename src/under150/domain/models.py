@@ -225,4 +225,6 @@ class CallerState(BaseModel):
     revealed: set[str] = Field(default_factory=set)
     patient_position: str | None = None   # None for packs with no patient on the line
     compressing: bool = False
-    instructions_heard: set[EventType] = Field(default_factory=set)
+    instructions_heard: set[EventType] = Field(default_factory=set)   # every event heard so far
+    asks: dict[str, int] = Field(default_factory=dict)                 # fact id -> revealing asks heard (repeat_needed)
+    quiet_turns: int = Field(default=0, ge=0)                          # turns in a row with no protocol event
