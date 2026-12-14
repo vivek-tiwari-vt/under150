@@ -41,7 +41,7 @@ MISSED_SAY = {
     E.ASKED_SPEECH: "I didn't hear the speech check: a simple sentence, repeated back.",
     E.ASKED_LAST_KNOWN_WELL: "I didn't hear you ask when they were last normal. When the caller noticed is a different time.",
     E.ASKED_SUBSTANCE: "I didn't hear you ask what they took, or whether there's a naloxone kit.",
-    E.INSTRUCTED_NALOXONE: "I didn't hear you tell them to use the naloxone kit as the package directs.",
+    E.INSTRUCTED_NALOXONE: "I didn't hear you tell them to use the naloxone kit as the instructions in the package say.",
     E.ASKED_ANYONE_INSIDE: "I didn't hear you ask if anyone was still inside. The crew needs that before they pull up.",
     E.INSTRUCTED_GET_OUT: "I didn't hear you tell them to get out, staying low under the smoke.",
     E.INSTRUCTED_CLOSE_DOORS: "I didn't hear you tell them to close doors. A shut door holds back smoke and fire.",
