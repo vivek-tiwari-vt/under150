@@ -23,7 +23,7 @@ from under150.domain import safety
 from under150.domain.caller_script import has_jargon
 from under150.domain.detector import detect
 from under150.domain.models import CallerState, ProtocolEvent, ProtocolLine, Scenario, Speaker, Utterance
-from under150.domain.scenario import step, unrevealed_texts
+from under150.domain.scenario import moved, step, unrevealed_texts
 
 # A hedged command does not calm a panicked caller (STT keeps fillers like "um").
 HEDGES = re.compile(r"\b(maybe|i think|i guess|kind of|sort of|try to|if you can|perhaps|um+|uh+)\b", re.I)
@@ -57,7 +57,9 @@ class CallSession:
         return Random(f"{self.seed}:{len(self.transcript)}")
 
     def known_facts(self) -> list[str]:
-        return [f.text for f in self.scenario.facts if f.id in self.state.revealed]
+        """Released facts, minus where the patient was once they have been moved (it is no longer true)."""
+        gone = moved(self.scenario, self.state)
+        return [f.text for f in self.scenario.facts if f.id in self.state.revealed and not (gone and f.id == "position")]
 
     def _end(self, reason: str, t_ms: int, say: str | None = None) -> Action:
         self.ended = reason

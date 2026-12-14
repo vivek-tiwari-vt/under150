@@ -248,8 +248,9 @@ async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None
     of the caller's reply (filler first), then "done". If the browser drops the stream (the trainee cut
     in), the reply's own cleanup stores what was generated; heard_text arrives with the next turn."""
     async with call.lock:
+        call.cut_in.clear()
         ses = call.session
-        t_ms = call.last_t_ms = max(t_ms, call.last_t_ms)
+        t_ms = call.last_t_ms = max(t_ms, call.last_t_ms + 1)   # one turn, one moment: reveal_times groups by t_ms
         if heard is not None:
             ses.on_interrupt(heard, t_ms)   # the last caller line: the trainee heard only this part
         before = len(ses.events)
@@ -264,7 +265,7 @@ async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None
         said: list[str] = []
         if a.kind == "speak":
             async with contextlib.aclosing(caller_reply(ses, a, t_ms, config.load())) as reply:
-                async for chunk in reply:
+                async for chunk in sim.until(reply, call.cut_in):
                     said.append(chunk)
                     yield {"type": "say", "text": chunk}
         yield {"type": "done", "caller": " ".join(said)}
@@ -287,6 +288,7 @@ async def sim_turn(payload: dict, request: Request):
             return _bad("too many practice calls right now, try again in a few minutes", 503)
     if call.rate_limited(time.monotonic()):
         return _bad(f"slow down: {sim.TURNS_PER_MIN} turns a minute", 429)
+    call.interrupt()   # a reply still being made for the last line stops now
     frames = _sim_frames(call, text.strip(), t_ms, heard)
     if "application/x-ndjson" in request.headers.get("accept", ""):
         return StreamingResponse((json.dumps(f) + "\n" async for f in frames), media_type="application/x-ndjson")
@@ -306,6 +308,7 @@ async def sim_end(payload: dict):
     call = sim.SESSIONS.get(sid) if isinstance(sid, str) else None
     if call is None:
         return _bad("no such practice call", 404)
+    call.interrupt()
     async with call.lock:
         if sim.SESSIONS.get(sid) is not call:   # a second /end waited on the lock: the first one stored it
             return _bad("no such practice call", 404)

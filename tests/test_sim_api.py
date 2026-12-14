@@ -139,6 +139,65 @@ async def test_second_end_does_not_store_the_call_twice():
     assert sorted((a.status_code, b.status_code)) == [200, 404]
 
 
-def test_reveal_times_count_a_settled_fact(make_event):
+def test_moved_patient_is_not_known_on_the_bed(make_event):
+    # The LLM prompt lists known facts: after the floor instruction "He's on the bed" must not be one.
+    from under150.adapters.llm.caller import system_prompt
+    from under150.domain.models import EventType as E
+    from under150.domain.protocol import load_card
+    from under150.domain.scenario import initial_state
+    from under150.domain.session import CallSession
     s1 = load_scenario("s1_gasping_bed")
-    assert reveal_times(s1, [make_event("instructed_floor", 24)])["position"] == 24_000
+    ses = CallSession(scenario=s1, card=load_card(), state=initial_state(s1))
+    ses.on_prompt("Get him off the bed onto the floor.", 1000)
+    ses.on_prompt("Put the heel of your hand in the center of his chest.", 2000)
+    assert E.INSTRUCTED_HANDS in ses.state.instructions_heard and "on the bed" not in system_prompt(ses)
+    assert reveal_times(s1, [make_event("instructed_floor", 24), make_event("instructed_hands", 24)])["position"] is None
+
+
+def _fake_llm(monkeypatch, first: str, stall_s: float = 30):
+    from under150.adapters.llm import caller
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setenv("CALLER_MODEL_ID", "test-model")
+
+    calls = []
+
+    async def tokens(settings, msgs):
+        calls.append(1)
+        yield first
+        if len(calls) == 1:
+            await asyncio.sleep(stall_s)   # the model goes quiet mid-turn, on the first reply only
+            yield " Never said."
+    monkeypatch.setattr(caller, "caller_tokens", tokens)
+
+
+async def test_talking_over_a_slow_llm_reply_does_not_wait_for_it(monkeypatch):
+    _fake_llm(monkeypatch, "He won't wake up. ")
+    async with _client() as c:
+        sid = (await _start(c))["session_id"]
+        first = asyncio.create_task(_turn(c, sid, "Is he awake?", 2000))
+        await asyncio.sleep(0.3)
+        second = await asyncio.wait_for(_turn(c, sid, "Listen to me.", 4000, heard_text="Okay"), 2)
+        first = (await asyncio.wait_for(first, 2)).json()
+        assert second.status_code == 200 and "He won't wake up." in first["caller"]
+        await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 5000})
+        rep = (await c.get(f"/api/report/{sid}")).json()
+    caller = [u for u in rep["timeline"] if u["speaker"] == "caller"]
+    assert caller[0]["text"] == first["caller"] and caller[0]["heard_text"] == "Okay" and len(caller) == 2
+    assert "Never said" not in " ".join(u["text"] for u in caller)
+
+
+async def test_llm_line_that_leaks_a_hidden_fact_is_replaced_and_logged(monkeypatch, tmp_path):
+    _fake_llm(monkeypatch, "We're in apartment 3B. ", stall_s=0)
+    async with _client() as c:
+        sid = (await _start(c))["session_id"]
+        r = (await _turn(c, sid, "Is he awake?", 2000)).json()
+    assert "3B" not in r["caller"]
+    assert '"reason": "leak"' in (tmp_path / "tmp" / "guard.log").read_text()
+
+
+async def test_two_turns_at_the_same_browser_time_stay_two_asks():
+    async with _client() as c:
+        sid = (await _start(c))["session_id"]
+        await _turn(c, sid, "What is the address?", 2000)
+        r = (await _turn(c, sid, "What is the address?", 2000)).json()
+    assert [f["id"] for f in r["released"]] == ["street"] and r["events"][0]["t_ms"] == 2001
