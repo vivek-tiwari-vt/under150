@@ -86,7 +86,8 @@ const Console = (() => {
   const tick = () => {
     const t = now();
     $("bigclock").textContent = U150.fmt(t);
-    $("bigclock").style.color = t >= U150.T150 ? "var(--red)" : t >= U150.T90 ? "var(--amber)" : "";
+    $("bigclock").style.color = U150.limitFor("", Console.scenario?.call_type) === Infinity ? "" :   // checklist calls are not timed
+      t >= U150.T150 ? "var(--red)" : t >= U150.T90 ? "var(--amber)" : "";
     $("now").style.top = `${Math.min(100, (t / 180000) * 100)}%`;
     drawWave(t);
     if (!ended) raf = requestAnimationFrame(tick);
@@ -97,7 +98,7 @@ const Console = (() => {
   function drawWave(t) {
     const w = cv.width, h = cv.height, bars = 48, bw = w / bars;
     cx.clearRect(0, 0, w, h);
-    cx.fillStyle = speaking ? "#f5a524" : "#1f2b45";
+    cx.fillStyle = speaking ? "#e6e8eb" : "#2b3038";   // speech is normal, so neutral (docs/DESIGN.md)
     for (let i = 0; i < bars; i++) {
       const still = U150.reducedMotion();
       const a = speaking ? (still ? 0.5 + 0.4 * Math.sin(i * 0.9) : 0.15 + 0.85 * Math.abs(Math.sin(i * 0.55 + t / 140) * Math.cos(i * 0.21 - t / 330))) : 0.04;
@@ -244,11 +245,12 @@ const Console = (() => {
       list.innerHTML = '<li class="empty">The scenario list did not load. Check that the server is running, then reload this page.</li>';
       return;
     }
-    list.innerHTML = items.map((s) => {
-      const t = U150.TYPES[s.call_type] || { label: s.call_type, color: "#97a3bb" };
-      return `<li><button class="panel scard pick" style="--type:${t.color}" aria-pressed="false" data-id="${U150.esc(s.id)}">
-        <span class="type">${U150.esc(t.label)}</span><h3>${U150.esc(s.title)}</h3>
-        <p class="who">Caller: ${U150.esc(s.caller.name)}, ${U150.esc(s.caller.relation)}</p></button></li>`;
+    const esc = U150.esc, types = [...new Set(items.map((s) => s.call_type))];
+    list.innerHTML = types.map((type) => {
+      const t = U150.TYPES[type] || { label: type, kind: "" };
+      return `<li class="group-h">${esc(t.label)} <span>${esc(t.kind)}</span></li>` + items.filter((s) => s.call_type === type).map((s) =>
+        `<li><button class="pick" aria-pressed="false" data-id="${esc(s.id)}"><h3>${esc(s.title)}</h3>
+        <p class="who">Caller: ${esc(s.caller.name)}, ${esc(s.caller.relation)}</p></button></li>`).join("");
     }).join("");
     const pick = (id) => {
       Console.scenario = items.find((s) => s.id === id) || null;
@@ -257,6 +259,7 @@ const Console = (() => {
     };
     list.addEventListener("click", (e) => { const b = e.target.closest(".pick"); if (b) pick(b.dataset.id); });
     if (wanted) pick(wanted);
+    $("card-note").hidden = !new URLSearchParams(location.search).get("card");
     $("pick-go").addEventListener("click", disclaimer);
   }
 

@@ -19,6 +19,8 @@ const Report = (() => {
     el.querySelector(".v").textContent = fmt(ms);
     el.classList.toggle("met", ms != null && ms < target);
     el.classList.toggle("over", !(ms != null && ms < target));
+    const at = `${(Math.min(ms ?? 180000, 180000) / 180000) * 100}%`;   // never reached: the dot sits at 3:00
+    el.querySelector(".dot").style.setProperty("--at", at); el.querySelector(".fill").style.setProperty("--at", at);
     el.querySelector(".verdict").textContent = ms == null ? never :
       ms < target ? `${what} at ${fmt(ms)}. ${span(target - ms)} to spare.` : `${what} at ${fmt(ms)}. ${span(ms - target)} past the line.`;
   }
@@ -93,7 +95,7 @@ const Report = (() => {
         <span><b class="mono">${esc(f.protocol_line_id)}</b> ${esc(f.quoted_line)} <span class="visually-hidden">${f.kind === "missed" ? "not heard" : "covered"}</span></span></li>`).join("");
     }
 
-    $("events").innerHTML = events.map((e, i) => `<li class="panel fb" style="--k:${e.t_ms < U150.limitFor(e.type, scenario?.call_type) ? "var(--go)" : "var(--amber)"}">
+    $("events").innerHTML = events.map((e, i) => `<li class="panel fb" style="--k:${e.t_ms < U150.limitFor(e.type, scenario?.call_type) ? "var(--green)" : "var(--amber)"}">
       <span class="mono">${fmt(e.t_ms)}</span> <b>${esc(e.type.replace(/_/g, " "))}</b>
       <span class="dim" style="font-size:.85rem">(${esc(e.detector)}${e.rule_id ? `: ${esc(e.rule_id)}` : ""})</span>
       <p class="said">Heard in <q>${esc(e.utterance)}</q></p>

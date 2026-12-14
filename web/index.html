@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Under150 training line</title>
-  <meta name="description" content="A practice 911 line. An AI caller hides key facts until you ask. Code times you against the 90 and 150 second targets.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='none' stroke='%23F5A524' stroke-width='3'/%3E%3Cpath d='M16 16 L16 5' stroke='%23e4e9f2' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <meta name="description" content="A practice 911 line for new call-takers. The caller holds facts back until you ask. Code times you against the 1:30 and 2:30 practice lines.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23a0a7b1' stroke-width='2.5'/%3E%3Cpath d='M16 16 L23 9' stroke='%23e6e8eb' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -15,52 +15,60 @@
 
   <header class="wrap topbar">
     <a class="brand" href="/" aria-label="Under150 home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#F5A524" stroke-width="2.5"/><path d="M16 16 L23 9" stroke="#e4e9f2" stroke-width="2.5" stroke-linecap="round"/></svg>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#a0a7b1" stroke-width="2.5"/><path d="M16 16 L23 9" stroke="#e6e8eb" stroke-width="2.5" stroke-linecap="round"/></svg>
       Under150
     </a>
-    <nav aria-label="Sections">
-      <a href="#how">How it works</a>
+    <nav aria-label="Site">
+      <a class="keep" href="/practice.html">Practice</a>
       <a href="#library">Library</a>
-      <a href="#trainers">For trainers</a>
+      <a href="/cards.html">Trainers</a>
       <a href="#ring">Ring me</a>
     </nav>
   </header>
 
   <main id="main">
     <section class="wrap hero" aria-labelledby="hero-title">
-      <div>
-        <h1 id="hero-title">Can you get compressions started in under 150 seconds?</h1>
-        <p class="lede">A practice line for new call-takers. You pick up and a scared caller is already talking. She won't tell you he's gasping unless you ask how he's breathing. The simulator uses two practice lines: recognition at 1:30 and required instructions complete at 2:30.</p>
-        <div class="ctas">
-          <a class="btn primary" href="/practice.html">Take a practice call</a>
-          <a class="btn" href="#ring">Have it ring my phone</a>
-        </div>
-        <p class="dim" style="margin-top:1.2rem;font-size:.92rem">Content note: frightened callers describing cardiac arrest, choking, stroke, overdose, house fires and domestic violence. Synthetic people and addresses only.</p>
-      </div>
+      <h1 id="hero-title">Can you get compressions started in under 150 seconds?</h1>
+      <p class="lede">A practice line for new call-takers. You pick up and a scared caller is already talking. She won't tell you he's gasping unless you ask how he's breathing.</p>
 
-      <div class="dial-wrap" aria-hidden="true">
-        <span class="ring-pulse"></span><span class="ring-pulse two"></span>
-        <svg class="dial" id="dial" viewBox="0 0 400 400">
-          <circle class="face" cx="200" cy="200" r="178" stroke-width="1"/>
-          <g id="ticks"></g>
-          <path id="arc90" class="arc90" fill="none" stroke-width="6" stroke-linecap="round"/>
-          <path id="arc150" class="arc150" fill="none" stroke-width="6" stroke-linecap="round"/>
-          <line class="hand" id="hand" x1="200" y1="200" x2="200" y2="48"/>
-          <circle class="hub" cx="200" cy="200" r="6"/>
-          <text class="readout" id="readout" x="200" y="244">0:00</text>
-        </svg>
-        <p class="readsub" id="readsub">from the moment you answer</p>
+      <figure class="instrument" style="margin-inline:0" aria-labelledby="inst-cap">
+        <div class="readout">
+          <span class="clock" id="readout" aria-hidden="true">0:00</span>
+          <p id="readsub">Call time, counted from the moment you answer.</p>
+        </div>
+        <div class="range" aria-hidden="true">
+          <span class="fill" id="fill"></span>
+          <span class="mark m90" style="--at:50%"></span>
+          <span class="mark m150" style="--at:83.333%"></span>
+          <span class="dot" id="dot"></span>
+        </div>
+        <div class="range-labels" aria-hidden="true">
+          <span class="first" style="--at:0%">0:00</span>
+          <span class="l90" style="--at:50%">1:30</span>
+          <span class="l150" style="--at:83.333%">2:30</span>
+          <span class="last" style="--at:100%">3:00</span>
+        </div>
+        <ul class="legend">
+          <li class="k90">1:30 practice line: recognition, stated or inferred</li>
+          <li class="k150">2:30 practice line: required instructions complete</li>
+        </ul>
+        <figcaption class="visually-hidden" id="inst-cap">A three-minute call clock with practice lines at 1:30 for recognition and 2:30 for required instructions.</figcaption>
+      </figure>
+
+      <div class="actions">
+        <a class="btn primary" href="/practice.html">Take a practice call</a>
+        <a class="btn" href="#ring">Have it ring my phone</a>
       </div>
-      <p class="visually-hidden">Illustration: a three-minute clock with an amber mark at 90 seconds and a red mark at 150 seconds.</p>
+      <p class="note-line">Content note: frightened callers describing cardiac arrest, choking, stroke, overdose, house fires and domestic violence. Synthetic people and addresses only.</p>
     </section>
 
     <section class="block" id="how" aria-labelledby="how-title">
       <div class="wrap">
-        <div class="section-head"><h2 id="how-title">How it works</h2><p>One call, about three minutes.</p></div>
+        <div class="section-head"><h2 id="how-title">How a call goes</h2><p>One call, about three minutes.</p></div>
         <ol class="steps">
           <li><span class="n">1</span><h3>Pick up</h3><p>You hear the training disclaimer, then line 1 rings. Answer it. The caller is already mid-sentence.</p></li>
           <li><span class="n">2</span><h3>Work the call</h3><p>Address first. Is he awake? Is he breathing normally? The caller talks over you and leaves out anything you don't ask for, same as on the floor.</p></li>
-          <li><span class="n">3</span><h3>Get your debrief</h3><p>Your two times, then notes the way a trainer gives them after a shift: what you said, the second you said it, and the card line it's checked against.</p></li>
+          <li><span class="n">3</span><h3>Read your debrief</h3><p>Your two times, then notes the way a trainer gives them after a shift: what you said, the second you said it, and the card line it's checked against.</p></li>
         </ol>
       </div>
     </section>
@@ -71,49 +79,46 @@
           <h2 id="lib-title">Practice library</h2>
           <p>Cardiac arrest calls run against the clock. The other call types are checked line by line against their card.</p>
         </div>
-        <div class="lib-filters" id="filters" role="group" aria-label="Filter by call type"></div>
-        <ul class="library" id="lib" aria-live="polite"><li class="empty">Loading scenarios…</li></ul>
+        <div id="lib" aria-live="polite"><p class="empty">Loading scenarios…</p></div>
       </div>
     </section>
 
-    <section class="block" id="pipeline" aria-labelledby="pipe-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="pipe-title">The AI talks. The code keeps score.</h2>
-          <p>The language model writes what the caller says. It never decides your score.</p>
-        </div>
-        <div class="pipe" id="pipe">
-          <span class="packet" aria-hidden="true"></span>
-          <div class="node panel ai"><span class="owner">AI</span><h3>Caller voice</h3><p>Writes what the caller says, in character, from only the facts already released.</p></div>
-          <div class="node panel"><span class="owner" style="color:var(--dim);border:1px solid var(--rule)">speech to text</span><h3>Your words</h3><p>Each turn you speak becomes text, timed from the moment you answered.</p></div>
-          <div class="node panel code"><span class="owner">code</span><h3>Event rules</h3><p>Rules match what you said to protocol events, like asked about breathing normally.</p></div>
-          <div class="node panel code"><span class="owner">code</span><h3>Clock and hidden facts</h3><p>Starts the clock, releases a fact only when you've asked for it, and marks when all required instructions have been detected.</p></div>
-          <div class="node panel code"><span class="owner">code</span><h3>Cited debrief</h3><p>Each note names a card line and the moment in your call. No line, no note.</p></div>
-        </div>
-        <div class="pipe-key"><span><b style="color:#c9b8ff">AI</b> writes words</span><span><b style="color:var(--go)">code</b> decides everything scored</span></div>
-      </div>
-    </section>
-
-    <section class="block" id="trainers" aria-labelledby="tr-title">
-      <div class="wrap trainers">
+    <section class="block" id="scoring" aria-labelledby="score-title">
+      <div class="wrap split">
         <div>
-          <h2 id="tr-title">For trainers</h2>
-          <p>Your center's card wins. Send it as a CSV, one row per card line, to <code>POST /api/cards</code>, then confirm which event each line checks. A practice call opened with <code>?card=</code> is scored against your confirmed lines and quotes your wording, not ours. There is no upload page yet.</p>
-          <pre class="panel mono" style="padding:1rem;overflow-x:auto;font-size:.85rem;margin:0 0 1rem">line_id,step,text,event,source
-L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,Your SOP 4.2</pre>
-          <p class="dim">When a trainee thinks the code heard them wrong, they hit "I disagree" on the report. Each one becomes a test case for the rules.</p>
+          <h2 id="score-title">The AI talks. The code keeps score.</h2>
+          <p class="dim">A language model writes what the caller says. It never decides your score: fixed rules do, and every note in your debrief names the card line behind it.</p>
+          <ul class="who-decides">
+            <li><b>AI</b><span>Writes the caller's words, in character, from only the facts you've already asked for.</span></li>
+            <li><b>Code</b><span>Turns your words into protocol events, like "asked about breathing normally", at the second you said them.</span></li>
+            <li><b>Code</b><span>Runs the clock, holds each fact back until you ask, and marks when all required instructions were given.</span></li>
+            <li><b>Code</b><span>Writes the debrief. Each note cites a card line and a moment in your call. No line, no note.</span></li>
+          </ul>
         </div>
-        <figure class="panel sample" style="margin:0">
-          <figcaption class="dim" style="margin-bottom:.75rem">Sample debrief from a made-up practice call</figcaption>
-          <div class="row"><span class="mono" style="color:var(--go)">0:58</span><span>You had the gasping at 0:58. That was your cue.</span></div>
-          <div class="row"><span class="mono" style="color:var(--go)">1:12</span><span>You called the arrest at 1:12. Eighteen seconds to spare.</span></div>
-          <div class="row"><span class="mono" style="color:var(--red)">2:41</span><span>Required instructions complete at 2:41, eleven seconds past the practice line. He was still on the bed until 2:05. Get him on the floor sooner.<br><span class="dim"><b class="mono" style="color:var(--amber)">L7</b> "Get the patient flat on their back on the floor. A bed is too soft."</span></span></div>
+        <figure class="panel sample">
+          <figcaption>Sample debrief from a made-up practice call</figcaption>
+          <div class="row"><time class="ok">0:58</time><span>You had the gasping at 0:58. That was your cue.</span></div>
+          <div class="row"><time class="ok">1:12</time><span>You called the arrest at 1:12. Eighteen seconds to spare.</span></div>
+          <div class="row"><time class="over">2:41</time><span>Required instructions complete at 2:41, eleven seconds past the practice line. He was still on the bed until 2:05. Get him on the floor sooner.<span class="cite"><b class="mono">L7</b> "Get the patient flat on their back on the floor. A bed is too soft."</span></span></div>
         </figure>
       </div>
     </section>
 
+    <section class="block" id="trainers" aria-labelledby="tr-title">
+      <div class="wrap split">
+        <div>
+          <h2 id="tr-title">For trainers</h2>
+          <p>Your center's card wins. Upload it as a CSV, one row per card line, and confirm which check each line covers. Practice calls opened with your card's link are scored against your confirmed lines and quote your wording, not ours.</p>
+          <p class="dim">When a trainee thinks the code heard them wrong, they press "I disagree" on the report. Each one becomes a test case for the rules.</p>
+          <a class="btn" href="/cards.html">Upload your card</a>
+        </div>
+        <pre class="panel csv">line_id,step,text,event,source
+L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,Your SOP 4.2</pre>
+      </div>
+    </section>
+
     <section class="block" id="ring" aria-labelledby="ring-title">
-      <div class="wrap ringme">
+      <div class="wrap split ringme">
         <div>
           <h2 id="ring-title">Have it ring my phone</h2>
           <p>Take the call on your own phone. The line calls you, plays the disclaimer, and the caller starts talking when you pick up. Get an access code from whoever is running your session.</p>
@@ -134,13 +139,15 @@ L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,You
       </div>
     </section>
 
-    <section class="wrap" aria-labelledby="safe-title" style="margin-top:2rem">
-      <h2 id="safe-title" class="visually-hidden">Safety</h2>
-      <div class="panel safety">
-        <div><h3>Not 911</h3><p>No help is ever sent. The line never routes, forwards or dials an emergency number.</p></div>
-        <div><h3>Made-up people</h3><p>Every caller, patient and address is synthetic. No real patient data.</p></div>
-        <div><h3>It breaks character</h3><p>Say it's a real emergency, or ask if you're talking to an AI, and the caller stops and tells you to dial 911.</p></div>
-        <div><h3>No medical advice</h3><p>The caller takes instructions. A guard checks every line before it is spoken.</p></div>
+    <section class="block" aria-labelledby="safe-title">
+      <div class="wrap">
+        <h2 id="safe-title">What this line will never do</h2>
+        <dl class="safety">
+          <div><dt>Send help</dt><dd>No help is ever sent. The line never routes, forwards or dials an emergency number.</dd></div>
+          <div><dt>Use real people</dt><dd>Every caller, patient and address is synthetic. No real patient data.</dd></div>
+          <div><dt>Stay in character</dt><dd>Say it's a real emergency, or ask if you're talking to an AI, and the caller stops and tells you to dial 911.</dd></div>
+          <div><dt>Give medical advice</dt><dd>The caller takes instructions. A guard checks every line before it is spoken.</dd></div>
+        </dl>
       </div>
     </section>
   </main>
