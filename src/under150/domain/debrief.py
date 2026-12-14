@@ -124,6 +124,35 @@ def _trap_items(s: Scenario, events: list[ProtocolEvent], card: dict[str, Protoc
     return out
 
 
+# A missed step is also a trap hit when the scenario sets that trap (memory, issue #14).
+MISSED_TRAP = {EventType.ASKED_APARTMENT: ("missing_apartment",), EventType.INSTRUCTED_FLOOR: ("patient_on_bed",),
+               EventType.RECOGNIZED_ARREST: ("agonal_breathing", "breathing_yes_but_agonal"),
+               EventType.ASKED_BREATHING_NORMALLY: ("unsure_breathing", "breathing_yes_but_agonal")}
+TRAP_LINE_TRAPS = {"late:L5": "agonal_breathing", "late:L7": "patient_on_bed", "note:L1": "address_withheld_first_ask",
+                   "note:L4": ("unsure_breathing", "breathing_yes_but_agonal")}
+
+
+def trap_of(scenario: Scenario, item: FeedbackItem, missed_event: EventType | None = None) -> str | None:
+    """Which of the scenario's traps a feedback item shows the trainee fell for, if any."""
+    names = MISSED_TRAP.get(missed_event, ()) if missed_event else TRAP_LINE_TRAPS.get(
+        f"{item.kind}:{item.protocol_line_id}", ())
+    names = (names,) if isinstance(names, str) else names
+    if missed_event is None and item.kind == "missed" and item.protocol_line_id in {"L5", "L6"}:
+        names = MISSED_TRAP[EventType.RECOGNIZED_ARREST]
+    return next((t for t in names if t in scenario.traps), None)
+
+
+def tagged_feedback(scenario: Scenario, events: list[ProtocolEvent], intervals: Intervals,
+                    card: dict[str, ProtocolLine]) -> list[tuple[FeedbackItem, str | None]]:
+    """build_feedback plus the trap each item shows, for the store and trainee memory."""
+    by_message = {MISSED_SAY.get(e): e for e in MISSED_SAY}
+    out = []
+    for f in build_feedback(scenario, events, intervals, card):
+        ev = by_message.get(f.message) if f.kind == "missed" else None
+        out.append((f, trap_of(scenario, f, ev)))
+    return out
+
+
 def build_feedback(scenario: Scenario, events: list[ProtocolEvent], intervals: Intervals,
                    card: dict[str, ProtocolLine]) -> list[FeedbackItem]:
     """Order: the two AHA times first, then each missed scored event, then traps hit (gasping heard
