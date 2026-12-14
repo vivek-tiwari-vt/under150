@@ -12,7 +12,7 @@ import sqlite3
 from pathlib import Path
 
 from fastapi import FastAPI, Request, WebSocket
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from under150 import config
@@ -195,14 +195,56 @@ async def sim_turn(payload: dict) -> dict:
 
 
 @app.get("/api/report/{call_id}")
-async def report(call_id: str) -> dict:
-    raise NotImplementedError("Phase 3: US6")
+async def report(call_id: str):
+    """The report payload (docs/API_CONTRACT.md). The 16-character call id is the only key."""
+    r = repo.load_report(db(), call_id)
+    if r is None:
+        return JSONResponse({"error": "no such report"}, status_code=404)
+    return r
+
+
+@app.get("/api/report/{call_id}/audio")
+async def report_audio(call_id: str):
+    """The Twilio recording, streamed through our server. Credentials never reach the page."""
+    call = repo.get_call(db(), call_id)
+    settings = config.load()
+    if call is None or not call["call_sid"] or not settings.twilio_account_sid:
+        return JSONResponse({"error": "no recording"}, status_code=404)
+    voice = TwilioVoice(settings.twilio_account_sid, settings.twilio_auth_token, settings.twilio_phone_number)
+    try:
+        media = await voice.recording_url(call["call_sid"])
+    except Exception:   # noqa: BLE001
+        log.exception("recording lookup failed")
+        media = None
+    if media is None:
+        await voice.aclose()
+        return JSONResponse({"error": "no recording"}, status_code=404)
+
+    async def body():
+        try:
+            async for chunk in voice.stream(media):
+                yield chunk
+        finally:
+            await voice.aclose()
+
+    return StreamingResponse(body(), media_type="audio/mpeg", headers={"Cache-Control": "private, no-store"})
 
 
 @app.post("/api/report/{call_id}/contest")
-async def contest(call_id: str, payload: dict) -> dict:
-    """Trainer marks a detected event wrong. Logged; becomes an eval case (red-first loop)."""
-    raise NotImplementedError("Phase 4")
+async def contest(call_id: str, payload: dict):
+    """Trainer marks a detected event wrong. Logged; becomes an eval case (red-first loop):
+    uv run python scripts/export_contests.py >> evals/contested_cases.jsonl"""
+    conn = db()
+    if repo.get_call(conn, call_id) is None:
+        return JSONResponse({"error": "no such report"}, status_code=404)
+    idx, note = payload.get("event_index"), payload.get("note", "")
+    if not isinstance(idx, int) or isinstance(idx, bool) or not isinstance(note, str) or len(note) > 500:
+        return JSONResponse({"error": "send {event_index: int, note: text under 500 characters}"}, status_code=400)
+    try:
+        repo.save_contest(conn, call_id, idx, note.strip() or "contested without a note")
+    except IndexError:
+        return JSONResponse({"error": "no such event on this call"}, status_code=400)
+    return {"ok": True}
 
 
 MAX_CARD_BYTES, MAX_CARD_LINES = 64_000, 200
