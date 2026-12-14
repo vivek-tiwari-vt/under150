@@ -21,6 +21,8 @@ VOCAB = ["address", "conscious", "normally", "normal", "floor", "breathing", "ap
 
 R = {
     "addr": re.compile(r"\baddress\b|\bwhere('s| is) (your|the) emergency\b|\bcross street\b|\bwhat (city|street)\b|\blandmark\b|\blocation of (your|the) emergency\b|\bwhere are you\b(?! (now|right now|in the|inside|standing))|\bwhat('s| is) (your|the) location\b|\bwhere('s| is) the fire\b"),
+    # addr: "where are you now / right now / inside" asks where the caller stands (a fire), not the address.
+    # shortcut: the lookahead is unconditional, so an opening "Where are you right now?" loses address credit; gate on call moment if a harness call shows it
     # an ask for the unit, not the word: "stay in your apartment" is not one
     "apt": re.compile(r"\b(what|which)('s| is)?( the| your)? (apartment|unit)\b|\b(apartment|unit) (number|or)\b|\bhouse or\b"
                       r"|\bis (it|that|this) an? apartment\b"),
