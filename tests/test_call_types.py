@@ -115,6 +115,10 @@ def test_echo_back_earns_no_checklist_credit():
     assert E.ASKED_WEAPONS in got("He has a knife? Any other weapons in the house?", caller)
     assert got("You're doing back blows, good.", "I'm hitting his back") == set()
     assert E.RECOGNIZED_ARREST not in got("Don't do compressions yet, wait for me.")
+    assert E.RECOGNIZED_ARREST not in got("Still gurgling, okay. If he stops breathing we start CPR.")   # conditional
+    assert E.INSTRUCTED_FLOOR not in got("We'll get her on the floor in a minute, first your number?")  # deferred
+    assert E.INSTRUCTED_ABDOMINAL_THRUSTS not in got("I wouldn't do abdominal thrusts right now.")      # modal negation
+    assert E.ASKED_CONSCIOUS in got("She's gasping, okay. Just tell me is she awake")                  # embedded ask
 
 
 def test_session_passes_the_callers_last_line_to_the_detector():
