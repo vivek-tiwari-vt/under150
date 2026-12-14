@@ -6,7 +6,8 @@
 
 Bar (docs/EVALS.md):
   false_credits == 0          the scorecard never credits a step the trainee did not take
-  pack_false_credits == 0     a line on the call's own pack checklist is never ticked for a step not taken
+  pack_false_credits == 0     a line on the call's own card outside the scored core (pack steps, callback, count,
+                              continue) is never ticked for a step not taken
                               (pack events off that card print as pack_extra_off_card, not gated)
   recall >= 0.95              events the trainee did take are found
   interval_mismatches == 0    a recognition / first-compression time is never invented or lost

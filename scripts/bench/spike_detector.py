@@ -231,8 +231,9 @@ def evaluate(name: str, cases: list[dict] | None = None) -> dict:
             fp += len(got - want)
             fc = {e for e in got - want if e in SCORED_EVENTS}
             false_credits += len(fc)
-            # a line on THIS call's checklist ticked that was not said; an off-card event ticks nothing
-            pfc = {e for e in got - want if e in PACK_EVENTS and e.value in on_card}
+            # a line on THIS call's card ticked that was not said (pack steps and the shared unscored lines:
+            # callback, count, continue); an off-card event ticks nothing
+            pfc = {e for e in got - want if e not in SCORED_EVENTS and e.value in on_card}
             pack_false_credits += len(pfc)
             off_card += len({e for e in got - want if e in PACK_EVENTS} - pfc)
             fc |= pfc
