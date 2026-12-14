@@ -1,8 +1,11 @@
 """FastAPI routes only. Business logic lives in domain/. See docs/API_CONTRACT.md."""
 from __future__ import annotations
 
+import functools
 import itertools
+import json
 import logging
+import sqlite3
 from pathlib import Path
 
 from fastapi import FastAPI, Request, WebSocket
@@ -11,8 +14,14 @@ from fastapi.staticfiles import StaticFiles
 
 from under150 import config
 from under150.adapters.twilio import signature, twiml
+from under150.domain.clock import compute_intervals
+from under150.domain.debrief import tagged_feedback, voice_debrief
+from under150.domain.models import CallType
 from under150.domain.pick import pick_scenario
+from under150.domain.protocol import card_path, load_card
 from under150.domain.safety import NOT_A_PROTOCOL
+from under150.domain.scenario import load_scenario
+from under150.store import repo
 
 log = logging.getLogger("under150")
 app = FastAPI(title="Under150 training line")
@@ -33,6 +42,28 @@ def _ws_url(settings: config.Settings) -> str:
     if settings.public_ws_url:
         return settings.public_ws_url
     return settings.public_base_url.rstrip("/").replace("https://", "wss://", 1) + "/ws/relay"
+
+
+@functools.cache
+def _db(path: str) -> sqlite3.Connection:
+    return repo.connect(path)
+
+
+def db() -> sqlite3.Connection:
+    return _db(config.load().database_path)
+
+
+def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str) -> str:
+    """Score a finished call from its stored events, save the feedback, return the spoken debrief."""
+    call = repo.get_call(conn, call_id)
+    s = load_scenario(call["scenario_id"])
+    events = repo.load_events(conn, call_id)
+    iv = compute_intervals([e for e in events if e.detector.value != "llm"], s.compressions_require)
+    tagged = tagged_feedback(s, events, iv, load_card(card_path(s.call_type.value)))
+    conn.execute("DELETE FROM feedback WHERE call_id = ?", (call_id,))   # idempotent if Twilio retries
+    repo.save_feedback(conn, call_id, tagged)
+    repo.finish_call(conn, call_id, iv, end_reason)
+    return voice_debrief(iv, [f for f, _ in tagged], timed=s.call_type is CallType.CARDIAC_ARREST)
 
 
 async def _signed_form(request: Request, settings: config.Settings) -> dict[str, str] | None:
@@ -75,7 +106,26 @@ async def twiml_voice(request: Request) -> Response:
 async def twiml_after(request: Request) -> Response:
     """<Connect action> URL: runs when the relay session ends (HandoffData, SessionStatus).
     Return <Say> voice debrief then <Hangup/>. If the session ended for break_character, just hang up."""
-    raise NotImplementedError("Phase 3: US6")
+    settings = config.load()
+    form = await _signed_form(request, settings)
+    if form is None:
+        return Response(status_code=403)
+    try:
+        reason = str(json.loads(form.get("HandoffData") or "{}").get("reason", ""))
+    except (ValueError, AttributeError):
+        reason = ""
+    status = form.get("SessionStatus", "")
+    hangup = '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>'
+    if reason == "break_character":
+        return Response(content=hangup, media_type=XML)
+    conn = db()
+    call = repo.call_by_sid(conn, form.get("CallSid", ""))
+    if call is None:
+        log.warning("no stored call for this CallSid; plain goodbye")
+        return Response(content=twiml.say_and_hangup(f"Scenario over. {NOT_A_PROTOCOL}"), media_type=XML)
+    end_reason = reason or ("failed" if status == "failed" else "hangup")
+    text = close_call(conn, call["id"], end_reason)
+    return Response(content=twiml.say_and_hangup(text), media_type=XML)
 
 
 @app.websocket("/ws/relay")
