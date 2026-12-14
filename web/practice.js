@@ -1,0 +1,214 @@
+/*
+ * Browser call console (layout shell). The engine is wired in issue #17.
+ * Nothing here invents engine results: until #17 calls these hooks, the console shows empty states.
+ *
+ * Hooks for #17 (all t_ms are milliseconds since the trainee pressed Answer):
+ *   Console.onSay(fn)            fn({text, t_ms}) runs when the trainee sends a line (typed or spoken).
+ *                                Without a handler the line is shown and marked "not scored".
+ *   Console.onEnd(fn)            fn({reason, t_ms}) runs when the trainee ends the call (button or "*").
+ *   Console.onMic(fn)            fn(true|false) when hold-to-talk starts and stops.
+ *   Console.addLine({speaker, text, t_ms, heard_text})
+ *                                speaker: "caller" | "trainee" | "system". For an interrupted caller
+ *                                line pass heard_text: the unheard rest of text shows struck through.
+ *   Console.addEvent({type, t_ms, rule_id})   Pins a chip on the clock track: green before the line, amber after.
+ *                                Compression events are measured against 150 s, all others against 90 s.
+ *   Console.setPanic(n)          0..3 (Scenario.caller.start_panic scale).
+ *   Console.setSpeaking(bool)    Animates the caller waveform.
+ *   Console.revealFact({id, label})   Opens the next locked tile with this label.
+ *   Console.end({reason, report_id, message})   Stops the clock; with report_id links to /report.html?id=...
+ *   Console.now()                Current t_ms, or null before Answer.
+ *   Console.scenario             The picked scenario card from GET /api/scenarios.
+ */
+const Console = (() => {
+  const $ = (id) => document.getElementById(id);
+  const screens = ["pick", "disclaimer", "ring", "console", "ended"];
+  const show = (name) => {
+    screens.forEach((s) => ($(`scr-${s}`).hidden = s !== name));
+    const h = $(`scr-${name}`).querySelector("h1");
+    if (h) { h.tabIndex = -1; h.focus({ preventScroll: false }); }
+  };
+  const handlers = { say: null, end: null, mic: null };
+  let t0 = null, ended = false, raf = 0, speaking = false;
+  const PANIC = ["calm", "worried", "panicking", "frantic"];
+
+  const now = () => (t0 === null ? null : Math.round(performance.now() - t0));
+  const tick = () => {
+    const t = now();
+    $("bigclock").textContent = U150.fmt(t);
+    $("bigclock").style.color = t >= U150.T150 ? "var(--red)" : t >= U150.T90 ? "var(--amber)" : "";
+    $("now").style.top = `${Math.min(100, (t / 180000) * 100)}%`;
+    drawWave(t);
+    if (!ended) raf = requestAnimationFrame(tick);
+  };
+
+  /* ---- waveform: flat when quiet, moving bars while the caller speaks ---- */
+  const cv = $("wave"), cx = cv.getContext("2d");
+  function drawWave(t) {
+    const w = cv.width, h = cv.height, bars = 48, bw = w / bars;
+    cx.clearRect(0, 0, w, h);
+    cx.fillStyle = speaking ? "#f5a524" : "#1f2b45";
+    for (let i = 0; i < bars; i++) {
+      const still = U150.reducedMotion();
+      const a = speaking ? (still ? 0.5 + 0.4 * Math.sin(i * 0.9) : 0.15 + 0.85 * Math.abs(Math.sin(i * 0.55 + t / 140) * Math.cos(i * 0.21 - t / 330))) : 0.04;
+      const bh = Math.max(3, a * h * 0.9);
+      cx.fillRect(i * bw + 2, (h - bh) / 2, bw - 4, bh);
+    }
+  }
+
+  function addLine({ speaker, text, t_ms = now(), heard_text = null }) {
+    $("tx-empty")?.remove();
+    const p = document.createElement("p");
+    p.className = `line ${speaker}`;
+    const who = speaker === "caller" ? (Console.scenario?.caller.name || "Caller") : speaker === "trainee" ? "You" : "";
+    let body = U150.esc(text);
+    if (speaker === "caller" && heard_text != null && heard_text.length < text.length) {
+      const rest = text.slice(heard_text.length);
+      body = `<span class="heard">${U150.esc(heard_text)}</span><del aria-label="interrupted, not heard">${U150.esc(rest)}</del>`;
+    }
+    p.innerHTML = `${who ? `<span class="who">${who} <time>${U150.fmt(t_ms)}</time></span>` : ""}${body}`;
+    $("transcript").append(p);
+    $("transcript").scrollTop = $("transcript").scrollHeight;
+  }
+
+  let lastTop = -99, lane = 0;
+  function addEvent({ type, t_ms, rule_id }) {
+    $("ev-empty")?.remove();
+    const limit = U150.limitFor(type);
+    const top = Math.min(100, (t_ms / 180000) * 100);
+    lane = top - lastTop < 6 ? (lane + 1) % 3 : 0;   // shortcut: 3 lanes for chips closer than ~18 px; fine for one call
+    lastTop = top;
+    const chip = document.createElement("span");
+    chip.className = `evt ${t_ms < limit ? "ok" : "late"}`;
+    chip.style.top = `${top}%`;
+    chip.style.marginLeft = `${lane * 0.9}rem`;
+    chip.textContent = `${U150.fmt(t_ms)} ${type.replace(/_/g, " ")}`;
+    if (rule_id) chip.title = `rule ${rule_id}`;
+    $("track").append(chip);
+  }
+
+  function setPanic(n) {
+    const lvl = Math.max(0, Math.min(3, n | 0));
+    $("panic").dataset.level = String(lvl);
+    $("panic").setAttribute("aria-valuenow", lvl);
+    $("panic-label").textContent = `Panic: ${PANIC[lvl]}`;
+  }
+  function setSpeaking(on) {
+    speaking = !!on;
+    $("speaking").textContent = speaking ? `${Console.scenario?.caller.name || "Caller"} is talking.` : "Caller is quiet.";
+  }
+  function setHiddenFacts(n) {
+    $("locked").innerHTML = Array.from({ length: n }, () => `<li>${U150.lockIcon}Hidden</li>`).join("") ||
+      '<li style="grid-column:1/-1">No hidden facts in this call.</li>';
+  }
+  function revealFact({ id, label }) {
+    const li = $("locked").querySelector("li:not(.open)");
+    if (!li) return;
+    li.className = "open"; li.dataset.id = id; li.textContent = label;
+  }
+  function end({ reason = "trainee_ended", report_id = null, message = null } = {}) {
+    if (ended) return;
+    ended = true; cancelAnimationFrame(raf); setSpeaking(false);
+    const t = now();
+    handlers.end?.({ reason, t_ms: t });
+    $("end-msg").textContent = message || `You ended the call at ${U150.fmt(t)}.` +
+      (report_id ? "" : " This build has no caller engine yet, so there is no report for this call.");
+    if (report_id) { $("report-link").href = `/report.html?id=${encodeURIComponent(report_id)}`; $("report-link").hidden = false; }
+    show("ended");
+  }
+
+  function say(text) {
+    text = text.trim();
+    if (!text || ended || t0 === null) return;
+    const t_ms = now();
+    addLine({ speaker: "trainee", text, t_ms });
+    if (handlers.say) handlers.say({ text, t_ms });
+    else if (!say.warned) { say.warned = true; addLine({ speaker: "system", text: "The caller engine isn't connected in this build. Your words are shown but not scored." }); }
+  }
+  $("talk").addEventListener("submit", (e) => { e.preventDefault(); say($("say").value); $("say").value = ""; });
+  const mic = (on) => {
+    if ($("mic").getAttribute("aria-pressed") === String(on)) return;
+    $("mic").setAttribute("aria-pressed", on);
+    if (handlers.mic) handlers.mic(on);
+    else if (on && !mic.warned) { mic.warned = true; addLine({ speaker: "system", text: "Voice input arrives with the engine. Type for now." }); }
+  };
+  $("mic").addEventListener("pointerdown", () => mic(true));
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => $("mic").addEventListener(ev, () => mic(false)));
+  $("mic").addEventListener("keydown", (e) => { if (e.key === "Enter") mic($("mic").getAttribute("aria-pressed") !== "true"); });
+  const typing = (e) => e.target.matches("input, textarea, select");
+  document.addEventListener("keydown", (e) => {
+    if ($("scr-console").hidden || ended) return;
+    if (e.key === "*" && !typing(e)) { e.preventDefault(); end(); }
+    if (e.code === "Space" && !typing(e) && !e.target.matches("button")) { e.preventDefault(); if (!e.repeat) mic(true); }
+  });
+  document.addEventListener("keyup", (e) => { if (e.code === "Space" && !$("scr-console").hidden) mic(false); });
+  $("end-btn").addEventListener("click", () => end());
+
+  /* ---- flow: pick -> disclaimer -> ring -> console ---- */
+  async function boot() {
+    const list = $("pick-list"), wanted = new URLSearchParams(location.search).get("scenario");
+    let items;
+    try { items = await U150.getJSON("/api/scenarios"); } catch {
+      list.innerHTML = '<li class="empty">The scenario list did not load. Check that the server is running, then reload this page.</li>';
+      return;
+    }
+    const order = Object.keys(U150.TYPES);
+    items.sort((a, b) => order.indexOf(a.call_type) - order.indexOf(b.call_type) || a.id.localeCompare(b.id));
+    list.innerHTML = items.map((s) => {
+      const t = U150.TYPES[s.call_type] || { label: s.call_type, color: "#97a3bb" };
+      return `<li><button class="panel scard pick" style="--type:${t.color}" aria-pressed="false" data-id="${U150.esc(s.id)}">
+        <span class="type">${U150.esc(t.label)}</span><h3>${U150.esc(s.title)}</h3>
+        <p class="who">Caller: ${U150.esc(s.caller.name)}, ${U150.esc(s.caller.relation)}</p></button></li>`;
+    }).join("");
+    const pick = (id) => {
+      Console.scenario = items.find((s) => s.id === id) || null;
+      list.querySelectorAll(".pick").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === id));
+      $("pick-go").disabled = !Console.scenario;
+    };
+    list.addEventListener("click", (e) => { const b = e.target.closest(".pick"); if (b) pick(b.dataset.id); });
+    if (wanted) pick(wanted);
+    $("pick-go").addEventListener("click", disclaimer);
+  }
+
+  function disclaimer() {
+    const s = Console.scenario, t = U150.TYPES[s.call_type];
+    $("disc-note").textContent = `a ${t ? t.label.toLowerCase() : "emergency"} call with a frightened caller`;
+    show("disclaimer");
+    let left = 5;   // unskippable: the button unlocks after the disclaimer has had time to be read
+    const btn = $("disc-ok"), c = $("disc-count");
+    c.textContent = `(${left})`;
+    const iv = setInterval(() => {
+      left -= 1; c.textContent = left ? `(${left})` : "";
+      if (!left) { clearInterval(iv); btn.disabled = false; btn.focus(); }
+    }, 1000);
+    btn.onclick = ring;
+  }
+
+  function ring() {
+    const s = Console.scenario;
+    $("ring-sub").textContent = `${U150.TYPES[s.call_type]?.label || "Emergency"} practice call`;
+    show("ring");
+    $("answer").focus();
+    $("answer").onclick = answer;
+  }
+
+  function answer() {
+    const s = Console.scenario;
+    $("console-title").textContent = s.title;
+    $("console-sub").textContent = `${U150.TYPES[s.call_type]?.label || ""}. ${U150.TYPES[s.call_type]?.kind || ""}`;
+    $("caller-name").textContent = s.caller.name;
+    $("caller-rel").textContent = `Relation: ${s.caller.relation}`;
+    setHiddenFacts(s.hidden_facts ?? 0);
+    show("console");
+    $("say").focus();
+    t0 = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+
+  const api = {
+    onSay: (fn) => (handlers.say = fn), onEnd: (fn) => (handlers.end = fn), onMic: (fn) => (handlers.mic = fn),
+    addLine, addEvent, setPanic, setSpeaking, revealFact, end, now, scenario: null,
+  };
+  boot();   // script sits at the end of <body>, so the DOM is ready
+  drawWave(0);
+  return api;
+})();

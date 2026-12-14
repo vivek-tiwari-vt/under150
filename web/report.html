@@ -3,25 +3,77 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Under150 report</title>
+  <meta name="color-scheme" content="dark">
+  <title>Your report, Under150 training line</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='none' stroke='%23F5A524' stroke-width='3'/%3E%3Cpath d='M16 16 L16 5' stroke='%23e4e9f2' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main>
-    <p class="banner">Training report. Not a real call.</p>
-    <h1>Your call</h1>
-    <section id="times"><div class="stat"><span id="rec">-</span><small>recognition (target under 1:30)</small></div>
-      <div class="stat"><span id="comp">-</span><small>first compression (target under 2:30)</small></div></section>
-    <audio id="recording" controls preload="none"></audio>
-    <ol id="timeline"></ol>
-    <h2>Feedback</h2>
-    <ul id="feedback"></ul>
-    <p class="fine">Every item quotes the protocol line it is based on. Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.</p>
+  <a class="skip" href="#main">Skip to content</a>
+  <p class="banner" role="note"><strong>Training line. Not 911.</strong> If you have a real emergency, hang up and dial 911.</p>
+
+  <header class="wrap topbar">
+    <a class="brand" href="/" aria-label="Under150 home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#F5A524" stroke-width="2.5"/><path d="M16 16 L23 9" stroke="#e4e9f2" stroke-width="2.5" stroke-linecap="round"/></svg>
+      Under150
+    </a>
+    <nav aria-label="Pages"><a href="/practice.html">Take another call</a></nav>
+  </header>
+
+  <main id="main" class="wrap stage">
+    <h1 id="title" style="font-size:clamp(2rem,5vw,3rem)">Your practice call</h1>
+    <p class="dim" id="subtitle">Training report. Not a real call.</p>
+
+    <div id="state" class="empty" role="status" hidden></div>
+
+    <div id="report" hidden>
+      <section aria-label="Your two times">
+        <div class="times">
+          <div class="panel time" id="t-rec"><span class="v">--:--</span><span class="verdict"></span><span class="t">Recognized the cardiac arrest. Target under 1:30.</span></div>
+          <div class="panel time" id="t-comp"><span class="v">--:--</span><span class="verdict"></span><span class="t">First compression. Target under 2:30.</span></div>
+        </div>
+      </section>
+
+      <section class="panel scrub" aria-labelledby="replay-h">
+        <h2 id="replay-h" style="font-size:1.4rem">Replay the call</h2>
+        <div class="scrub-bar" id="bar" aria-hidden="true"><span class="z90"></span><span class="z150"></span><span class="head" id="head"></span></div>
+        <label for="scrub">Move through the call</label>
+        <input type="range" id="scrub" min="0" max="180000" step="1000" value="0" aria-valuetext="0:00">
+        <div class="at" id="at" aria-live="polite"></div>
+        <audio id="recording" controls preload="none" hidden style="width:100%;margin-top:.75rem"></audio>
+      </section>
+
+      <div class="report-grid" style="margin-top:2.5rem">
+        <section aria-labelledby="fb-h">
+          <h2 id="fb-h">Feedback</h2>
+          <p class="dim">Each note quotes the protocol line it's based on and what you said.</p>
+          <ul class="feedback" id="feedback"></ul>
+        </section>
+        <div>
+          <section aria-labelledby="facts-h" id="facts-sec" hidden>
+            <h2 id="facts-h">What the caller was holding back</h2>
+            <ul class="facts" id="facts"></ul>
+          </section>
+          <section aria-labelledby="ck-h" id="ck-sec" hidden style="margin-top:2rem">
+            <h2 id="ck-h">Checklist</h2>
+            <p class="dim" id="ck-score"></p>
+            <ul class="checklist" id="checklist"></ul>
+          </section>
+          <section aria-labelledby="ev-h" style="margin-top:2rem">
+            <h2 id="ev-h">What the code detected</h2>
+            <p class="dim">Think one of these is wrong? Tell us. Each disagreement becomes a test case for the event rules.</p>
+            <ol class="feedback" id="events"></ol>
+          </section>
+        </div>
+      </div>
+    </div>
   </main>
-  <script>
-    // Phase 3: GET /api/report/{call_id} and render times, timeline (each event pinned to its second,
-    // with the trainee's words), feedback items with "Protocol line Ln: <quoted_line>", and a
-    // "Contest this event" button per event (POST /api/report/{call_id}/contest).
-  </script>
+
+  <footer class="wrap foot">
+    <p class="note">Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.</p>
+  </footer>
+
+  <script src="common.js"></script>
+  <script src="report.js"></script>
 </body>
 </html>

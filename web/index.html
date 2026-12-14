@@ -3,39 +3,154 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <title>Under150 training line</title>
+  <meta name="description" content="A practice 911 line. An AI caller hides key facts until you ask. Code times you against the 90 and 150 second targets.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='none' stroke='%23F5A524' stroke-width='3'/%3E%3Cpath d='M16 16 L16 5' stroke='%23e4e9f2' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main>
-    <p class="banner">Training line. Not 911. If you have a real emergency, hang up and dial 911.</p>
-    <h1>Under150</h1>
-    <p>Practice a cardiac-arrest call with an AI caller. Recognize the arrest in under 90 seconds. Get compressions started in under 150.</p>
+  <a class="skip" href="#main">Skip to content</a>
+  <p class="banner" role="note"><strong>Training line. Not 911.</strong> If you have a real emergency, hang up and dial 911.</p>
 
-    <section aria-label="Call the line">
-      <h2>Dial in</h2>
-      <p class="number" id="line-number">Number appears here after setup</p>
-      <form id="ring-form">
-        <label>Or have it ring you <input id="ring-to" placeholder="+13125550100" autocomplete="tel"></label>
-        <label>Access code <input id="ring-code" autocomplete="off"></label>
-        <button>Ring my phone</button>
-      </form>
-      <p class="fine">Calls are recorded for your training feedback. Synthetic scenarios only. Content note: a frightened caller and a family member who has collapsed.</p>
+  <header class="wrap topbar">
+    <a class="brand" href="/" aria-label="Under150 home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#F5A524" stroke-width="2.5"/><path d="M16 16 L23 9" stroke="#e4e9f2" stroke-width="2.5" stroke-linecap="round"/></svg>
+      Under150
+    </a>
+    <nav aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#library">Library</a>
+      <a href="#trainers">For trainers</a>
+      <a href="#ring">Ring me</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="wrap hero" aria-labelledby="hero-title">
+      <div>
+        <h1 id="hero-title">Can you get compressions started in under 150 seconds?</h1>
+        <p class="lede">A practice 911 line for new call-takers. The caller is an AI playing a frightened family member, and it holds back what matters until you ask the right question. Code times you against two lines: recognize the cardiac arrest by 1:30, first compression by 2:30.</p>
+        <div class="ctas">
+          <a class="btn primary" href="/practice.html">Take a practice call</a>
+          <a class="btn" href="#ring">Have it ring my phone</a>
+        </div>
+        <p class="dim" style="margin-top:1.2rem;font-size:.92rem">Content note: frightened callers, a family member who has collapsed. Synthetic people and addresses only.</p>
+      </div>
+
+      <div class="dial-wrap" aria-hidden="true">
+        <span class="ring-pulse"></span><span class="ring-pulse two"></span>
+        <svg class="dial" id="dial" viewBox="0 0 400 400">
+          <circle class="face" cx="200" cy="200" r="178" stroke-width="1"/>
+          <g id="ticks"></g>
+          <path id="arc90" class="arc90" fill="none" stroke-width="6" stroke-linecap="round"/>
+          <path id="arc150" class="arc150" fill="none" stroke-width="6" stroke-linecap="round"/>
+          <line class="hand" id="hand" x1="200" y1="200" x2="200" y2="48"/>
+          <circle class="hub" cx="200" cy="200" r="6"/>
+          <text class="readout" id="readout" x="200" y="244">0:00</text>
+        </svg>
+        <p class="readsub" id="readsub">from the moment you answer</p>
+      </div>
+      <p class="visually-hidden">Illustration: a three-minute clock with an amber mark at 90 seconds and a red mark at 150 seconds.</p>
     </section>
 
-    <section id="clock" aria-label="AHA clock">
-      <div class="clock-face"><span id="clock-time">0:00</span></div>
-      <div class="lines"><span class="line l90">90 s recognize</span><span class="line l150">150 s first compression</span></div>
+    <section class="block" id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="section-head"><h2 id="how-title">How it works</h2><p>One call, about three minutes.</p></div>
+        <ol class="steps">
+          <li><span class="n">1</span><h3>Answer</h3><p>A spoken disclaimer plays first. Then the line rings through and a panicked caller is already talking.</p></li>
+          <li><span class="n">2</span><h3>Work the call</h3><p>Get the address. Ask if he's awake. Ask if he's breathing normally. The caller can interrupt you, talk over you, and leaves out what you don't ask for.</p></li>
+          <li><span class="n">3</span><h3>Read a cited debrief</h3><p>Your two times against the targets, then each note quotes the protocol line it's based on and the words you said, with the second you said them.</p></li>
+        </ol>
+      </div>
     </section>
 
-    <section id="simulator" aria-label="Simulator">
-      <h2>Try it in the browser <span class="badge">Simulator, not a phone call</span></h2>
-      <div id="sim-log" aria-live="polite"></div>
-      <form id="sim-form"><input id="sim-input" autocomplete="off" placeholder="911, what is the address of your emergency?"><button>Say it</button></form>
+    <section class="block" id="library" aria-labelledby="lib-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="lib-title">Practice library</h2>
+          <p>Cardiac arrest calls are timed. The other call types are scored against a checklist from their card.</p>
+        </div>
+        <div class="lib-filters" id="filters" role="group" aria-label="Filter by call type"></div>
+        <ul class="library" id="lib" aria-live="polite"><li class="empty">Loading scenarios…</li></ul>
+      </div>
     </section>
 
-    <p class="fine">Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.</p>
+    <section class="block" id="pipeline" aria-labelledby="pipe-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="pipe-title">The AI talks. The code keeps score.</h2>
+          <p>The language model writes the caller's words and nothing else.</p>
+        </div>
+        <div class="pipe" id="pipe">
+          <span class="packet" aria-hidden="true"></span>
+          <div class="node panel ai"><span class="owner">AI</span><h3>Caller voice</h3><p>Writes what the caller says, in character, from only the facts already released.</p></div>
+          <div class="node panel"><span class="owner" style="color:var(--dim);border:1px solid var(--rule)">speech to text</span><h3>Your words</h3><p>Each turn you speak becomes text, stamped to the millisecond.</p></div>
+          <div class="node panel code"><span class="owner">code</span><h3>Event rules</h3><p>Rules match what you said to protocol events, like asked about breathing normally.</p></div>
+          <div class="node panel code"><span class="owner">code</span><h3>Clock and hidden facts</h3><p>Starts the clock, releases a fact only when you've asked for it, and stops at the first compression.</p></div>
+          <div class="node panel code"><span class="owner">code</span><h3>Cited debrief</h3><p>Each note names a card line and the moment in your call. No line, no note.</p></div>
+        </div>
+        <div class="pipe-key"><span><b style="color:#c9b8ff">AI</b> writes words</span><span><b style="color:var(--go)">code</b> decides everything scored</span></div>
+      </div>
+    </section>
+
+    <section class="block" id="trainers" aria-labelledby="tr-title">
+      <div class="wrap trainers">
+        <div>
+          <h2 id="tr-title">For trainers</h2>
+          <p>Your center's card wins. Load your own protocol card as a CSV with one row per line, and the debrief quotes your wording instead of ours.</p>
+          <pre class="panel mono" style="padding:1rem;overflow-x:auto;font-size:.85rem;margin:0 0 1rem">line_id,step,text,event,source
+L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,Your SOP 4.2</pre>
+          <p class="dim">Card upload arrives with the trainer tools in a later build. If you think a call was scored wrong, the report has an "I disagree" button, and each one becomes a test case for the event rules.</p>
+        </div>
+        <figure class="panel sample" style="margin:0">
+          <figcaption class="dim" style="margin-bottom:.75rem">Sample report from a made-up practice call</figcaption>
+          <div class="row"><span class="mono" style="color:var(--go)">1:12</span><span>Recognized the arrest. Target 1:30.</span></div>
+          <div class="row"><span class="mono" style="color:var(--red)">2:41</span><span>First compression. Target 2:30.</span></div>
+          <div class="row"><span class="mono" style="color:var(--amber)">L7</span><span>"Get the patient flat on their back on the floor. A bed is too soft."<br><q>Okay, can you get him onto the floor?</q> <span class="mono dim">at 2:05</span></span></div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="block" id="ring" aria-labelledby="ring-title">
+      <div class="wrap ringme">
+        <div>
+          <h2 id="ring-title">Have it ring my phone</h2>
+          <p>The line calls you, plays the disclaimer, then the caller starts talking. You need an access code from the person running your session.</p>
+          <p class="dim">The line never calls emergency numbers or short codes. Calls are recorded for your training feedback. Press star at any time to end the scenario.</p>
+        </div>
+        <form class="panel" id="ring-form" novalidate>
+          <div>
+            <label for="ring-to">Your phone number, with country code</label>
+            <input id="ring-to" name="to" type="tel" inputmode="tel" autocomplete="tel" placeholder="+13125550100" required>
+          </div>
+          <div>
+            <label for="ring-code">Access code</label>
+            <input id="ring-code" name="access_code" autocomplete="off" required>
+          </div>
+          <button class="btn primary" type="submit">Ring my phone</button>
+          <p class="status" id="ring-status" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+
+    <section class="wrap" aria-labelledby="safe-title" style="margin-top:2rem">
+      <h2 id="safe-title" class="visually-hidden">Safety</h2>
+      <div class="panel safety">
+        <div><h3>Not 911</h3><p>No help is ever sent. The line never routes, forwards or dials an emergency number.</p></div>
+        <div><h3>Made-up people</h3><p>Every caller, patient and address is synthetic. No real patient data.</p></div>
+        <div><h3>It breaks character</h3><p>Say it's a real emergency, or ask if you're talking to an AI, and the caller stops and tells you to dial 911.</p></div>
+        <div><h3>No medical advice</h3><p>The caller takes instructions. A guard checks every line before it is spoken.</p></div>
+      </div>
+    </section>
   </main>
+
+  <footer class="wrap foot">
+    <p class="note">Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.</p>
+    <p>Under150 is a training tool for 911 call-takers. Targets from published telecommunicator CPR performance measures: recognition under 90 seconds, first compression under 150 seconds.</p>
+  </footer>
+
+  <script src="common.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
