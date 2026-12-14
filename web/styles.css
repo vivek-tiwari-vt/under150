@@ -101,7 +101,7 @@ textarea { resize: vertical; }
 .hero { padding-block: 48px 64px; }
 .hero h1 { max-width: 22ch; }
 .hero .lede { font-size: 1.1rem; color: var(--muted); }
-.instrument { margin-block: 40px 36px; max-width: 760px; }
+.instrument { margin-block: 40px 36px; }
 .readout { display: flex; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .readout .clock { font-size: clamp(3.5rem, 11vw, 6rem); font-weight: 600; line-height: 1; letter-spacing: -.02em; transition: color var(--med); }
 .readout .clock.past90 { color: var(--amber); }
@@ -153,7 +153,6 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
 
 /* ---------- Practice ---------- */
 .stage { padding-block: 24px 48px; min-height: calc(100vh - 200px); }
-@media (prefers-reduced-motion: no-preference) { .screen { animation: fade 250ms ease-out; } }
 @keyframes fade { from { opacity: 0; } }
 .picker h1 { margin-bottom: 8px; }
 .picker .lede { color: var(--muted); }
@@ -208,9 +207,9 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
 .caller-name { font-size: 1.4rem; font-weight: 600; margin: 0; }
 .meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 8px 0 4px; }
 .meter span { height: 6px; border-radius: 3px; background: var(--line); transition: background var(--med); }
-.meter[data-level="0"] span:first-child, .meter[data-level="1"] span:nth-child(-n+2) { background: var(--muted); }
-.meter[data-level="2"] span:nth-child(-n+3) { background: var(--amber); }
-.meter[data-level="3"] span, .meter[data-level="4"] span { background: var(--red); }
+/* Panic is the caller's state, not a crossed line, so it fills in neutral (docs/DESIGN.md). */
+.meter[data-level="0"] span:first-child, .meter[data-level="1"] span:nth-child(-n+2),
+.meter[data-level="2"] span:nth-child(-n+3), .meter[data-level="3"] span, .meter[data-level="4"] span { background: var(--text); }
 .wave { width: 100%; height: 56px; margin-top: 16px; border-radius: var(--r-sm); background: var(--bg); }
 .transcript { height: 460px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
 .line { max-width: 88%; padding: 8px 12px; border-radius: var(--r); background: var(--raised); font-size: .97rem; margin: 0; }
@@ -271,7 +270,7 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
 .fb.met { --k: var(--green); } .fb.late { --k: var(--amber); } .fb.missed { --k: var(--red); }
 .fb .kind { font-weight: 600; color: var(--k, var(--text)); }
 .fb .cite { margin: 10px 0; padding: 10px 12px; background: var(--bg); border-radius: var(--r-sm); font-size: .92rem; }
-.fb .cite b { font-family: var(--mono); font-weight: 600; font-size: .9em; }
+.fb .cite b { font-weight: 600; }
 .fb .said { font-size: .92rem; color: var(--muted); margin: 0; }
 .fb .said time { color: var(--text); }
 .fb summary { cursor: pointer; }

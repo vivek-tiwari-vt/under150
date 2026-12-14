@@ -19,7 +19,8 @@ const Report = (() => {
     el.querySelector(".v").textContent = fmt(ms);
     el.classList.toggle("met", ms != null && ms < target);
     el.classList.toggle("over", !(ms != null && ms < target));
-    const at = `${(Math.min(ms ?? 180000, 180000) / 180000) * 100}%`;   // never reached: the dot sits at 3:00
+    const at = `${(Math.min(ms ?? 0, 180000) / 180000) * 100}%`;
+    el.querySelector(".dot").hidden = ms == null;   // never reached: an empty bar, not a full one
     el.querySelector(".dot").style.setProperty("--at", at); el.querySelector(".fill").style.setProperty("--at", at);
     el.querySelector(".verdict").textContent = ms == null ? never :
       ms < target ? `${what} at ${fmt(ms)}. ${span(target - ms)} to spare.` : `${what} at ${fmt(ms)}. ${span(ms - target)} past the line.`;
@@ -56,7 +57,7 @@ const Report = (() => {
       $("head").style.left = pct(t);
       scrub.setAttribute("aria-valuetext", fmt(t));
       const said = timeline.filter((u) => u.t_ms <= t).slice(-3);
-      $("at").innerHTML = `<p class="mono" style="margin:0 0 .4rem">${fmt(t)}</p>` + (said.length ? said.map((u) => {
+      $("at").innerHTML = `<p class="num" style="margin:0 0 6px;font-weight:600">${fmt(t)}</p>` + (said.length ? said.map((u) => {
         const who = u.speaker === "trainee" ? "You" : u.speaker === "caller" ? (scenario?.caller.name || "Caller") : "Line";
         const text = u.heard_text != null && u.heard_text.length < u.text.length
           ? `${esc(u.heard_text)}<del>${esc(u.text.slice(u.heard_text.length))}</del>` : esc(u.text);
@@ -81,7 +82,7 @@ const Report = (() => {
     /* hidden facts revealed (optional field) */
     if (Array.isArray(d.facts) && d.facts.length) {
       $("facts-sec").hidden = false;
-      $("facts").innerHTML = d.facts.map((f) => `<li>${esc(f.text)}<br><span class="dim mono" style="font-size:.82rem">${
+      $("facts").innerHTML = d.facts.map((f) => `<li>${esc(f.text)}<br><span class="dim small">${
         f.revealed_ms == null ? "You never asked, so you never got it" : `You got this at ${fmt(f.revealed_ms)}`}</span></li>`).join("");
     }
 
@@ -96,7 +97,7 @@ const Report = (() => {
     }
 
     $("events").innerHTML = events.map((e, i) => `<li class="panel fb" style="--k:${e.t_ms < U150.limitFor(e.type, scenario?.call_type) ? "var(--green)" : "var(--amber)"}">
-      <span class="mono">${fmt(e.t_ms)}</span> <b>${esc(e.type.replace(/_/g, " "))}</b>
+      <time>${fmt(e.t_ms)}</time> <b>${esc(e.type.replace(/_/g, " "))}</b>
       <span class="dim" style="font-size:.85rem">(${esc(e.detector)}${e.rule_id ? `: ${esc(e.rule_id)}` : ""})</span>
       <p class="said">Heard in <q>${esc(e.utterance)}</q></p>
       <details style="margin-top:.6rem"><summary class="btn" style="min-height:40px;display:inline-flex">I disagree</summary>
