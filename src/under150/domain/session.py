@@ -85,6 +85,10 @@ class CallSession:
             self.guard_log.append({"t_ms": t_ms, "reason": reason, "text": text})
         return reason
 
+    def fallback_line(self) -> str:
+        """Fixed in-character line spoken in place of a guarded one; rotates with each guard hit."""
+        return FALLBACK_LINES[max(len(self.guard_log) - 1, 0) % len(FALLBACK_LINES)]
+
     def accept_caller_line(self, line: str, t_ms: int) -> str:
         """Run the guards on an LLM line (with this turn's earlier caller lines, so a fact split across
         lines is still caught). Return it, or a FALLBACK_LINES entry if it fails. Store what is spoken."""
@@ -94,7 +98,7 @@ class CallSession:
                 break
             turn.insert(0, u.text)
         if self.guard(" ".join([*turn, line]), t_ms):
-            line = FALLBACK_LINES[(len(self.guard_log) - 1) % len(FALLBACK_LINES)]
+            line = self.fallback_line()
         self.transcript.append(Utterance(speaker=Speaker.CALLER, t_ms=t_ms, text=line))
         return line
 
