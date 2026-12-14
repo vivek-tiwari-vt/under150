@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from under150 import config
 from under150.adapters.llm.caller import caller_reply
 from under150.api import sim
-from under150.adapters.twilio import signature, twiml
+from under150.adapters.twilio import relay as relay_frames, signature, twiml
 from under150.adapters.twilio.voice import TwilioVoice
 from under150.domain.citations import apply_mapping, suggest_mapping
 from under150.domain.clock import compute_intervals
@@ -168,10 +168,46 @@ async def twiml_after(request: Request) -> Response:
 
 @app.websocket("/ws/relay")
 async def relay(ws: WebSocket) -> None:
-    """ConversationRelay socket. 1 validate handshake signature, 2 on setup: t0, load scenario,
-    3 on prompt: safety check -> detect events -> scenario.step -> stream caller tokens,
-    4 on interrupt: store heard_text, 5 on dtmf '*': end(reason='trainee_ended')."""
-    raise NotImplementedError("Phase 1: US1, US3, US4, US5")
+    """ConversationRelay socket (#7). The handshake carries X-Twilio-Signature over our public wss URL.
+    The loop lives in adapters/twilio/relay.serve; here: which stored call this is, and how it is saved."""
+    settings = config.load()
+    if not signature.validate(settings.twilio_auth_token, _ws_url(settings), None, ws.headers.get("x-twilio-signature")):
+        log.warning("refused unsigned relay handshake")
+        await ws.close(code=1008)
+        return
+    await ws.accept()
+    call_id = ""
+
+    def start(setup: relay_frames.Setup) -> CallSession:
+        """The call row /twiml/voice made for this CallSid; its scenario wins over the <Parameter>."""
+        nonlocal call_id
+        conn = db()
+        row = repo.call_by_sid(conn, setup.callSid) if setup.callSid else None
+        param = setup.customParameters.get("scenario_id", "")
+        if row is not None:
+            call_id, scenario_id = row["id"], row["scenario_id"]
+        else:   # no /twiml/voice row (a test call, a restart): store it now
+            scenario_id = param if param in SCENARIO_IDS else DEFAULT_ROTATION[0]
+            kind = setup.customParameters.get("call_kind", "dial_in")
+            call_id = repo.create_call(conn, scenario_id, kind if kind in CALL_KINDS else "dial_in", None, setup.callSid or None)
+        s = load_scenario(scenario_id)
+        return CallSession(scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s), seed=call_id)
+
+    def finish(ses: CallSession) -> None:
+        """Rewrite the call's transcript and events (heard_text may have changed), then score it.
+        Runs before an `end` frame and again on close, so both writes must give the same rows."""
+        conn = db()
+        conn.execute("DELETE FROM utterances WHERE call_id = ?", (call_id,))
+        conn.execute("DELETE FROM events WHERE call_id = ?", (call_id,))
+        for u in ses.transcript:
+            repo.save_utterance(conn, call_id, u.speaker.value, u.t_ms, u.text, u.heard_text)
+        repo.save_events(conn, call_id, ses.events)
+        if ses.ended == "break_character":
+            repo.finish_call(conn, call_id, compute_intervals(ses.events, ses.scenario.compressions_require), ses.ended)
+        else:
+            close_call(conn, call_id, ses.ended or "hangup")
+
+    await relay_frames.serve(ws, start, lambda ses, a, t: caller_reply(ses, a, t, settings), finish)
 
 
 @app.get("/api/scenarios")

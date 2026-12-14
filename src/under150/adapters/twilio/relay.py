@@ -86,7 +86,7 @@ from pydantic import ValidationError  # noqa: E402
 log = logging.getLogger("under150.relay")
 
 
-async def _until(gen: AsyncIterator[str], stop: asyncio.Event) -> AsyncIterator[str]:
+async def until(gen: AsyncIterator[str], stop: asyncio.Event) -> AsyncIterator[str]:
     """Items of gen until stop is set; a stop while waiting cancels the pending item."""
     stopper = asyncio.ensure_future(stop.wait())
     try:
@@ -128,14 +128,13 @@ async def serve(ws, start: Callable[[Setup], object], reply: Callable[[object, o
         cut.clear()
 
     async def speak(action, t_ms: int) -> None:
-        held = None   # hold one chunk back so the last one can carry last=true
+        # each piece goes out the moment it exists (the filler at once); an empty last=true closes the turn.
+        # shortcut: the empty closing token is the pattern of Twilio's sample apps, unverified until a live call
         async with contextlib.aclosing(reply(ses, action, t_ms)) as chunks:
-            async for chunk in _until(chunks, cut):
-                if held is not None:
-                    await ws.send_text(text_token(held + " ", last=False))
-                held = chunk
-        if held is not None and not cut.is_set():
-            await ws.send_text(text_token(held, last=True))
+            async for chunk in until(chunks, cut):
+                await ws.send_text(text_token(chunk + " ", last=False))
+        if not cut.is_set():
+            await ws.send_text(text_token("", last=True))
 
     async def end_call(reason: str, say: str | None = None) -> None:
         await stop_reply()
