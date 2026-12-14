@@ -10,17 +10,23 @@ Interface for the API / simulator:
 - accept_caller_line(line, t_ms) -> str: guard + store one caller line (a fallback replaces a bad one).
   Store the whole spoken turn as ONE line so on_interrupt's heard_text maps onto it.
 - on_interrupt(heard, t_ms), on_dtmf(digit, t_ms), tick(t_ms) for the max call length.
-- guard_log: list of {"t_ms", "reason" (medical_advice | role_claim | leak), "text"} for tmp/guard.log.
+- guard_log: list of {"t_ms", "reason" (medical_advice | role_claim | leak | jargon), "text"} for tmp/guard.log.
+- seed: set per call (the call id) so scripted lines vary between calls; rng() is seeded per turn.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
+from random import Random
 
 from under150.domain import safety
+from under150.domain.caller_script import has_jargon
 from under150.domain.detector import detect
 from under150.domain.models import CallerState, ProtocolEvent, ProtocolLine, Scenario, Speaker, Utterance
 from under150.domain.scenario import step, unrevealed_texts
 
+# A hedged command does not calm a panicked caller (STT keeps fillers like "um").
+HEDGES = re.compile(r"\b(maybe|i think|i guess|kind of|sort of|try to|if you can|perhaps|um+|uh+)\b", re.I)
 FALLBACK_LINES = ["I don't know, I don't know, please!", "Please, just tell me what to do!", "What? Say that again!"]
 
 
@@ -44,6 +50,11 @@ class CallSession:
     max_duration_ms: int = 6 * 60_000
     guard_log: list[dict] = field(default_factory=list)
     ended: str | None = None       # end reason once the call is over
+    seed: str = ""                 # per call (e.g. the call id): varies scripted lines between calls
+
+    def rng(self) -> Random:
+        """Seeded per call and turn: two calls sound different, a replay sounds the same."""
+        return Random(f"{self.seed}:{len(self.transcript)}")
 
     def known_facts(self) -> list[str]:
         return [f.text for f in self.scenario.facts if f.id in self.state.revealed]
@@ -72,15 +83,20 @@ class CallSession:
             return over
         found = detect(text, t_ms)
         self.events.extend(found)
-        self.state, released = step(self.scenario, self.state, [e.type for e in found])
+        self.state, released = step(self.scenario, self.state, [e.type for e in found],
+                                    confident=not HEDGES.search(text))
         return Action(kind="speak", released_facts=[f.text for f in released], panic=self.state.panic,
                       compressing=self.state.compressing)
 
     def guard(self, text: str, t_ms: int) -> str | None:
-        """Advice, role and hidden-fact guards on caller text. Returns the reason, logged, or None."""
+        """Advice, role, hidden-fact and jargon guards on caller text. Returns the reason, logged, or None.
+        Jargon: a dispatcher word ("agonal", "CPR") the trainee has not said and no released fact holds."""
         reason = safety.caller_line_violation(text)
         if reason is None and safety.leaks_hidden_fact(text, unrevealed_texts(self.scenario, self.state)):
             reason = "leak"
+        said = " ".join([*(u.text for u in self.transcript if u.speaker is Speaker.TRAINEE), *self.known_facts()])
+        if reason is None and has_jargon(text, said):
+            reason = "jargon"
         if reason:
             self.guard_log.append({"t_ms": t_ms, "reason": reason, "text": text})
         return reason

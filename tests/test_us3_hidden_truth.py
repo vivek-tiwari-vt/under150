@@ -91,3 +91,16 @@ def test_every_scenario_steps_to_full_release(sid):
     else:
         st, _ = step(s, st, [E.INSTRUCTED_FLOOR, *s.compressions_require])
         assert st.compressing and st.patient_position == "floor"
+
+
+def test_only_confident_commands_lower_panic(s1):
+    st = initial_state(s1)
+    st, _ = step(s1, st, [E.RECOGNIZED_ARREST], confident=False)
+    assert st.panic == 3 and st.quiet_turns == 0
+
+
+def test_compress_turns_count_while_compressing(s1):
+    st = initial_state(s1)
+    st, _ = step(s1, st, [E.INSTRUCTED_FLOOR, E.INSTRUCTED_HANDS, E.INSTRUCTED_PUSH])
+    st, _ = step(s1, st, [])
+    assert st.compressing and st.compress_turns == 2

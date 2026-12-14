@@ -24,12 +24,13 @@ def initial_state(s: Scenario) -> CallerState:
     return CallerState(panic=s.caller.start_panic, patient_position=s.patient.position if s.patient else None)
 
 
-def step(s: Scenario, state: CallerState, events: list[EventType]) -> tuple[CallerState, list[Fact]]:
+def step(s: Scenario, state: CallerState, events: list[EventType],
+         confident: bool = True) -> tuple[CallerState, list[Fact]]:
     """Apply one trainee turn. Returns the new state and the facts released THIS turn.
     Rules: a fact is released only by one of its revealed_by events; `repeat_needed` facts need the
-    second ask; panic drops by 1 on a clear command, rises by 1 after 2 turns with no protocol event;
-    compressing becomes True only when every event in compressions_require has been heard and the
-    patient is on the floor (instructed_floor moves a patient off a bed)."""
+    second ask; panic drops by 1 on a clear, confident command (a hedged one calms nobody), rises by 1
+    after 2 turns with no protocol event; compressing becomes True only when every event in
+    compressions_require has been heard and the patient is on the floor (instructed_floor moves a patient off a bed)."""
     st = state.model_copy(deep=True)
     heard = set(events)
     st.instructions_heard |= heard
@@ -41,7 +42,7 @@ def step(s: Scenario, state: CallerState, events: list[EventType]) -> tuple[Call
         if st.asks[f.id] >= (2 if f.repeat_needed else 1):
             st.revealed.add(f.id)
             released.append(f)
-    if heard & CLEAR_COMMANDS:
+    if heard & CLEAR_COMMANDS and confident:
         st.panic, st.quiet_turns = max(0, st.panic - 1), 0
     elif heard:
         st.quiet_turns = 0
@@ -53,6 +54,7 @@ def step(s: Scenario, state: CallerState, events: list[EventType]) -> tuple[Call
         st.patient_position = "floor"
     st.compressing = st.compressing or (bool(s.compressions_require) and st.patient_position == "floor"
                                         and set(s.compressions_require) <= st.instructions_heard)
+    st.compress_turns += st.compressing
     return st, released
 
 

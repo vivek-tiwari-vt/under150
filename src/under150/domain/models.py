@@ -228,3 +228,4 @@ class CallerState(BaseModel):
     instructions_heard: set[EventType] = Field(default_factory=set)   # every event heard so far
     asks: dict[str, int] = Field(default_factory=dict)                 # fact id -> revealing asks heard (repeat_needed)
     quiet_turns: int = Field(default=0, ge=0)                          # turns in a row with no protocol event
+    compress_turns: int = Field(default=0, ge=0)                       # turns spent compressing (she tires)

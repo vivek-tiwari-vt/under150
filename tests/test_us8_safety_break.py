@@ -76,3 +76,17 @@ def test_prompt_detects_and_steps(s1, card):
 
 def test_other_digits_are_ignored(s1, card):
     assert _session(s1, card).on_dtmf("5", 1_000) is None
+
+
+def test_dispatcher_jargon_is_replaced_unless_the_trainee_said_it(s1, card):
+    s = _session(s1, card)
+    assert s.accept_caller_line("Is it agonal breathing?", 1_000) in FALLBACK_LINES
+    assert s.guard_log[-1]["reason"] == "jargon"
+    s.on_prompt("This is cardiac arrest. Start CPR.", 2_000)
+    assert s.accept_caller_line("Cardiac arrest? Oh God, okay, CPR.", 2_500) == "Cardiac arrest? Oh God, okay, CPR."
+
+
+def test_hedged_command_does_not_calm_her(s1, card):
+    s = _session(s1, card)
+    assert s.on_prompt("Um, maybe try to push hard on his chest?", 1_000).panic == 3
+    assert s.on_prompt("Push hard and fast in the center of his chest.", 2_000).panic == 2
