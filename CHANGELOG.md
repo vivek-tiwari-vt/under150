@@ -3,6 +3,7 @@
 Public, dated, one line per working day. Judges may read it for Technological Implementation and the automated review. Put the tester's words (with permission) next to any change they caused.
 
 ## Unreleased
+- Mon Dec 14, 2026: #7 relay socket. Signed handshake, a turn in pieces, the caller streamed with the filler first, interrupts keep what was heard, star and the 6-minute limit end the call, every turn stored. Twilio played by tests and by a local socket client (10 calls, 0 guard hits); no real phone call yet.
 - Sun Dec 13, 2026: pack created. Docs, protocol card (12 lines, each with a named source), 3 synthetic scenarios, 15 labelled eval calls (133 trainee turns), 3 benchmark spikes plus a signature cross-check, scaffold with 68 passing tests and 29 red stubs.
 
 <!-- Template

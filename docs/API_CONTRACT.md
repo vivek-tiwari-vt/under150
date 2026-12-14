@@ -32,7 +32,7 @@ Handshake carries `X-Twilio-Signature` (validate with the `wss://` URL and no pa
 | in | `interrupt` | `utteranceUntilInterrupt`, `durationUntilInterruptMs` |
 | in | `dtmf` | `digit` (`*` ends the scenario) |
 | in | `info`, `error` | logged |
-| out | `text` | `{"type":"text","token":"...","last":false,"interruptible":true}` streamed; last frame `last:true` |
+| out | `text` | `{"type":"text","token":"...","last":false,"interruptible":true}` streamed as each piece is ready (filler first); the turn closes with `{"type":"text","token":"","last":true}` |
 | out | `play` | `{"type":"play","source":"https://HOST/audio/gasp.mp3","loop":1}` (optional ambient clip) |
 | out | `end` | `{"type":"end","handoffData":"{\"reason\":\"trainee_ended\"}"}`; reasons `trainee_ended`, `break_character`, `max_duration` |
 
@@ -40,7 +40,7 @@ Never sent: `sendDigits`.
 
 ### `POST /twiml/after` (form-encoded, `<Connect action>`)
 - Signed like `/twiml/voice`. Fields: `CallSid`, `SessionId`, `SessionStatus` (`ended`, `completed`, `failed`), `SessionDuration`, `HandoffData` (JSON string, when we ended it), `ErrorCode`, `ErrorMessage`.
-- Response: `<Response><Say>{voice debrief}</Say><Hangup/></Response>`. For `break_character`: `<Response><Hangup/></Response>`.
+- Response: `<Response><Say>{voice debrief}</Say><Hangup/></Response>`. For `break_character`: `<Response><Say>{BREAK_CHARACTER}</Say><Hangup/></Response>`: Twilio says the safety line itself, so the relay ending can never cut it off. The call is stored with its times and no scorecard.
 
 ## Our routes
 

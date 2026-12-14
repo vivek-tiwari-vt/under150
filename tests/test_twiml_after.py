@@ -41,9 +41,9 @@ async def test_debrief_speaks_both_times(conn, make_event):
     assert len(repo.load_report(conn, cid)["feedback"]) == len(report["feedback"])   # retry is idempotent
 
 
-async def test_break_character_just_hangs_up(conn):
+async def test_break_character_says_the_safety_line(conn):
     r = await _post({"CallSid": "CA9", "HandoffData": json.dumps({"reason": "break_character"})})
-    assert r.status_code == 200 and "<Say>" not in r.text and "<Hangup/>" in r.text
+    assert r.status_code == 200 and "Stopping the scenario" in r.text and "<Hangup/>" in r.text
 
 
 async def test_unknown_call_and_bad_signature(conn):

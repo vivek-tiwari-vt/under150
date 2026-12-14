@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from under150 import config
 from under150.adapters.llm.caller import caller_reply
 from under150.api import sim
+from under150.api.relay import RelayCall
 from under150.adapters.twilio import signature, twiml
 from under150.adapters.twilio.voice import TwilioVoice
 from under150.domain.citations import apply_mapping, suggest_mapping
@@ -28,7 +29,7 @@ from under150.domain.identity import trainee_id
 from under150.domain.models import CallType
 from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
 from under150.domain.protocol import card_path, load_card, parse_card
-from under150.domain.safety import NOT_A_PROTOCOL, validate_ring_target
+from under150.domain.safety import BREAK_CHARACTER, NOT_A_PROTOCOL, validate_ring_target
 from under150.domain.scenario import SCENARIOS, initial_state, load_scenario, reveal_times
 from under150.domain.session import CallSession
 from under150.store import repo
@@ -41,6 +42,7 @@ _rotation = itertools.count()
 XML = "text/xml"
 RING_LIMIT, RING_WINDOW_S = 3, 600
 _ring_log: dict[str, deque[float]] = defaultdict(deque)
+SCENARIO_IDS = frozenset(f.stem for f in SCENARIOS.glob("*.json"))
 
 
 def _rate_limited(key: str, now: float) -> bool:
@@ -137,7 +139,7 @@ async def twiml_voice(request: Request) -> Response:
 @app.post("/twiml/after")
 async def twiml_after(request: Request) -> Response:
     """<Connect action> URL: runs when the relay session ends (HandoffData, SessionStatus).
-    Return <Say> voice debrief then <Hangup/>. If the session ended for break_character, just hang up."""
+    Return <Say> voice debrief then <Hangup/>. A break_character end says the fixed safety line, then hangs up."""
     settings = config.load()
     form = await _signed_form(request, settings)
     if form is None:
@@ -147,11 +149,14 @@ async def twiml_after(request: Request) -> Response:
     except (ValueError, AttributeError):
         reason = ""
     status = form.get("SessionStatus", "")
-    hangup = '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>'
-    if reason == "break_character":
-        return Response(content=hangup, media_type=XML)
     conn = db()
     call = repo.call_by_sid(conn, form.get("CallSid", ""))
+    if reason == "break_character":   # the safety line, said by Twilio itself: never cut off by the relay ending
+        if call is not None:   # stored with its times, but no scorecard (same as the simulator)
+            s = load_scenario(call["scenario_id"])
+            events = [e for e in repo.load_events(conn, call["id"]) if e.detector.value != "llm"]
+            repo.finish_call(conn, call["id"], compute_intervals(events, s.compressions_require), reason)
+        return Response(content=twiml.say_and_hangup(BREAK_CHARACTER), media_type=XML)
     if call is None:
         log.warning("no stored call for this CallSid; plain goodbye")
         return Response(content=twiml.say_and_hangup(f"Scenario over. {NOT_A_PROTOCOL}"), media_type=XML)
@@ -162,10 +167,16 @@ async def twiml_after(request: Request) -> Response:
 
 @app.websocket("/ws/relay")
 async def relay(ws: WebSocket) -> None:
-    """ConversationRelay socket. 1 validate handshake signature, 2 on setup: t0, load scenario,
-    3 on prompt: safety check -> detect events -> scenario.step -> stream caller tokens,
-    4 on interrupt: store heard_text, 5 on dtmf '*': end(reason='trainee_ended')."""
-    raise NotImplementedError("Phase 1: US1, US3, US4, US5")
+    """ConversationRelay socket (#7). The handshake must carry a valid X-Twilio-Signature for our
+    wss:// URL with no params, else it is refused before accept. The call loop is api/relay.py."""
+    settings = config.load()
+    if not signature.validate(settings.twilio_auth_token, _ws_url(settings), None,
+                              ws.headers.get("x-twilio-signature")):
+        log.warning("refused unsigned relay handshake")
+        await ws.close(code=1008)
+        return
+    await ws.accept()
+    await RelayCall(ws, db(), SCENARIO_IDS, settings).run()
 
 
 @app.get("/api/scenarios")
@@ -209,7 +220,6 @@ async def ring_me(payload: dict) -> dict:
 SIM_BADGE = "Simulator, not a phone call"
 MAX_TURN_CHARS = 500
 MAX_HEARD_CHARS = 2000   # a caller turn (filler plus line) is far shorter
-SCENARIO_IDS = frozenset(f.stem for f in SCENARIOS.glob("*.json"))
 
 
 def _bad(msg: str, status: int = 400) -> JSONResponse:
