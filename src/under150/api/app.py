@@ -1,14 +1,15 @@
 """FastAPI routes only. Business logic lives in domain/. See docs/API_CONTRACT.md."""
 from __future__ import annotations
 
+import contextlib
 import functools
 import hmac
 import itertools
-import time
-from collections import defaultdict, deque
 import json
 import logging
 import sqlite3
+import time
+from collections import defaultdict, deque
 from pathlib import Path
 
 from fastapi import FastAPI, Request, WebSocket
@@ -16,6 +17,8 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from under150 import config
+from under150.adapters.llm.caller import caller_reply
+from under150.api import sim
 from under150.adapters.twilio import signature, twiml
 from under150.adapters.twilio.voice import TwilioVoice
 from under150.domain.citations import apply_mapping, suggest_mapping
@@ -26,7 +29,8 @@ from under150.domain.models import CallType
 from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
 from under150.domain.protocol import card_path, load_card, parse_card
 from under150.domain.safety import NOT_A_PROTOCOL, validate_ring_target
-from under150.domain.scenario import SCENARIOS, load_scenario
+from under150.domain.scenario import SCENARIOS, initial_state, load_scenario, reveal_times
+from under150.domain.session import CallSession
 from under150.store import repo
 
 log = logging.getLogger("under150")
@@ -201,18 +205,139 @@ async def ring_me(payload: dict) -> dict:
     return {"ok": True, "call_sid_suffix": sid[-4:]}
 
 
+SIM_BADGE = "Simulator, not a phone call"
+MAX_TURN_CHARS = 500
+MAX_HEARD_CHARS = 2000   # a caller turn (filler plus line) is far shorter
+SCENARIO_IDS = frozenset(f.stem for f in SCENARIOS.glob("*.json"))
+
+
+def _bad(msg: str, status: int = 400) -> JSONResponse:
+    return JSONResponse({"error": msg}, status_code=status)
+
+
+def _ms(v: object) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+
+def _new_sim(session_id: str, scenario_id: str, call_id: str) -> sim.SimCall | None:
+    """A practice call on the real engine. seed=call id, so two calls sound different."""
+    s = load_scenario(scenario_id)
+    session = CallSession(scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s),
+                          seed=call_id)
+    call = sim.SimCall(session=session, call_id=call_id)
+    return call if sim.add(session_id, call, time.monotonic()) else None
+
+
+@app.post("/api/sim/start")
+async def sim_start(payload: dict):
+    """{scenario_id} -> a new practice call. The session id is also the report id."""
+    scenario_id = payload.get("scenario_id")
+    if scenario_id not in SCENARIO_IDS:   # also keeps a crafted id out of the scenario file path
+        return _bad("no such scenario")
+    call_id = repo.new_call_id()
+    call = _new_sim(call_id, scenario_id, call_id)
+    if call is None:
+        return _bad("too many practice calls right now, try again in a few minutes", 503)
+    s = call.session.scenario
+    return {"session_id": call_id, "badge": SIM_BADGE, "scenario_id": s.id, "panic": call.session.state.panic,
+            "caller": {"name": s.caller.name, "relation": s.caller.relation}, "hidden_facts": len(s.facts)}
+
+
+async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None):
+    """One trainee turn: a "turn" frame (events, clock, facts released) at once, then each "say" chunk
+    of the caller's reply (filler first), then "done". If the browser drops the stream (the trainee cut
+    in), the reply's own cleanup stores what was generated; heard_text arrives with the next turn."""
+    async with call.lock:
+        ses = call.session
+        t_ms = call.last_t_ms = max(t_ms, call.last_t_ms)
+        if heard is not None:
+            ses.on_interrupt(heard, t_ms)   # the last caller line: the trainee heard only this part
+        before = len(ses.events)
+        a = ses.on_prompt(text, t_ms)
+        iv = compute_intervals(ses.events, ses.scenario.compressions_require)
+        yield {"type": "turn", "badge": SIM_BADGE, "ended": a.kind == "end",
+               "end": {"reason": a.reason, "say": a.say} if a.kind == "end" else None,
+               "events": [{"type": e.type.value, "t_ms": e.t_ms, "rule_id": e.rule_id} for e in ses.events[before:]],
+               "clock": iv.model_dump(), "panic": ses.state.panic, "compressing": ses.state.compressing,
+               "released": [{"id": f.id, "label": f.text} for f in ses.scenario.facts
+                            if f.text in a.released_facts]}
+        said: list[str] = []
+        if a.kind == "speak":
+            async with contextlib.aclosing(caller_reply(ses, a, t_ms, config.load())) as reply:
+                async for chunk in reply:
+                    said.append(chunk)
+                    yield {"type": "say", "text": chunk}
+        yield {"type": "done", "caller": " ".join(said)}
+
+
 @app.post("/api/sim/turn")
-async def sim_turn(payload: dict) -> dict:
-    """Browser simulator, same engine, no Twilio: {session_id, text, t_ms} -> {caller, events, clock}."""
-    raise NotImplementedError("Phase 4: US9")
+async def sim_turn(payload: dict, request: Request):
+    """Browser practice call, same engine, no Twilio: {session_id, text, t_ms, heard_text?} ->
+    JSON per docs/API_CONTRACT.md, or NDJSON frames with Accept: application/x-ndjson."""
+    sid, text, t_ms, heard = (payload.get(k) for k in ("session_id", "text", "t_ms", "heard_text"))
+    if not (isinstance(sid, str) and isinstance(text, str) and 0 < len(text.strip()) <= MAX_TURN_CHARS
+            and _ms(t_ms) and (heard is None or (isinstance(heard, str) and len(heard) <= MAX_HEARD_CHARS))):
+        return _bad(f"send {{session_id, text under {MAX_TURN_CHARS} characters, t_ms >= 0}}")
+    call = sim.SESSIONS.get(sid)
+    if call is None:   # no /start: the contract allows a session named by the client with its scenario
+        if payload.get("scenario_id") not in SCENARIO_IDS:
+            return _bad("no such practice call", 404)
+        call = _new_sim(sid, payload["scenario_id"], repo.new_call_id())
+        if call is None:
+            return _bad("too many practice calls right now, try again in a few minutes", 503)
+    if call.rate_limited(time.monotonic()):
+        return _bad(f"slow down: {sim.TURNS_PER_MIN} turns a minute", 429)
+    frames = _sim_frames(call, text.strip(), t_ms, heard)
+    if "application/x-ndjson" in request.headers.get("accept", ""):
+        return StreamingResponse((json.dumps(f) + "\n" async for f in frames), media_type="application/x-ndjson")
+    out: dict = {}
+    async for f in frames:
+        if f["type"] != "say":
+            out.update(f)
+    out.pop("type")
+    return out
+
+
+@app.post("/api/sim/end")
+async def sim_end(payload: dict):
+    """{session_id, t_ms, heard_text?} -> stores the call, scores it, returns the report id and the
+    spoken debrief. A break_character end gets no scorecard."""
+    sid, t_ms, heard = payload.get("session_id"), payload.get("t_ms"), payload.get("heard_text")
+    call = sim.SESSIONS.get(sid) if isinstance(sid, str) else None
+    if call is None:
+        return _bad("no such practice call", 404)
+    async with call.lock:
+        if sim.SESSIONS.get(sid) is not call:   # a second /end waited on the lock: the first one stored it
+            return _bad("no such practice call", 404)
+        ses = call.session
+        t = max(t_ms if _ms(t_ms) else 0, call.last_t_ms)
+        if isinstance(heard, str) and len(heard) <= MAX_HEARD_CHARS and not ses.ended:
+            ses.on_interrupt(heard, t)
+        ses.tick(t)                       # past 6 minutes the call ended on max_duration
+        ses.on_dtmf("*", t)               # otherwise the trainee hung up (star or the End button)
+        sim.SESSIONS.pop(sid, None)
+        conn = db()
+        cid = repo.create_call(conn, ses.scenario.id, "simulator", call_id=call.call_id)
+        for u in ses.transcript:
+            repo.save_utterance(conn, cid, u.speaker.value, u.t_ms, u.text, u.heard_text)
+        repo.save_events(conn, cid, ses.events)
+        if ses.ended == "break_character":
+            repo.finish_call(conn, cid, compute_intervals(ses.events, ses.scenario.compressions_require), ses.ended)
+            return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None}
+        debrief = close_call(conn, cid, ses.ended)
+    return {"badge": SIM_BADGE, "report_id": cid, "reason": ses.ended, "debrief": debrief}
 
 
 @app.get("/api/report/{call_id}")
 async def report(call_id: str):
     """The report payload (docs/API_CONTRACT.md). The 16-character call id is the only key."""
-    r = repo.load_report(db(), call_id)
+    conn = db()
+    r = repo.load_report(conn, call_id)
     if r is None:
         return JSONResponse({"error": "no such report"}, status_code=404)
+    s = load_scenario(r["scenario_id"])
+    when = reveal_times(s, [e for e in repo.load_events(conn, call_id) if e.detector.value != "llm"])
+    r["facts"] = [{"id": f.id, "text": f.text, "revealed_ms": when[f.id]} for f in s.facts]
     return r
 
 

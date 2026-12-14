@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from under150.domain.models import CallerState, EventType, Fact, Scenario
+from under150.domain.models import CallerState, EventType, Fact, ProtocolEvent, Scenario
 
 SCENARIOS = Path(__file__).resolve().parents[3] / "data" / "scenarios"
 # A clear command calms the caller (PRD): a recognition or any instruction.
@@ -60,3 +60,13 @@ def step(s: Scenario, state: CallerState, events: list[EventType],
 
 def unrevealed_texts(s: Scenario, state: CallerState) -> list[str]:
     return [f.text for f in s.facts if f.id not in state.revealed]
+
+
+def reveal_times(s: Scenario, events: list[ProtocolEvent]) -> dict[str, int | None]:
+    """When each fact was released (fact id -> t_ms, None if never), by replaying `step` over the
+    stored events. One trainee turn's events share its t_ms, so grouping by t_ms rebuilds the turns."""
+    state, out = initial_state(s), dict.fromkeys((f.id for f in s.facts), None)
+    for t in sorted({e.t_ms for e in events}):
+        state, released = step(s, state, [e.type for e in events if e.t_ms == t])
+        out.update((f.id, t) for f in released)
+    return out

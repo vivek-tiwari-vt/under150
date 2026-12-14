@@ -48,13 +48,25 @@ Never sent: `sendDigits`.
 - Body `{ "to": "+13125550100", "access_code": "..." }`
 - 200 `{ "ok": true, "call_sid_suffix": "a1b2" }` | 400 `{ "error": "refused: emergency or short code" }` | 403 wrong code | 429 rate limited (3 per 10 min per code).
 
-### `POST /api/sim/turn`
-- Body `{ "session_id": str, "scenario_id": str, "text": str, "t_ms": int }`
-- 200 `{ "badge": "Simulator, not a phone call", "caller": str, "events": [{"type": str, "t_ms": int, "rule_id": str}], "clock": {"recognition_ms": int|null, "first_compression_ms": int|null}, "ended": bool }`
-- 20 requests per minute per `session_id`.
+### Browser practice call (`/api/sim/*`)
+In-memory sessions: 15 min idle TTL, at most 200 live, 20 turns per minute per session (429). Nothing is stored until `end`. `t_ms` is ms since the trainee pressed Answer and never runs backwards.
+
+`POST /api/sim/start`
+- Body `{ "scenario_id": str }` -> 200 `{ "session_id", "badge": "Simulator, not a phone call", "scenario_id", "panic", "caller": {"name", "relation"}, "hidden_facts": int }` | 400 unknown scenario | 503 too many live calls.
+- `session_id` is a random 16-character token and becomes the report id. The trainee speaks first: no scenario has the caller open the call.
+
+`POST /api/sim/turn`
+- Body `{ "session_id": str, "text": str (1-500 chars), "t_ms": int, "heard_text": str? }`. `heard_text`: what the trainee heard of the last caller line before cutting in. A `session_id` with no `/start` is created when the body also names a `scenario_id`.
+- 200 JSON `{ "badge", "caller": str, "events": [{"type", "t_ms", "rule_id"}], "clock": {"recognition_ms": int|null, "first_compression_ms": int|null}, "ended": bool, "end": {"reason", "say"}|null, "panic", "compressing", "released": [{"id", "label"}] }`. On `end` the caller says nothing; `say` is fixed copy (break character).
+- With `Accept: application/x-ndjson`: one JSON object per line: `{"type":"turn", ...the fields above but caller}` at once, then `{"type":"say","text"}` per chunk (the filler first), then `{"type":"done","caller"}`. Dropping the stream (the trainee cut in) keeps what was generated.
+- 400 bad body | 404 unknown session | 429 rate limited.
+
+`POST /api/sim/end`
+- Body `{ "session_id", "t_ms", "heard_text"? }` -> 200 `{ "badge", "report_id": str|null, "reason", "debrief": str|null }`. Stores the call (`kind: "simulator"`), scores it and returns the spoken debrief. `break_character` ends get no report.
 
 ### `GET /api/report/{call_id}`
-- 200 `{ "call_id", "scenario_id", "kind", "intervals": {...}, "targets": {"recognition_ms": 90000, "first_compression_ms": 150000}, "timeline": [Utterance], "events": [ProtocolEvent], "feedback": [FeedbackItem], "recording_url": "/api/report/{call_id}/audio" | null, "note": NOT_A_PROTOCOL }`
+- 200 `{ "call_id", "scenario_id", "kind", "intervals": {...}, "targets": {"recognition_ms": 90000, "first_compression_ms": 150000}, "timeline": [Utterance], "events": [ProtocolEvent], "feedback": [FeedbackItem], "recording_url": "/api/report/{call_id}/audio" | null, "note": NOT_A_PROTOCOL, "facts": [{"id", "text", "revealed_ms": int|null}] }`
+- `facts`: when each hidden fact was released (replayed from the events), `null` if the trainee never asked.
 - `call_id` is a random 16-character token; the report URL is the only key. No phone numbers in the payload.
 
 ### `GET /api/report/{call_id}/audio`

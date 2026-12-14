@@ -1,13 +1,16 @@
 /*
- * Browser call console (layout shell). The engine is wired in issue #17.
- * Nothing here invents engine results: until #17 calls these hooks, the console shows empty states.
+ * Browser call console (layout shell). sim.js drives it with the engine (issue #17).
+ * Nothing here invents engine results: without those hooks the console shows empty states.
  *
- * Hooks for #17 (all t_ms are milliseconds since the trainee pressed Answer):
+ * Hooks (all t_ms are milliseconds since the trainee pressed Answer):
+ *   Console.onAnswer(fn)         fn() runs when the trainee answers the ringing line.
  *   Console.onSay(fn)            fn({text, t_ms}) runs when the trainee sends a line (typed or spoken).
  *                                Without a handler the line is shown and marked "not scored".
- *   Console.onEnd(fn)            fn({reason, t_ms}) runs when the trainee ends the call (button or "*").
+ *   Console.say(text, t_ms)      Sends a trainee line as if typed (speech input uses it).
+ *   Console.onEnd(fn)            fn({reason, t_ms}) runs when the call ends (button, "*" or end()). It may
+ *                                return (a promise of) {report_id, message} to fill in the ended screen.
  *   Console.onMic(fn)            fn(true|false) when hold-to-talk starts and stops.
- *   Console.addLine({speaker, text, t_ms, heard_text})
+ *   Console.addLine({speaker, text, t_ms, heard_text}) -> the line element (replaceWith it to update a line)
  *                                speaker: "caller" | "trainee" | "system". For an interrupted caller
  *                                line pass heard_text: the unheard rest of text shows struck through.
  *   Console.addEvent({type, t_ms, rule_id})   Pins a chip on the clock track: green before the line, amber after.
@@ -75,7 +78,7 @@ const Console = (() => {
     const h = $(`scr-${name}`).querySelector("h1");
     if (h) { h.tabIndex = -1; h.focus({ preventScroll: false }); }
   };
-  const handlers = { say: null, end: null, mic: null };
+  const handlers = { say: null, end: null, mic: null, answer: null };
   let t0 = null, ended = false, raf = 0, speaking = false;
   const PANIC = ["calm", "worried", "panicking", "frantic"];
 
@@ -116,6 +119,7 @@ const Console = (() => {
     p.innerHTML = `${who ? `<span class="who">${U150.esc(who)} <time>${U150.fmt(t_ms)}</time></span>` : ""}${body}`;
     $("transcript").append(p);
     $("transcript").scrollTop = $("transcript").scrollHeight;
+    return p;
   }
 
   let lastTop = -99, lane = 0;
@@ -178,17 +182,20 @@ const Console = (() => {
     if (ended) return;
     ended = true; cancelAnimationFrame(raf); hush(); setSpeaking(false); Line.stop();
     const t = now();
-    handlers.end?.({ reason, t_ms: t });
-    $("end-msg").textContent = message || `You hung up at ${U150.fmt(t)}.` +
-      (report_id ? "" : " This build has no caller engine yet, so there's no report for this call.");
-    if (report_id) { $("report-link").href = `/report.html?id=${encodeURIComponent(report_id)}`; $("report-link").hidden = false; }
+    const link = (id) => { $("report-link").href = `/report.html?id=${encodeURIComponent(id)}`; $("report-link").hidden = false; };
+    const after = handlers.end?.({ reason, t_ms: t });
+    $("end-msg").textContent = message || `You hung up at ${U150.fmt(t)}.`;
+    if (report_id) link(report_id);
     show("ended");
+    Promise.resolve(after).then((r) => {
+      if (r?.message) $("end-msg").textContent = r.message;
+      if (r?.report_id) { link(r.report_id); $("report-link").focus(); }
+    }, () => {});
   }
 
-  function say(text) {
+  function say(text, t_ms = now()) {
     text = text.trim();
     if (!text || ended || t0 === null) return;
-    const t_ms = now();
     addLine({ speaker: "trainee", text, t_ms });
     if (handlers.say) handlers.say({ text, t_ms });
     else if (!say.warned) { say.warned = true; addLine({ speaker: "system", text: "No caller engine on this build yet. Your words show here but nobody is scoring them." }); }
@@ -276,11 +283,12 @@ const Console = (() => {
     $("say").focus();
     t0 = performance.now();
     raf = requestAnimationFrame(tick);
+    handlers.answer?.();
   }
 
   const api = {
     onSay: (fn) => (handlers.say = fn), onEnd: (fn) => (handlers.end = fn), onMic: (fn) => (handlers.mic = fn),
-    addLine, addEvent, setPanic, setSpeaking, revealFact, speak, hush, end, now, scenario: null,
+    onAnswer: (fn) => (handlers.answer = fn), say, addLine, addEvent, setPanic, setSpeaking, revealFact, speak, hush, end, now, scenario: null,
   };
   boot();   // script sits at the end of <body>, so the DOM is ready
   drawWave(0);

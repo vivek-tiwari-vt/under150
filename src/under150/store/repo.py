@@ -110,10 +110,10 @@ def ensure_trainee(conn: sqlite3.Connection, trainee_id: str) -> None:
 
 
 def create_call(conn: sqlite3.Connection, scenario_id: str, kind: str = "dial_in", trainee_id: str | None = None,
-                call_sid: str | None = None) -> str:
+                call_sid: str | None = None, call_id: str | None = None) -> str:
     if trainee_id:
         ensure_trainee(conn, trainee_id)
-    call_id = new_call_id()
+    call_id = call_id or new_call_id()
     conn.execute("INSERT INTO calls(id, trainee_id, call_sid, scenario_id, kind) VALUES (?, ?, ?, ?, ?)",
                  (call_id, trainee_id, call_sid, scenario_id, kind))
     return call_id
