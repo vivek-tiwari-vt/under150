@@ -11,7 +11,7 @@ BANNED = [r"\bcertified\b(?! protocol)", r"\bcertif(y|ies|ication)\b", r"\bAHA[-
 
 def _copy_strings():
     yield from (safety.DISCLAIMER, safety.BREAK_CHARACTER, safety.NOT_A_PROTOCOL)
-    for f in ("index.html", "report.html"):
+    for f in ("index.html", "practice.html", "report.html"):
         p = ROOT / "web" / f
         if p.exists():
             yield p.read_text()
@@ -33,6 +33,6 @@ def test_not_a_protocol_line_fits_every_call_type():
 
 
 def test_web_pages_use_the_fixed_debrief_copy():
-    for f in ("index.html", "report.html"):
+    for f in ("index.html", "practice.html", "report.html"):
         text = (ROOT / "web" / f).read_text()
         assert "T-CPR outline" not in text and safety.NOT_A_PROTOCOL in text, f

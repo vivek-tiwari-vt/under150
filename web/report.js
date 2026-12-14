@@ -1,0 +1,142 @@
+/*
+ * Report page. Renders GET /api/report/{id} (shape in docs/API_CONTRACT.md):
+ *   {call_id, scenario_id, kind, intervals:{recognition_ms, first_compression_ms}, targets,
+ *    timeline:[{speaker,t_ms,text,heard_text}], events:[{type,t_ms,utterance,detector,rule_id}],
+ *    feedback:[{kind,message,protocol_line_id,quoted_line,evidence_t_ms,evidence_text}], recording_url, note}
+ * Optional, not yet in the contract: facts:[{id, text, revealed_ms|null}] for the "holding back" list.
+ * Report.render(data) is exposed so the page can be checked without the API.
+ */
+const Report = (() => {
+  const $ = (id) => document.getElementById(id);
+  const fmt = U150.fmt, esc = U150.esc;
+  let callId = null;
+
+  function state(msg) { $("state").innerHTML = msg; $("state").hidden = false; $("report").hidden = true; }
+
+  // "18 seconds" under a minute, "1:05" above: how a trainer says it out loud.
+  const span = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? `${s} second${s === 1 ? "" : "s"}` : fmt(ms); };
+  function time(el, ms, target, what, never) {
+    el.querySelector(".v").textContent = fmt(ms);
+    el.classList.toggle("met", ms != null && ms < target);
+    el.classList.toggle("over", !(ms != null && ms < target));
+    el.querySelector(".verdict").textContent = ms == null ? never :
+      ms < target ? `${what} at ${fmt(ms)}. ${span(target - ms)} to spare.` : `${what} at ${fmt(ms)}. ${span(ms - target)} past the line.`;
+  }
+
+  function render(d, scenario = null) {
+    const targets = d.targets || { recognition_ms: U150.T90, first_compression_ms: U150.T150 };
+    $("title").textContent = scenario ? scenario.title : "Your practice call";
+    $("subtitle").textContent = `Practice call debrief. Not a real call.${scenario ? ` Caller: ${scenario.caller.name}, ${scenario.caller.relation}.` : ""}`;
+    const pack = scenario && scenario.call_type !== "cardiac_arrest";
+    $("t-rec").parentElement.parentElement.hidden = !!pack;
+    if (!pack) {
+      time($("t-rec"), d.intervals?.recognition_ms ?? null, targets.recognition_ms, "You called the arrest", "You never called it as an arrest on this call.");
+      time($("t-comp"), d.intervals?.first_compression_ms ?? null, targets.first_compression_ms, "First push", "No compressions started on this call.");
+    }
+
+    const timeline = d.timeline || [], events = d.events || [];
+    const end = Math.max(180000, ...timeline.map((u) => u.t_ms), ...events.map((e) => e.t_ms));
+    const pct = (t) => `${(t / end) * 100}%`;
+    $("bar").querySelector(".z90").style.left = pct(targets.recognition_ms);
+    $("bar").querySelector(".z150").style.left = pct(targets.first_compression_ms);
+    $("bar").querySelector(".z90").hidden = $("bar").querySelector(".z150").hidden = !!pack;   // packs are checklists, not timed
+    $("bar").querySelectorAll(".tick").forEach((n) => n.remove());
+    events.forEach((e) => {
+      const s = document.createElement("span");
+      s.className = `tick${e.t_ms >= U150.limitFor(e.type) ? " late" : ""}`;
+      s.style.left = pct(e.t_ms);
+      $("bar").append(s);
+    });
+    const scrub = $("scrub");
+    scrub.max = end;
+    const at = (t) => {
+      $("head").style.left = pct(t);
+      scrub.setAttribute("aria-valuetext", fmt(t));
+      const said = timeline.filter((u) => u.t_ms <= t).slice(-3);
+      $("at").innerHTML = `<p class="mono" style="margin:0 0 .4rem">${fmt(t)}</p>` + (said.length ? said.map((u) => {
+        const who = u.speaker === "trainee" ? "You" : u.speaker === "caller" ? (scenario?.caller.name || "Caller") : "Line";
+        const text = u.heard_text != null && u.heard_text.length < u.text.length
+          ? `${esc(u.heard_text)}<del>${esc(u.text.slice(u.heard_text.length))}</del>` : esc(u.text);
+        return `<p style="margin:0 0 .3rem"><span class="dim">${esc(who)} <time>${fmt(u.t_ms)}</time>:</span> ${text}</p>`;
+      }).join("") : '<p class="dim" style="margin:0">Nobody has said anything yet.</p>');
+    };
+    scrub.oninput = () => { at(+scrub.value); const a = $("recording"); if (!a.hidden && a.readyState) a.currentTime = +scrub.value / 1000; };
+    scrub.value = 0; at(0);
+    if (d.recording_url) {
+      $("recording").src = d.recording_url; $("recording").hidden = false;
+      $("recording").ontimeupdate = () => { scrub.value = $("recording").currentTime * 1000; at(+scrub.value); };
+    }
+
+    const KIND = { met: "Good.", late: "Late.", missed: "Missed.", note: "Note." };
+    $("feedback").innerHTML = (d.feedback || []).map((f) => `<li class="panel fb ${esc(f.kind)}">
+      <span class="kind">${KIND[f.kind] || esc(f.kind)}</span> ${esc(f.message)}
+      <p class="cite"><b>Protocol line ${esc(f.protocol_line_id)}</b> "${esc(f.quoted_line)}"</p>
+      ${f.evidence_text ? `<p class="said">At <time>${fmt(f.evidence_t_ms)}</time> you said <q>${esc(f.evidence_text)}</q></p>`
+        : '<p class="said">I never heard you say this on the call.</p>'}
+    </li>`).join("") || '<li class="empty">No notes on this call.</li>';
+
+    /* hidden facts revealed (optional field) */
+    if (Array.isArray(d.facts) && d.facts.length) {
+      $("facts-sec").hidden = false;
+      $("facts").innerHTML = d.facts.map((f) => `<li>${esc(f.text)}<br><span class="dim mono" style="font-size:.82rem">${
+        f.revealed_ms == null ? "You never asked, so you never got it" : `You got this at ${fmt(f.revealed_ms)}`}</span></li>`).join("");
+    }
+
+    if (pack) {
+      const items = (d.feedback || []).filter((f) => f.kind !== "note");
+      const done = items.filter((f) => f.kind !== "missed").length;
+      $("ck-sec").hidden = false;
+      $("ck-score").textContent = `You covered ${done} of ${items.length} lines on the card.`;
+      $("checklist").innerHTML = items.map((f) => `<li><span class="${f.kind === "missed" ? "x" : "y"}" aria-hidden="true">${f.kind === "missed" ? "✗" : "✓"}</span>
+        <span><b class="mono">${esc(f.protocol_line_id)}</b> ${esc(f.quoted_line)} <span class="visually-hidden">${f.kind === "missed" ? "missed" : "covered"}</span></span></li>`).join("");
+    }
+
+    $("events").innerHTML = events.map((e, i) => `<li class="panel fb" style="--k:${e.t_ms < U150.limitFor(e.type) ? "var(--go)" : "var(--amber)"}">
+      <span class="mono">${fmt(e.t_ms)}</span> <b>${esc(e.type.replace(/_/g, " "))}</b>
+      <span class="dim" style="font-size:.85rem">(${esc(e.detector)}${e.rule_id ? `: ${esc(e.rule_id)}` : ""})</span>
+      <p class="said">Heard in <q>${esc(e.utterance)}</q></p>
+      <details style="margin-top:.6rem"><summary class="btn" style="min-height:40px;display:inline-flex">I disagree</summary>
+        <form class="contest" data-i="${i}" style="display:grid;gap:.5rem;margin-top:.6rem">
+          <label for="why-${i}">What did the code get wrong?</label>
+          <textarea id="why-${i}" rows="2" required></textarea>
+          <button class="btn" type="submit">Send to the trainer</button>
+          <p class="status" role="status"></p>
+        </form></details>
+    </li>`).join("") || '<li class="empty">The rules didn&#39;t pick up any protocol steps on this call.</li>';
+
+    $("state").hidden = true; $("report").hidden = false;
+  }
+
+  $("events").addEventListener("submit", async (e) => {
+    const f = e.target.closest("form.contest"); if (!f) return;
+    e.preventDefault();
+    const st = f.querySelector(".status"), note = f.querySelector("textarea").value.trim();
+    if (!note) { st.textContent = "Write what it got wrong first."; st.className = "status err"; return; }
+    if (!callId) { st.textContent = "This report has no call id, so it can't be contested."; st.className = "status err"; return; }
+    try {
+      const r = await fetch(`/api/report/${encodeURIComponent(callId)}/contest`, { method: "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event_index: +f.dataset.i, note }) });
+      if (!r.ok) throw new Error(r.status);
+      st.textContent = "Sent to your trainer."; st.className = "status ok";
+      f.querySelector("button").disabled = true;
+    } catch {
+      st.textContent = "Couldn't send it. This server doesn't take disagreements yet."; st.className = "status err";
+    }
+  });
+
+  async function boot() {
+    callId = new URLSearchParams(location.search).get("id");
+    if (!callId) return state('No call picked. Your debrief shows up here after a <a href="/practice.html">practice call</a>.');
+    state("Loading your report…");
+    let d;
+    try { d = await U150.getJSON(`/api/report/${encodeURIComponent(callId)}`); } catch (e) {
+      return state(e.message === "404" ? 'No report with that link. Check the link, or take a <a href="/practice.html">new practice call</a>.'
+        : 'Reports aren\'t available on this server yet. Take a <a href="/practice.html">practice call</a> in the meantime.');
+    }
+    let scenario = null;
+    try { scenario = (await U150.getJSON("/api/scenarios")).find((s) => s.id === d.scenario_id) || null; } catch { /* title falls back */ }
+    render(d, scenario);
+  }
+  boot();
+  return { render };
+})();

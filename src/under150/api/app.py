@@ -8,6 +8,7 @@ from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
 from under150.domain.safety import NOT_A_PROTOCOL
+from under150.domain.scenario import SCENARIOS, load_scenario
 
 app = FastAPI(title="Under150 training line")
 WEB = Path(__file__).resolve().parents[3] / "web"
@@ -38,6 +39,19 @@ async def relay(ws: WebSocket) -> None:
     3 on prompt: safety check -> detect events -> scenario.step -> stream caller tokens,
     4 on interrupt: store heard_text, 5 on dtmf '*': end(reason='trainee_ended')."""
     raise NotImplementedError("Phase 1: US1, US3, US4, US5")
+
+
+@app.get("/api/scenarios")
+def scenarios() -> list[dict]:
+    """Practice library cards. Never returns fact text: the caller hides it until the trainee asks."""
+    out = []
+    for f in sorted(SCENARIOS.glob("*.json")):
+        s = load_scenario(f.stem)
+        n = len(s.traps)
+        out.append({"id": s.id, "title": s.title, "call_type": s.call_type.value,
+                    "caller": {"name": s.caller.name, "relation": s.caller.relation}, "hidden_facts": len(s.facts),
+                    "teaser": f"{n} trap{'s' if n != 1 else ''} on this call. The caller won't hand you the facts."})
+    return out
 
 
 @app.post("/api/ring-me")
