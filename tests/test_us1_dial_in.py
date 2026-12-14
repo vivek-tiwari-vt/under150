@@ -9,7 +9,8 @@ URL = "http://test/twiml/voice"
 
 
 @pytest.fixture
-def env(monkeypatch):
+def env(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "d.db"))
     monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok")
     monkeypatch.setenv("PUBLIC_BASE_URL", "http://test")
     monkeypatch.setenv("PUBLIC_WS_URL", "wss://test/ws/relay")

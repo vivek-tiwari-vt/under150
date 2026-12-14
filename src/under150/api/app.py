@@ -21,8 +21,9 @@ from under150.adapters.twilio.voice import TwilioVoice
 from under150.domain.citations import apply_mapping, suggest_mapping
 from under150.domain.clock import compute_intervals
 from under150.domain.debrief import tagged_feedback, voice_debrief
+from under150.domain.identity import trainee_id
 from under150.domain.models import CallType
-from under150.domain.pick import pick_scenario
+from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
 from under150.domain.protocol import card_path, load_card, parse_card
 from under150.domain.safety import NOT_A_PROTOCOL, validate_ring_target
 from under150.domain.scenario import load_scenario
@@ -104,11 +105,20 @@ async def twiml_voice(request: Request) -> Response:
     """Twilio Voice URL. Validate X-Twilio-Signature, pick a scenario (memory or rotation),
     return adapters.twilio.twiml.scenario_twiml(...) with Parameters scenario_id, call_kind."""
     settings = config.load()
-    if await _signed_form(request, settings) is None:
+    form = await _signed_form(request, settings)
+    if form is None:
         return Response(status_code=403)
     kind = request.query_params.get("kind", "dial_in")
-    params = {"scenario_id": pick_scenario(next(_rotation)),
-              "call_kind": kind if kind in CALL_KINDS else "dial_in"}
+    kind = kind if kind in CALL_KINDS else "dial_in"
+    # The trainee's phone: From on a dial-in, To on a Ring me call. Hashed at once, never stored raw.
+    phone = form.get("To" if kind == "ring_me" else "From", "")
+    tid = trainee_id(settings.server_salt, phone) if settings.server_salt and phone else None
+    conn = db()
+    weakest = repo.weakest_cue(conn, tid) if tid else None
+    traps = {sid: load_scenario(sid).traps for sid in DEFAULT_ROTATION} if weakest else None
+    scenario_id = pick_scenario(next(_rotation), weakest_trap=weakest, traps_by_scenario=traps)
+    repo.create_call(conn, scenario_id, kind, tid, form.get("CallSid") or None)
+    params = {"scenario_id": scenario_id, "call_kind": kind}
     base = settings.public_base_url.rstrip("/")
     try:
         body = twiml.scenario_twiml(_ws_url(settings), f"{base}/twiml/after", params,
