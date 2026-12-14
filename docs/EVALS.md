@@ -5,7 +5,7 @@ For every trainee turn and every event type: did the detector find the events th
 
 | Metric | Meaning | Bar |
 |---|---|---|
-| **Pack false credits** | A pack checklist line ticked for a step the trainee did not take (for example a fire "anyone inside" from "anyone else in the car") | **0** |
+| **Pack false credits** | A line on the call's own pack checklist ticked for a step the trainee did not take (for example a fire "anyone inside" from "anyone else in the car"). Pack events off that card tick nothing and print as `pack_extra_off_card` (D17) | **0** |
 | **False credits** | A scored event found that the trainee did not do (for example "Don't push yet" counted as a push instruction). It teaches the trainee a missed step was fine | **0** |
 | Recall | Events found / events the trainee did | at least 0.95 |
 | Interval mismatches | A recognition or first-compression time that exists in truth but not in the output, or the other way round | **0** |
@@ -15,7 +15,7 @@ For every trainee turn and every event type: did the detector find the events th
 Why false credits and not misses are the hard bar: a missed event shows up on the report and the trainer can contest it; an invented one quietly rewards the wrong habit.
 
 ## Files
-- `evals/seed_cases.jsonl`: 27 hand-labelled calls, 241 trainee turns: 15 cardiac arrest calls (s1 to s3), one good and one collision call per scenario pack (`ch-`, `st-`, `od-`, `fi-`, `dv-`), a cardiac cross-talk call (`pack-cross`) and the turns a blind held-out set got wrong (`holdout-r1`, D2). Pack events are checked by `pack_false_credits` (bar 0) but stay unscored (D11). Fields: `id, scenario, script (good|slow|missed_gasp|negation), why, turns[{t_s, text, events[]}]`. Includes speech-to-text misspellings (`s1-stt-noise`), negation (`s1-negation`, `s1-dont-move`), a question that is not recognition (`s1-question`), recognition shown only by a CPR instruction (`s1-implicit`), and two calls with no recognition at all.
+- `evals/seed_cases.jsonl`: 64 labelled calls, 357 trainee turns (Dec 14): 15 cardiac arrest calls (s1 to s3), one good and one collision call per scenario pack (`ch-`, `st-`, `od-`, `fi-`, `dv-`), a cardiac cross-talk call (`pack-cross`) the turns a blind held-out set got wrong (`holdout-r1`, D2), and the turns blind sets A, B and C got wrong (`blindA-`, `blindB-`, `blindC-`, D17; these carry the caller's line in a `caller` field). Pack events are checked by `pack_false_credits` (bar 0) but stay unscored (D11). Fields: `id, scenario, script (good|slow|missed_gasp|negation), why, turns[{t_s, text, events[], caller?}]`. Includes speech-to-text misspellings (`s1-stt-noise`), negation (`s1-negation`, `s1-dont-move`), a question that is not recognition (`s1-question`), recognition shown only by a CPR instruction (`s1-implicit`), and two calls with no recognition at all.
 - `evals/citation_queries.jsonl` + `evals/alt_card_example.csv`: the citation spike (D5).
 - `evals/harness_calls.jsonl`: **to build in Phase 4.** 30 real calls placed by the trainee bot (`scripts/harness/bot_twiml.py`) from a second number: 10 good, 10 slow, 10 missed gasp. Same format, with `t_s` taken from real `prompt` arrival times. This is the held-out set.
 
