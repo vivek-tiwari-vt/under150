@@ -22,7 +22,7 @@ Cuts if long: drop 0:10 to 0:22 to one caption over the call; shorten 0:35 to 1:
 
 ## Numbers (run before recording; paste the output, not these lines, if they differ)
 
-| Shown at | Command | Output on Dec 14, 2026 (re-run after the browser call and audit: unchanged) |
+| Shown at | Command | Output on Dec 14, 2026 |
 |---|---|---|
 | 2:05 | `uv run python scripts/run_evals.py --engine src` | **PASS**: 66 calls, 367 trainee turns, recall 0.997, precision 0.997, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
 | 2:09 | `uv run python scripts/harness/run_harness.py` (writes `docs/HARNESS.md`) | **PASS**, fitted (first blind run FAILED, D18): 30 scripted calls, 318 turns through the simulator engine, recall 1.0, precision 0.996, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s; cardiac recognition in 1:30 on 5 of 12 (good 4 of 4, slow 1 of 4, missed 0 of 4); median engine turn 0.5 ms |

@@ -1,12 +1,12 @@
 # First real call: checklist
 
-Everything on the phone path is built and tested offline. Nothing in it has carried a real call yet. This page goes from a Twilio account to a first scored phone call, a browser call, the captured frames and the live checks. Do the steps in order. Cost: about $0.07/min for ConversationRelay plus $0.0085/min inbound. Keep test calls under 3 minutes.
+Everything on the phone path is built and tested offline. Nothing in it has carried a real call yet. This page goes from a Twilio account to a first scored phone call, a browser call, the captured frames and the live checks. Do the steps in order. Cost (prices in `docs/HACKATHON_GUIDE.md`, read Dec 13): about $0.07/min for ConversationRelay plus $0.0085/min inbound. Keep test calls under 3 minutes.
 
 ## 1. Twilio account (Console)
 1. Upgrade the account (trial accounts cannot use ConversationRelay), or apply the $25 hackathon promo code (request it by Jan 22, 12:00 PM PT). Set a low-balance alert.
 2. Console > Voice > Settings > Privacy & Security: accept the Predictive and Generative AI/ML Features Addendum, then Save.
 3. Buy a voice-capable number (about $1.15/month).
-4. For the browser call only: Console > Account > API keys, create a Standard key and copy its SID (`SK...`) and secret (shown once). Then Voice > TwiML Apps, create an app with Voice Request URL `https://HOST/twiml/voice?kind=browser`, HTTP POST, and copy its SID (`AP...`).
+4. For the browser call only (Console menu paths from memory, not checked; search the Console for "API keys" and "TwiML Apps" if they moved): Console > Account > API keys, create a Standard key and copy its SID (`SK...`) and secret (shown once). Then Voice > TwiML Apps, create an app with Voice Request URL `https://HOST/twiml/voice?kind=browser`, HTTP POST, and copy its SID (`AP...`).
 
 ## 2. Run the app on a public HTTPS host
 ```bash
@@ -60,6 +60,7 @@ Phone Numbers > your number > Voice > "A call comes in": Webhook, `https://HOST/
 ## 8. Live checks still open after the calls
 - The relay handshake signature over the bare `wss://` URL; the empty closing `text` token; `reportInputDuringAgentSpeech="any"` delivering `*` and speech while the caller talks (`docs/SPONSOR_TECH.md`).
 - The browser call: Twilio accepting the stdlib-signed token, and the SDK bundle path `@twilio/voice-sdk@2/dist/twilio.min.js` on jsDelivr. Once it works, pin the exact version and add an `integrity=` hash in `web/call.js` (D20).
+- Whether a browser call keeps going after its 10-minute token expires. If it does, the TTL can be much shorter (D20).
 
 ## 9. The harness `--live` run (#19 phone part)
 `uv run python scripts/harness/run_harness.py --live` is **not built**: today it prints what it needs and exits 2. What it is meant to do, and the manual stand-in until then:
@@ -74,7 +75,7 @@ Phone Numbers > your number > Voice > "A call comes in": Webhook, `https://HOST/
    ```bash
    uv run python scripts/run_evals.py --engine src --cases evals/harness_calls.jsonl
    ```
-30 calls (10 good, 10 slow, 10 missed gasp) at about 3 minutes each is 90 minutes on both legs: roughly $8 to $9 (relay $0.07, inbound $0.0085, the bot's outbound leg about $0.014 per minute).
+30 calls (10 good, 10 slow, 10 missed gasp) at about 3 minutes each is 90 minutes on both legs: roughly $8 to $9 (relay $0.07, inbound $0.0085, the bot's outbound leg $0.014 per minute, recording $0.0025; `docs/HACKATHON_GUIDE.md` costs table: $8.55).
 
 ## 10. `/verify-proof` before closing anything
 Run `/verify-proof` (`.claude/skills/verify-proof/SKILL.md`) in Claude Code before closing #1, #7, #9, #12 or #18. It asks for:

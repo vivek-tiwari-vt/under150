@@ -134,6 +134,11 @@ async def twiml_voice(request: Request) -> Response:
         return Response(status_code=403)
     kind = request.query_params.get("kind", "dial_in")
     kind = kind if kind in CALL_KINDS else "dial_in"
+    # One token, one call: its identity may not dial again while the token lives (10 min), so the
+    # Ring me limit on tokens is a limit on calls (D20).
+    if kind == "browser" and _rate_limited(f"identity:{form.get('From', '')}", time.monotonic(), 1):
+        return Response(content=twiml.say_and_hangup("This browser call was already used. Start a new one from the practice page."),
+                        media_type=XML)
     # The trainee's phone: From on a dial-in, To on a Ring me call. Hashed at once, never stored raw.
     # A browser call's From is a random client identity: no trainee, or every call would add one.
     phone = "" if kind == "browser" else form.get("To" if kind == "ring_me" else "From", "")
@@ -284,9 +289,13 @@ async def browser_voice_token(payload: dict) -> JSONResponse:
 
 @app.get("/api/calls/by-sid/{call_sid}")
 async def call_id_by_sid(call_sid: str) -> JSONResponse:
-    """The browser knows its CallSid, not our call id: this links it to its report."""
+    """The browser knows its CallSid, not our call id: this links it to its report.
+    A break-character end has no report (D19), so no id."""
     row = repo.call_by_sid(db(), call_sid)
-    return JSONResponse({"call_id": row["id"]}) if row else _bad("no such call", 404)
+    if row is None:
+        return _bad("no such call", 404)
+    return JSONResponse({"call_id": None if row["end_reason"] == "break_character" else row["id"],
+                         "end_reason": row["end_reason"]})
 
 
 SIM_BADGE = "Simulator, not a phone call"

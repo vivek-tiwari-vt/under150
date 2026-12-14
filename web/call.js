@@ -38,7 +38,9 @@
         say("Call ended.");
         if (!sid) return;
         const f = await fetch(`/api/calls/by-sid/${encodeURIComponent(sid)}`);
-        if (f.ok) { report.href = `/report.html?id=${encodeURIComponent((await f.json()).call_id)}`; report.hidden = false; }
+        const d = f.ok ? await f.json() : {};
+        if (d.end_reason === "break_character") return say("Call ended. If you have a real emergency, hang up and dial 911.", "err");
+        if (d.call_id) { report.href = `/report.html?id=${encodeURIComponent(d.call_id)}`; report.hidden = false; }
       });
       call.on("error", () => say("The call dropped. Check your microphone permission and try again.", "err"));
     } catch {

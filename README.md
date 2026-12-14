@@ -51,7 +51,7 @@ Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account wi
 | `tests/` | One file per user story plus the safety, detector-pack, store and API tests |
 
 ## Eval numbers
-Run them yourself; each line is the command and what it printed on Dec 14, 2026. `uv run pytest -q`: 336 passed.
+Run them yourself; each line is the command and what it printed on Dec 14, 2026. `uv run pytest -q`: 337 passed.
 
 | Command | Result |
 |---|---|

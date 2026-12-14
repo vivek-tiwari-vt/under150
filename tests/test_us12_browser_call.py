@@ -111,3 +111,28 @@ async def test_browser_call_stores_no_trainee(monkeypatch, tmp_path):
     from under150.api.app import db
     from under150.store import repo
     assert repo.call_by_sid(db(), "CAbrowser2")["trainee_id"] is None
+
+
+async def test_break_character_browser_call_offers_no_report_and_a_token_places_one_call(monkeypatch, tmp_path):
+    """D19: a break-character end has no report, on the browser too. One token (one identity) is one call,
+    so the Ring me limit on tokens is a limit on calls."""
+    from under150.api import app as appmod
+    from under150.store import repo
+    monkeypatch.setattr(appmod, "_ring_log", __import__("collections").defaultdict(__import__("collections").deque))
+    monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://line.example")
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "t3.db"))
+    url = "https://line.example/twiml/voice?kind=browser"
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        async def place(sid):
+            form = {"CallSid": sid, "From": "client:browser-ef56"}
+            return await c.post("/twiml/voice?kind=browser", data=form,
+                                headers={"X-Twilio-Signature": compute_signature("tok", url, form)})
+        assert "<ConversationRelay" in (await place("CAb1")).text
+        again = await place("CAb2")
+        assert "<ConversationRelay" not in again.text and "<Hangup/>" in again.text
+        conn = appmod.db()
+        row = repo.call_by_sid(conn, "CAb1")
+        conn.execute("UPDATE calls SET end_reason = 'break_character' WHERE id = ?", (row["id"],))
+        r = await c.get("/api/calls/by-sid/CAb1")
+        assert r.status_code == 200 and r.json() == {"call_id": None, "end_reason": "break_character"}

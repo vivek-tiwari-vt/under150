@@ -54,7 +54,8 @@ Never sent: `sendDigits`.
 - The TwiML App's Voice URL is `POST https://HOST/twiml/voice?kind=browser`: same TwiML, relay and report as a phone call. `From` is `client:browser-...`.
 
 ### `GET /api/calls/by-sid/{call_sid}`
-- 200 `{ "call_id" }` | 404. The browser call knows its CallSid; this links it to `/report.html?id=...`.
+- 200 `{ "call_id": str|null, "end_reason": str|null }` | 404. The browser call knows its CallSid; this links it to `/report.html?id=...`. `call_id` is null for a `break_character` end: no report (D19).
+- `/twiml/voice?kind=browser` refuses a second call from the same `client:` identity while its token lives (10 min): `<Say>` then `<Hangup/>`. One token is one call.
 
 ### Browser practice call (`/api/sim/*`)
 In-memory sessions: 15 min idle TTL, at most 200 live, 20 turns per minute per session (429). Nothing is stored until `end`. `t_ms` is ms since the trainee pressed Answer and never runs backwards.
