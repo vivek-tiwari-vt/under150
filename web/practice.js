@@ -137,7 +137,7 @@ const Console = (() => {
   const typing = (e) => e.target.matches("input, textarea, select");
   document.addEventListener("keydown", (e) => {
     if ($("scr-console").hidden || ended) return;
-    if (e.key === "*" && !typing(e)) { e.preventDefault(); end(); }
+    if (e.key === "*") { e.preventDefault(); end(); }   // star ends the scenario from anywhere, as on the phone line
     if (e.code === "Space" && !typing(e) && !e.target.matches("button")) { e.preventDefault(); if (!e.repeat) mic(true); }
   });
   document.addEventListener("keyup", (e) => { if (e.code === "Space" && !$("scr-console").hidden) mic(false); });

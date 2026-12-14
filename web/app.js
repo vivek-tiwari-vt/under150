@@ -95,7 +95,7 @@
     list.classList.add("anim");
     const io = new IntersectionObserver((es) => es.forEach((en) => {
       if (!en.isIntersecting) return;
-      en.target.style.transitionDelay = `${(+en.target.dataset.i % 4) * 70}ms`;
+      en.target.style.animationDelay = `${(+en.target.dataset.i % 4) * 70}ms`;
       en.target.classList.add("in"); io.unobserve(en.target);
     }), { threshold: 0.15 });
     list.querySelectorAll("li").forEach((li, i) => { li.dataset.i = i; io.observe(li); });
