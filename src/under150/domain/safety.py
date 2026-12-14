@@ -96,7 +96,7 @@ def leaks_hidden_fact(caller_text: str, unrevealed_fact_texts: list[str]) -> str
 
 
 _EMERGENCY_NUMBERS = {"911", "112", "999", "000", "933", "988", "110", "119", "100", "101", "102", "108"}
-_E164 = re.compile(r"^\+[1-9]\d{7,14}$")
+_E164 = re.compile(r"^\+[1-9][0-9]{7,14}$")   # [0-9], not \d: \d also takes Arabic-Indic and other digits
 
 
 def validate_ring_target(number: str, allowlist: set[str] | None = None) -> str:

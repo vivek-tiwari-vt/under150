@@ -95,3 +95,8 @@ def test_caller_role_and_advice_in_other_forms(line):
 def test_short_word_fact_still_guarded():
     assert leaks_hidden_fact("He's on the bed, please hurry", ["He's on the bed"]) == "He's on the bed"
     assert leaks_hidden_fact("Please hurry", ["He's on the bed"]) is None
+
+
+def test_ring_me_refuses_non_ascii_digits():
+    with pytest.raises(ValueError):
+        validate_ring_target("+1" + "٣١٢٥٥٥٠١٠٠")

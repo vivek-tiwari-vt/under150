@@ -143,7 +143,7 @@ const Console = (() => {
   function addEvent({ type, t_ms, rule_id }) {
     $("ev-empty")?.remove();
     const chip = document.createElement("span");
-    chip.className = `evt ${t_ms < U150.limitFor(type) ? "ok" : "late"}`;
+    chip.className = `evt ${t_ms < U150.limitFor(type, Console.scenario?.call_type) ? "ok" : "late"}`;
     chip.dataset.t = t_ms;
     chip.textContent = `${U150.fmt(t_ms)} ${type.replace(/_/g, " ")}`;
     chip.title = chip.textContent + (rule_id ? ` (rule ${rule_id})` : "");

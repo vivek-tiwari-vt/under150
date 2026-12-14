@@ -11,8 +11,12 @@ const U150 = {
   T90: 90000,
   T150: 150000,
   COMPRESSION: new Set(["instructed_floor", "instructed_hands", "instructed_push", "instructed_count", "instructed_continue"]),
-  /** Which line an event is measured against: compression steps vs 150 s, everything else vs 90 s. */
-  limitFor(type) { return this.COMPRESSION.has(type) ? this.T150 : this.T90; },
+  /** Which line an event is measured against: compression steps vs 150 s, everything else vs 90 s.
+   *  Only cardiac arrest is timed: on a checklist call nothing is ever "late". */
+  limitFor(type, callType = "cardiac_arrest") {
+    if (callType !== "cardiac_arrest") return Infinity;
+    return this.COMPRESSION.has(type) ? this.T150 : this.T90;
+  },
   reducedMotion: () => matchMedia("(prefers-reduced-motion: reduce)").matches,
   /** ms -> "m:ss"; null -> "--:--" */
   fmt(ms) {

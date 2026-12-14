@@ -199,6 +199,7 @@ async def ring_me(payload: dict) -> dict:
         sid = await voice.ring(to, f"{settings.public_base_url.rstrip('/')}/twiml/voice?kind=ring_me")
     except Exception:   # noqa: BLE001  never echo Twilio's error body to the page
         log.exception("ring me failed")
+        _ring_log[code].pop()   # a call that was never placed does not use up a slot
         return JSONResponse({"error": "the call could not be placed"}, status_code=502)
     finally:
         await voice.aclose()
@@ -216,7 +217,7 @@ def _bad(msg: str, status: int = 400) -> JSONResponse:
 
 
 def _ms(v: object) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+    return isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 86_400_000   # a day; SQLite INTEGER overflows past 2**63
 
 
 def _new_sim(session_id: str, scenario_id: str, call_id: str) -> sim.SimCall | None:
@@ -232,7 +233,7 @@ def _new_sim(session_id: str, scenario_id: str, call_id: str) -> sim.SimCall | N
 async def sim_start(payload: dict):
     """{scenario_id} -> a new practice call. The session id is also the report id."""
     scenario_id = payload.get("scenario_id")
-    if scenario_id not in SCENARIO_IDS:   # also keeps a crafted id out of the scenario file path
+    if not (isinstance(scenario_id, str) and scenario_id in SCENARIO_IDS):   # also keeps a crafted id out of the scenario file path
         return _bad("no such scenario")
     call_id = repo.new_call_id()
     call = _new_sim(call_id, scenario_id, call_id)
@@ -281,7 +282,7 @@ async def sim_turn(payload: dict, request: Request):
         return _bad(f"send {{session_id, text under {MAX_TURN_CHARS} characters, t_ms >= 0}}")
     call = sim.SESSIONS.get(sid)
     if call is None:   # no /start: the contract allows a session named by the client with its scenario
-        if payload.get("scenario_id") not in SCENARIO_IDS:
+        if not (isinstance(payload.get("scenario_id"), str) and payload["scenario_id"] in SCENARIO_IDS):
             return _bad("no such practice call", 404)
         call = _new_sim(sid, payload["scenario_id"], repo.new_call_id())
         if call is None:

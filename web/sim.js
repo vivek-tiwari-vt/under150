@@ -62,7 +62,7 @@
     if (!sid) return;
     const ac = new AbortController();
     const body = { session_id: sid, text, t_ms };
-    if (heard != null) { body.heard_text = heard; heard = null; }
+    if (heard != null) body.heard_text = heard;
     let cut = false;
     const me = { cut: () => { cut = true; C.hush(); ac.abort(); } };
     reply = me;
@@ -79,6 +79,7 @@
         const r = await post("/api/sim/turn", body, "application/x-ndjson", ac.signal);
         if (r.status === 429) return sys("Too fast. Give the caller a moment, then say it again.");
         if (!r.ok) return sys(`That line didn't reach the caller (${await why(r)}). Say it again.`);
+        heard = null;   // the server has it now; a failed POST keeps it for the retry
         for await (const f of frames(r)) {
           if (f.type === "turn") {
             onTurn(f);
