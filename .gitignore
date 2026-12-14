@@ -31,3 +31,5 @@ LAUNCHPAD.md
 .pytest_cache/
 analysis/
 *.log
+*.db-shm
+*.db-wal
