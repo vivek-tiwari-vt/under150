@@ -74,7 +74,7 @@ const Report = (() => {
     const KIND = { met: "Good.", late: "Late.", missed: pack ? "Not heard." : "Missed.", note: "Note." };
     $("feedback").innerHTML = (d.feedback || []).map((f) => `<li class="panel fb ${esc(f.kind)}">
       <span class="kind">${KIND[f.kind] || esc(f.kind)}</span> ${esc(f.message)}
-      <p class="cite"><b>Protocol line ${esc(f.protocol_line_id)}</b> "${esc(f.quoted_line)}"</p>
+      <p class="cite"><b>Protocol line ${esc(f.protocol_line_id)}</b> “${esc(f.quoted_line)}”</p>
       ${f.evidence_text ? `<p class="said">At <time>${fmt(f.evidence_t_ms)}</time> you said <q>${esc(f.evidence_text)}</q></p>`
         : '<p class="said">I never heard you say this on the call.</p>'}
     </li>`).join("") || '<li class="empty">No notes on this call.</li>';
