@@ -136,6 +136,8 @@ def _is_echo(clause: str, caller: set[str]) -> bool:
     return bool(words) and sum(_stem(w) in caller for w in words) >= 0.6 * len(words)
 
 
+# "does he have a phone number", "what's her number": the patient's phone, not a number to call the caller back
+OTHERS_PHONE = re.compile(r"\b(does|did|has) (he|she|they) (have|got) (a |any )?(phone|number)\b|\b(his|her|their) (phone )?number\b")
 COUNT_SEQ = re.compile(r"\bone\W+two\W+three\b")  # "one, two, three" across commas
 
 
@@ -185,7 +187,7 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
             found.setdefault(E.ASKED_ADDRESS, "addr")
         if hit("apt") and not echo and not not_now:
             found.setdefault(E.ASKED_APARTMENT, "apt")
-        if hit("cb") and not echo and not not_now:
+        if hit("cb") and not echo and not not_now and not OTHERS_PHONE.search(c):
             found.setdefault(E.ASKED_CALLBACK, "cb")
         if q_like and hit("consc"):
             found.setdefault(E.ASKED_CONSCIOUS, "consc")

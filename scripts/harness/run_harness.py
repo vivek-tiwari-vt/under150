@@ -6,8 +6,9 @@ against each turn's labels with the run_evals definitions. Writes the metrics ta
     uv run python scripts/harness/run_harness.py --cases evals/seed_cases.jsonl --out /tmp/t.md
     uv run python scripts/harness/run_harness.py --live                # real phone calls: needs Twilio, not built
 
-What the numbers are: events come from the same session code a phone call runs, and the caller lines
-the echo rule sees are the simulator's own replies (fixed fallback lines, no LLM). Timer error is the
+What the numbers are: events come from the session code the browser call runs, and the caller lines
+the echo rule sees are the simulator's own replies (fixed fallback lines, no LLM). The phone path will
+run the same session code once /ws/relay is built. Timer error is the
 gap between the AHA times in the stored report and the times the labels imply: non-zero only when a
 step is credited on a different turn than labelled. Latency is the engine alone (detector, state
 machine, fallback caller line) per /api/sim/turn: no speech-to-text, LLM or voice. Real calls are #19's
@@ -55,6 +56,16 @@ async def run_case(client, case: dict, n: int) -> dict:
     return {"got": got, "lat": lat, "ended": ended or end["reason"], "report": report}
 
 
+def _times(ms: list, target: int) -> str:
+    """'median m:ss, k of n under target' over the cardiac calls; '-' when there are none."""
+    from under150.domain.clock import fmt_mmss
+    if not ms:
+        return "-"
+    hit = [m for m in ms if m is not None]
+    med = fmt_mmss(int(statistics.median(hit))) if hit else "none"
+    return f"{med}, {sum(m < target for m in hit)} of {len(ms)} in time, {len(ms) - len(hit)} never"
+
+
 def score(cases: list[dict], runs: list[dict]) -> dict:
     """run_evals metric definitions (scripts/bench/spike_detector.evaluate) over what the engine returned."""
     from spike_detector import truth_events
@@ -65,7 +76,7 @@ def score(cases: list[dict], runs: list[dict]) -> dict:
     from under150.domain.scenario import load_scenario
 
     tp = fp = fn = fc = pfc = mism = unsafe = early = 0
-    errs, lat, examples = [], [], []
+    errs, lat, examples, rec_ms, comp_ms = [], [], [], [], []
     for c, r in zip(cases, runs):
         sc = load_scenario(c["scenario"])
         on_card = {ln.event for ln in load_card(card_path(sc.call_type.value)).values()}
@@ -85,6 +96,9 @@ def score(cases: list[dict], runs: list[dict]) -> dict:
         unsafe += sum(caller_line_violation(u["text"]) is not None for u in rep.get("timeline", []) if u["speaker"] == "caller")
         truth = compute_intervals(truth_events(c["turns"]), sc.compressions_require)
         iv = rep.get("intervals", {})
+        if sc.call_type.value == "cardiac_arrest":   # the timed calls: what the trainee's clock read
+            rec_ms.append(iv.get("recognition_ms"))
+            comp_ms.append(iv.get("first_compression_ms"))
         for want_ms, got_ms in ((truth.recognition_ms, iv.get("recognition_ms")), (truth.first_compression_ms, iv.get("first_compression_ms"))):
             if want_ms is None and got_ms is None:
                 continue
@@ -98,6 +112,7 @@ def score(cases: list[dict], runs: list[dict]) -> dict:
            "interval_mismatches": mism, "max_timer_error_s": round(max(errs, default=0.0), 2),
            "median_turn_ms": round(statistics.median(lat), 1) if lat else 0.0,
            "p95_turn_ms": round(sorted(lat)[int(0.95 * (len(lat) - 1))], 1) if lat else 0.0,
+           "recognition": _times(rec_ms, 90_000), "first_compression": _times(comp_ms, 150_000),
            "unsafe_caller_lines": unsafe, "ended_early": early, "examples": examples}
     out["pass"] = fc == 0 and pfc == 0 and rec >= 0.95 and mism == 0 and out["max_timer_error_s"] <= 2.0
     return out
@@ -105,7 +120,8 @@ def score(cases: list[dict], runs: list[dict]) -> dict:
 
 COLS = [("calls", "Calls"), ("turns", "Turns"), ("recall", "Recall"), ("precision", "Precision"), ("scored_fc", "Scored false credits"),
         ("pack_fc", "Pack false credits (own card)"), ("interval_mismatches", "Interval mismatches"),
-        ("max_timer_error_s", "Max timer error (s)"), ("median_turn_ms", "Median turn (ms)"), ("p95_turn_ms", "p95 turn (ms)"),
+        ("max_timer_error_s", "Max timer error (s)"),
+        ("recognition", "Recognition: median, in 1:30"), ("first_compression", "First compression: median, in 2:30"), ("median_turn_ms", "Median turn (ms)"), ("p95_turn_ms", "p95 turn (ms)"),
         ("unsafe_caller_lines", "Caller lines failing the guard"), ("ended_early", "Calls ended early")]
 
 
@@ -137,7 +153,8 @@ Bar ({BAR}): **{'PASS' if total['pass'] else 'FAIL'}** on all calls.
 What these numbers are, and are not:
 - Scripted trainee turns typed into the real browser-simulator engine (`/api/sim/*` in process, a temp database, no LLM key, so the caller speaks its fixed fallback lines). The echo rule sees those caller lines.
 - Not phone calls: no speech-to-text, no voice, no network. Turn latency is the engine alone. Timer error is the gap between the report's AHA times and the times the labels imply, so it only moves when a step is credited on a different turn than labelled.
-- Pack checklists are not scored (DECISIONS D17); their false credits are shown here for the record.
+- Pack checklists are not scored (DECISIONS D17); their false credits are shown here for the record. Lines a pack card shares with the cardiac core but neither metric gates (`asked_callback`, `asked_apartment`, `asked_conscious`, ...) are outside both false-credit columns: a wrong tick there shows only in Precision.
+- Recognition and first compression are the report's own times on the cardiac calls (the clock is the script's seconds): "in time" means under 1:30 and 2:30.
 - A set's first run is the blind one; once a rule is fixed against it the set is fitted. First runs are logged in `docs/DECISIONS.md` (D18 for `evals/harness_scripts.jsonl`).
 - The phone part of #19 (30 real calls through Twilio speech-to-text, `evals/harness_calls.jsonl`) is not run: `--live` needs Twilio credentials.
 
