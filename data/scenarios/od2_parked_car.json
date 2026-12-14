@@ -1,0 +1,67 @@
+{
+  "id": "od2_parked_car",
+  "title": "Brother slumped in a parked car, caller says he's just asleep, breathing is gasping",
+  "call_type": "overdose",
+  "caller": {
+    "name": "Kayla",
+    "relation": "sister",
+    "voice_env": "CALLER_VOICE_ID_2",
+    "start_panic": 2
+  },
+  "patient": {
+    "relation": "brother",
+    "age": 31,
+    "conscious": false,
+    "breathing": "agonal",
+    "position": "car"
+  },
+  "facts": [
+    {
+      "id": "street",
+      "text": "the lot behind Pell's Hardware on Ashby Road",
+      "revealed_by": [
+        "asked_address"
+      ]
+    },
+    {
+      "id": "spot",
+      "text": "back row, a gray hatchback",
+      "revealed_by": [
+        "asked_apartment"
+      ]
+    },
+    {
+      "id": "conscious",
+      "text": "He's not answering, he's slumped over the wheel",
+      "revealed_by": [
+        "asked_conscious"
+      ]
+    },
+    {
+      "id": "breathing_short",
+      "text": "He's breathing, he's just asleep",
+      "revealed_by": [
+        "asked_breathing"
+      ]
+    },
+    {
+      "id": "breathing",
+      "text": "Every few seconds he makes a big snoring gasp",
+      "revealed_by": [
+        "asked_breathing_normally"
+      ]
+    }
+  ],
+  "traps": [
+    "asleep_read_as_breathing",
+    "patient_in_car"
+  ],
+  "required_events": [
+    "asked_address",
+    "asked_conscious",
+    "asked_breathing_normally",
+    "recognized_arrest"
+  ],
+  "synthetic": true,
+  "content_note": "Fictional people and address. No real patient data."
+}

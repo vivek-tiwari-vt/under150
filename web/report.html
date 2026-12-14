@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Under150 report</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <p class="banner">Training report. Not a real call.</p>
+    <h1>Your call</h1>
+    <section id="times"><div class="stat"><span id="rec">-</span><small>recognition (target under 1:30)</small></div>
+      <div class="stat"><span id="comp">-</span><small>first compression (target under 2:30)</small></div></section>
+    <audio id="recording" controls preload="none"></audio>
+    <ol id="timeline"></ol>
+    <h2>Feedback</h2>
+    <ul id="feedback"></ul>
+    <p class="fine">Every item quotes the protocol line it is based on. Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.</p>
+  </main>
+  <script>
+    // Phase 3: GET /api/report/{call_id} and render times, timeline (each event pinned to its second,
+    // with the trainee's words), feedback items with "Protocol line Ln: <quoted_line>", and a
+    // "Contest this event" button per event (POST /api/report/{call_id}/contest).
+  </script>
+</body>
+</html>

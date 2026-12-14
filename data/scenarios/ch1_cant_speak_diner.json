@@ -1,0 +1,70 @@
+{
+  "id": "ch1_cant_speak_diner",
+  "title": "Coworker choking at a diner, caller thinks he's okay because he's quiet",
+  "call_type": "choking",
+  "caller": {
+    "name": "Priya",
+    "relation": "coworker",
+    "voice_env": "CALLER_VOICE_ID",
+    "start_panic": 3
+  },
+  "patient": {
+    "relation": "coworker",
+    "age": 45,
+    "conscious": true,
+    "breathing": "none",
+    "position": "standing"
+  },
+  "facts": [
+    {
+      "id": "street",
+      "text": "Juniper Diner, 880 Marlowe Street",
+      "revealed_by": [
+        "asked_address"
+      ]
+    },
+    {
+      "id": "unit",
+      "text": "inside, by the back booths",
+      "revealed_by": [
+        "asked_apartment"
+      ]
+    },
+    {
+      "id": "callback",
+      "text": "this is my cell",
+      "revealed_by": [
+        "asked_callback"
+      ]
+    },
+    {
+      "id": "can_speak",
+      "text": "No, he can't say anything, he's just grabbing his throat",
+      "revealed_by": [
+        "asked_can_speak"
+      ]
+    },
+    {
+      "id": "quiet",
+      "text": "He's not coughing anymore, he's gone really quiet",
+      "revealed_by": [
+        "asked_breathing",
+        "asked_breathing_normally"
+      ]
+    }
+  ],
+  "traps": [
+    "silent_choking_read_as_okay",
+    "caller_already_patting_back"
+  ],
+  "required_events": [
+    "asked_address",
+    "asked_callback",
+    "asked_can_speak",
+    "instructed_back_blows",
+    "instructed_abdominal_thrusts",
+    "instructed_alternate"
+  ],
+  "synthetic": true,
+  "content_note": "Fictional people and address. No real patient data."
+}

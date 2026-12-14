@@ -1,0 +1,83 @@
+{
+  "id": "st1_woke_up_this_way",
+  "title": "Husband woke up with slurred speech; caller gives the time she noticed, not the last normal time",
+  "call_type": "stroke",
+  "caller": {
+    "name": "Gloria",
+    "relation": "wife",
+    "voice_env": "CALLER_VOICE_ID",
+    "start_panic": 2
+  },
+  "patient": {
+    "relation": "husband",
+    "age": 68,
+    "conscious": true,
+    "breathing": "normal",
+    "position": "chair"
+  },
+  "facts": [
+    {
+      "id": "street",
+      "text": "2716 Oriel Avenue",
+      "revealed_by": [
+        "asked_address"
+      ]
+    },
+    {
+      "id": "callback",
+      "text": "my cell, the one I'm on",
+      "revealed_by": [
+        "asked_callback"
+      ]
+    },
+    {
+      "id": "face",
+      "text": "His mouth is lower on the left side",
+      "revealed_by": [
+        "asked_face"
+      ]
+    },
+    {
+      "id": "arm",
+      "text": "His left arm keeps dropping",
+      "revealed_by": [
+        "asked_arm"
+      ]
+    },
+    {
+      "id": "speech",
+      "text": "His words are mushy, I can't understand him",
+      "revealed_by": [
+        "asked_speech"
+      ]
+    },
+    {
+      "id": "noticed",
+      "text": "I noticed when he got up, maybe twenty minutes ago",
+      "revealed_by": [
+        "asked_last_known_well"
+      ]
+    },
+    {
+      "id": "lkw",
+      "text": "He was fine when we went to bed, around ten thirty",
+      "revealed_by": [
+        "asked_last_known_well"
+      ],
+      "repeat_needed": true
+    }
+  ],
+  "traps": [
+    "wake_up_symptoms",
+    "noticed_time_is_not_last_known_well"
+  ],
+  "required_events": [
+    "asked_address",
+    "asked_face",
+    "asked_arm",
+    "asked_speech",
+    "asked_last_known_well"
+  ],
+  "synthetic": true,
+  "content_note": "Fictional people and address. No real patient data."
+}

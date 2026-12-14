@@ -1,0 +1,54 @@
+"""Release gate for the event detector and the AHA clock. Exits 1 below the bar.
+
+    uv run python scripts/run_evals.py --engine spike   # bench detector (hybrid), works today
+    uv run python scripts/run_evals.py --engine src     # the real src/under150/domain/detector.py
+    uv run python scripts/run_evals.py --engine src --cases evals/harness_calls.jsonl   # Phase 4 real calls
+
+Bar (docs/EVALS.md):
+  false_credits == 0          the scorecard never credits a step the trainee did not take
+  recall >= 0.95              events the trainee did take are found
+  interval_mismatches == 0    a recognition / first-compression time is never invented or lost
+  max_timer_error_s <= 2.0    the two AHA times land within 2 s of the labelled truth
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts" / "bench")]
+
+BAR = {"false_credits": 0, "recall": 0.95, "interval_mismatches": 0, "max_timer_error_s": 2.0}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--engine", choices=["spike", "src"], default="src")
+    ap.add_argument("--cases", default=str(ROOT / "evals" / "seed_cases.jsonl"))
+    a = ap.parse_args()
+
+    import spike_detector
+
+    if a.engine == "src":
+        from under150.domain.detector import detect
+
+        spike_detector.STRATEGIES["src"] = lambda text: {e.type for e in detect(text, 0)}
+        name = "src"
+    else:
+        name = "hybrid"
+    cases = spike_detector.load_cases(Path(a.cases))
+    res = spike_detector.evaluate(name, cases)
+    res.pop("false_credit_examples", None)
+    res["engine"] = a.engine
+    print(json.dumps(res, indent=2))
+    ok = (res["false_credits"] == BAR["false_credits"] and res["recall"] >= BAR["recall"]
+          and res["interval_mismatches"] == BAR["interval_mismatches"]
+          and res["max_timer_error_s"] <= BAR["max_timer_error_s"])
+    print("PASS" if ok else "FAIL: release blocked (false_credits 0, recall >= 0.95, interval_mismatches 0, timer error <= 2 s)")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

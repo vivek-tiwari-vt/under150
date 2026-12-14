@@ -1,0 +1,121 @@
+# Decisions
+
+Each decision lists what was measured in this pack (**ran**) and what was taken from a source (**cited**), or says **not measured**. Benchmarks ran on **Sun Dec 13, 2026** in a Linux x86_64 sandbox (kernel 6.18), 4 CPUs, Python 3.13.18, rapidfuzz 3.14.7, FastAPI 0.168.0, Starlette 1.10.0, Pydantic 2.14.4, httpx 0.29.0, twilio-python 9.14.0 (cross-check only). Rerun on your machine: `uv run python scripts/bench/<name>.py`.
+
+## D1. Track 2 (Voice-First NPC), not Track 1
+- Same prize money per track. Track 2 is about a quarter of public entries and most are games with no impact story; Track 1 holds about 15 dispatch and incident bots that judges might lump us with.
+- **Evidence:** cited (research file sections 2 and 15: GitHub repo count Dec 13, odds arithmetic). Not measured here.
+
+## D2. Event detection: rules first ("hybrid"), LLM only as a flagged fallback
+Scored on `evals/seed_cases.jsonl`: 15 labelled calls, 133 trainee turns (`scripts/bench/spike_detector.py`, **ran**). "False credits" = scored events the trainee did not do. "Interval mismatches" = a recognition or first-compression time invented or lost. Timer error = largest gap between detected and labelled AHA times.
+
+**First run** (question = clause ends with "?"):
+| Strategy | Recall | Precision | False credits | Interval mismatches | Max timer error | Median per turn |
+|---|---|---|---|---|---|---|
+| keyword | 0.934 | 0.869 | **14** | 1 | 27.0 s | 4.3 µs |
+| fuzzy (partial_ratio 85) | 0.702 | 0.833 | **15** | 7 | 42.0 s | 39.9 µs |
+| regex (clause-aware) | 0.942 | 1.000 | 0 | 1 | 0.0 s | 12.1 µs |
+| hybrid (STT fix + regex) | 0.959 | 1.000 | 0 | 0 | 0.0 s | 19.1 µs |
+
+**What the first run taught us:** speech-to-text often drops the question mark, so "Is he awake" was not seen as a question. Revision v2: a clause that starts with an auxiliary verb (is, does, has, are...) is a question too; "one, two, three" is matched across commas.
+
+**Second run (v2, the numbers to quote):**
+| Strategy | Recall | Precision | False credits | Interval mismatches | Max timer error | Median / p95 per turn |
+|---|---|---|---|---|---|---|
+| keyword | 0.934 | 0.869 | **14** | 1 | 27.0 s | 4.4 / 10.2 µs |
+| fuzzy | 0.702 | 0.833 | **15** | 7 | 42.0 s | 40.4 / 61.7 µs |
+| regex | 0.975 | 1.000 | 0 | 1 | 0.0 s | 13.8 / 26.6 µs |
+| **hybrid** | **1.000** | **1.000** | **0** | **0** | **0.0 s** | **20.3 / 39.3 µs** |
+
+- **What broke keyword and fuzzy:** "That's not normal breathing" scored as *asking* about breathing; "Don't push on his chest yet" scored as a push instruction; fuzzy matched "Is he breathing?" to "Is he breathing normally?" and gave credit for the AHA question the trainee never asked.
+- **Why it matters:** a false credit teaches a trainee that a missed step was fine. That is the one error a training tool must not make.
+- **Honest limit:** the rules and the 15 cases were written by the same author on the same day, so 1.000 is an upper bound, not a forecast. The Phase 4 harness (30 real calls through real Deepgram STT) is the held-out test. Expect recall to drop; the bar is 0.95 with zero false credits.
+- **LLM fallback:** for turns no rule matches, an LLM may propose an event. It is stored as `detector=llm` and never grants scored credit without trainer review. Its latency and accuracy are **not measured** (no key here).
+
+## D3. Caller replies: filler line at once, then stream LLM tokens
+In-process WebSocket, 29 measured turns per design (`scripts/bench/spike_turn_latency.py`, **ran**). The LLM is **simulated**: 450 ms to first token, then 24 tokens at 20 ms. The real detector runs on every turn.
+| Design | First frame p50 | First frame p95 | Whole line sent p50 |
+|---|---|---|---|
+| batch (one `text` frame) | 915.2 ms | 916.5 ms | 915.2 ms |
+| stream (token frames) | 451.3 ms | 451.9 ms | 924.8 ms |
+| **filler + stream** | **0.5 ms** | **0.8 ms** | 925.4 ms |
+- Our server's own overhead, detector included, is about 1 ms per turn (451.3 ms minus the 450 ms simulated wait). Latency is the LLM and Twilio, not our code.
+- A panicked caller who says "Okay, okay," at once and then keeps talking sounds real. Batch adds the whole generation time before any sound.
+- **Safety comes before speed:** the caller-line guards (the Safety Law, `safety.py`) need text to check, so after the filler the server sends the LLM output **one guarded sentence at a time**, never raw tokens. That sits between the stream and batch rows above.
+- **Not measured:** Twilio TTS time to first audio, Deepgram end-of-speech delay, real LLM time to first token. Phase 1 logs all three per turn; the research target is p50 under 1.2 s from end of trainee speech to first caller audio.
+
+## D4. Disclaimer in `<Say>` before `<Connect>`; clock starts at the `setup` frame; no welcome greeting
+- `welcomeGreeting` is optional (**cited**, TwiML noun page, verified Dec 13). Without it the trainee speaks first, as in a real center.
+- A `<Say>` before `<Connect>` always plays in full and cannot be talked over; the scenario cannot start until it ends. So t0 = `setup` is a clean, repeatable start.
+- **Event time = arrival of the `prompt` frame.** That is the END of the trainee's sentence plus end-of-turn wait (turn detection `turnMinSilence` default 300 ms, `speechTimeout` default 2000 ms: **cited**, turn detection page). Every event is late by about the same amount, so the two AHA times are slightly conservative. With `includeInPrompt="turn-state"` the `turnState` field may let us stamp the start of speech; **not verified** whether partial prompts arrive early enough. Phase 4 measures the bias on real calls.
+
+## D5. Citations: direct event-to-line mapping; BM25 only suggests for uploaded cards
+12 debrief topics against our card and a fictional center card worded differently that has no callback line (`scripts/bench/spike_citation.py`, **ran**).
+| Method | Our card top-1 | Center card top-1 | Abstains on the missing topic | Lowest correct score vs missing-topic score (center card) | Median per lookup |
+|---|---|---|---|---|---|
+| rapidfuzz token_set_ratio | 12/12 | 8/11 | no | 47.6 vs 42.7 | 73.0 µs |
+| TF-IDF cosine | 12/12 | 9/11 | no | 25.7 vs 25.8 | 104.5 µs |
+| **BM25** | 12/12 | **10/11** | no | 2.1 vs 2.1 | 100.1 µs |
+- No method can tell "this card has no such line" from a weak true match: the score ranges overlap. Automatic retrieval would sometimes quote the wrong line, which breaks Law 1.
+- **Decision:** our default card carries an `event` column, so citations are a lookup. For an uploaded card, BM25 suggests a line per event and the trainer confirms the mapping once (US7). The debrief only ever cites confirmed mappings, or says "no matching line on your card".
+- Limit: 12 queries, 2 cards. The queries were written knowing our own card's wording, which flatters the 12/12.
+
+## D6. Store: SQLite on the host's disk
+- One trainee, a few hundred calls. Stdlib `sqlite3`, no extra service. Switch to Postgres only if more than one instance runs.
+- **Evidence:** judgement; not measured.
+
+## D7. Debrief channel: spoken debrief + web report; SMS only after A2P approval
+- Unregistered US 10DLC texts are blocked (error 30034) since Sep 1, 2023 (**cited**, Twilio changelog, verified Dec 13). A2P 10DLC registration involves brand and campaign vetting with no timeline on the docs page (**cited**).
+- The research plan's "SMS within 30 s" is replaced by a spoken debrief on the same call (`<Connect action>` returns `<Say>`) plus the web report link read out and shown on the Ring me page. SMS stays a nice-to-have behind `SMS_ENABLED`.
+
+## D8. Signature validation: our 25 lines, cross-checked against the official SDK
+- `adapters/twilio/signature.py` agreed with twilio-python 9.14.0 `RequestValidator` on **400/400** checks (200 random tokens and URLs, wss and https, with and without params and ports), and rejected every tampered signature (`scripts/bench/check_signature_vs_sdk.py`, **ran**).
+- Keeps the twilio package out of runtime dependencies (REST calls use httpx). If Phase 3 needs more of the SDK, adding it is fine.
+
+## D9. Voice and speech providers: ElevenLabs TTS, Deepgram STT, turn detection on
+- ConversationRelay defaults are ElevenLabs (TTS, default voice `UgBBYS2sOqTuMpoF3BR0`) and Deepgram (STT, `nova-3-general` model) for new accounts (**cited**, TwiML noun page, verified Dec 13).
+- `hints` carry CPR words and street names. Turn detection on (`turnDetection="true"`); not HIPAA eligible or PCI compliant (**cited**, verified), acceptable because all data is synthetic.
+- Pick Teresa's voice from the Twilio voice configuration page in Phase 1: **not verified** which ElevenLabs voices are offered.
+- **Cost (cited, pricing page Dec 13):** ConversationRelay $0.07/min. Whether ElevenLabs adds a separate charge: **not verified**.
+
+## D10. Hosting: always-on Render or Fly.io
+- ConversationRelay needs a public `wss://` URL (**cited**, onboarding, verified). A sleeping free tier adds a cold start to the first ring, and judges test for 12 days.
+- **Evidence:** cited for wss; platform choice is judgement; not measured.
+
+## Open decisions for Vivek (reply `go` or `ship defaults`)
+1. **LLM provider for the caller.** Default: the provider of the official Python starter kit (Gemini, `rishabkumar7/twilio-cr-gemini-python`), behind `LLM_BASE_URL` so it can change in one line. Phase 1 logs time to first token; switch if p50 is over 600 ms.
+2. **SMS scorecard.** Default: **skip** A2P registration; spoken debrief + web report.
+3. **Ring me access during judging.** Default: one access code printed in the Devpost testing instructions, no allowlist, 3 calls per 10 minutes, emergency and short codes always refused.
+
+## D11. Scenario packs beyond cardiac arrest (Vivek, Dec 13)
+- Six call types: cardiac arrest (the scored core, AHA 90 s / 150 s) plus choking, stroke, overdose, structure fire and domestic violence. Ten new synthetic scenarios, two per pack, each built around a different trap (`data/scenarios/`). Cards in `data/cards/<call_type>.csv`; the cardiac card `data/protocol_card.csv` is unchanged.
+- **Sources (read Dec 13 unless marked):** AHA 2025 CPR and ECC Guidelines release (choking: alternate 5 back blows and 5 abdominal thrusts; opioid overdose signs); American Stroke Association B.E. F.A.S.T. page; NFPA home fire escape planning page; "Dispatch/9-1-1 Questions to Ask When Responding to Domestic Violence Calls" (DOJ Office on Violence Against Women grant, LETTAC). **Unverified, search result only:** choking CH3 (can they talk or cough), stroke ST6 (last known well), overdose OD7 (naloxone use).
+- **Guidelines used for scoring:** APCO/NENA ANS 1.107.1-2015 (QA/QI program standard) includes sample call-taking review forms for Police, Fire and EMS calls with interview questions and example point weights (read Dec 13 by keyword search of the full text, not cover to cover). It is the scoring base for every pack (D15). Centers also use their own cards or licensed protocols (IAED, APCO guidecards); we do not reproduce those. NENA-STA-020 call answering times (search result only, not read) measure the center, not the trainee, so they are not used.
+- **Scoring:** a pack call gets a checklist debrief (required events met or missed, each citing its card line) and a location-first order note. No time targets outside cardiac arrest, because none are cited. Pack events are outside `SCORED_EVENTS` until each has detector rules and labelled eval turns that pass the release bar (`tests/test_call_types.py` pins this).
+- **Cost and pushback:** the scenario data is cheap; the detector rules and labelled calls per pack are the expensive part (about the effort of Phase 2 each). Cardiac arrest stays the demo, the clock and the release bar. Pack scoring is cut before any cardiac feature (ROADMAP cut order: after the nice-to-haves, before F10).
+- **Guard limit found:** `caller_line_violation` rejects a natural overdose question such as "should I give him the Narcan?" (drug name plus give). Fallback lines cover it today; revisit the guard red-first in Phase 3 so a caller may ASK about a drug without being blocked.
+- **Left out on purpose:** suicide or crisis calls (a real person in crisis may dial a practice line), active assailant, child patients (Safety Law), intruder and traffic crash (no public source found that we read).
+- **Fixed copy change:** `NOT_A_PROTOCOL` now reads "Practice feedback based on public guidance. Not a certified protocol. Your center's card wins." (red first: `tests/test_banned_words.py`).
+- **Fixed Dec 13:** scenarios s1 to s3 used real Chicago street names with house numbers. Renamed to invented streets (4120 North Larkhaven Avenue, 2209 West Ambrose Road, 5530 South Tolliver Street), keeping the house numbers so the hidden-fact guard tests still match on digits. The eval seed calls never contained the street text, so they did not change. `tests/test_call_types.py::test_no_real_chicago_streets` pins it.
+
+## D12. Browser call with the Twilio Voice JavaScript SDK, simulator kept
+- The resources page recommends testing from the browser with the Voice JavaScript SDK: cheaper than phone calls, and judges can use the same page (read Dec 13). A real call through ConversationRelay shows the actual product; the typed simulator does not.
+- The simulator (US9) stays: it is the only path with no Twilio credentials, `docs/SAFETY.md` law 3 and the latency pivot depend on it.
+- **Not verified:** Voice JS SDK access token setup and cost per browser minute. Read the SDK docs before Phase 4.
+
+## D13. Trainee memory is a must-have
+- The Track 2 tips name "remembers past conversations" and the overview asks for an experience "people want to call back" (read Dec 13). US10 moves from nice-to-have to Phase 3 and off the cut list. Storage stays the hashed number plus scenario ids, events and times.
+
+## D14. "Never breaks character", with one exception
+- The Track 2 tips say a great character never breaks character. Ours breaks only on the Safety Law triggers. The PRD section 8, README and video state: in character for everything a trainee does, one safety exception. An AI-assisted judge reading the README should find that sentence next to the break-character test.
+
+## D15. QA review weighted by the APCO/NENA sample forms
+- `domain/qa.py` reviews one call against the form for its call type: EMS (cardiac arrest, choking, stroke, overdose), Fire (structure fire), Police (domestic violence). Items and example weights from the standard's sample forms (`data/qa_forms.csv`): for example verified address 200, callback 30, weapons 80, offender's location 25, occupants told to get out 25.
+- Only items we can hear in the trainee's words are modeled (15 of about 45 form lines). CAD skills, caller name, tone and "answered within 3 seconds" are left out: a practice call has no CAD and no ring time.
+- An item counts only when the scenario tests it (its `required_events`, or the cardiac scored events); address and callback always count. Score = earned points / applicable points, as the sample forms show it.
+- The standard marks these forms informative: the weights are examples, and a center's own form wins. The report says so. LLM-detected events earn nothing (`tests/test_qa_review.py`).
+- Pack calls show the QA review badged "Practice review, not scored" until their events have detector rules and labelled eval turns (D11).
+
+## D16. Public repo contents and license
+- MIT license (the rules require an open source license shown in the repo's About section). Change before the first push if you prefer Apache-2.0.
+- Never published: `.claude/`, `CLAUDE.md`, `LAUNCHPAD.md`, `.env`, local tool output (`.gitignore`). The Safety Law and the three design laws are public in `docs/SAFETY.md`.

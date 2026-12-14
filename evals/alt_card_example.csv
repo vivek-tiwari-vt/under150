@@ -1,0 +1,12 @@
+line_id,step,text,event,source
+L1,Location,"Verify the incident location: street number, street name, and any apt, suite or unit.",,fictional center card for the citation spike
+L2,Chief complaint,"Ask the caller to tell you exactly what happened.",,fictional
+L3,Key question 1,"Is the person awake and able to talk to you?",,fictional
+L4,Key question 2,"Is the person breathing normally? Have the caller watch the chest and describe each breath.",,fictional
+L5,Agonal,"Occasional gasps, gurgles, snores or 'gulping' do not count as normal breathing. Proceed to compressions.",,fictional
+L6,Decision,"Unresponsive and not breathing normally means presumed cardiac arrest: begin T-CPR instructions immediately.",,fictional
+L7,Position,"Have the caller move the patient off any bed or couch and lay them flat on their back on the ground.",,fictional
+L8,Hand placement,"Caller places the heel of one hand on the breastbone between the nipples, other hand stacked on top.",,fictional
+L9,Compressions,"Instruct: push down hard and fast, arms straight, allow full recoil.",,fictional
+L10,Rhythm,"Have the caller count each compression out loud so you can coach the pace.",,fictional
+L11,Continue,"Caller keeps going without stopping until responders physically take over.",,fictional

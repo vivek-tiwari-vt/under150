@@ -1,0 +1,54 @@
+# Glossary
+
+Use these words in code, copy and docs. One word per idea.
+
+| Term | Meaning | In code |
+|---|---|---|
+| Training line | The Twilio number trainees dial. Never routes anywhere | `TWILIO_PHONE_NUMBER` |
+| Trainee | The person practicing as the 911 call-taker | `Speaker.TRAINEE`, `trainee_id()` |
+| Caller | The AI character on the line (Teresa, Marcus, Ana). Receives instructions, never gives them | `Speaker.CALLER`, `Caller` |
+| Scenario | One synthetic call setup: caller, patient, hidden facts, traps | `Scenario`, `data/scenarios/*.json` |
+| Call type | Which pack a scenario belongs to: cardiac_arrest, choking, stroke, overdose, structure_fire, domestic_violence | `CallType`, `Scenario.call_type` |
+| Scenario pack | A call type other than cardiac arrest: its own card and at least two scenarios. Checklist debrief, not scored until it has eval turns | `data/cards/<call_type>.csv`, `PACK_EVENTS` |
+| Checklist | The events a pack scenario expects; the debrief marks each met or missed | `Scenario.required_events` |
+| QA review | Weighted call-taking review on the APCO/NENA sample form for the call type (EMS, Fire, Police) | `domain/qa.py`, `data/qa_forms.csv` |
+| Fact | One piece of hidden truth the caller knows, with the events that release it | `Fact.revealed_by` |
+| Hidden truth | The rule that the caller only says what the state machine has released | `domain/scenario.py` |
+| Trap | A known failure cause built into a scenario: gasping, patient on a bed, missing apartment | `Scenario.traps` |
+| Panic | Caller distress 0 to 3; drops on clear commands | `CallerState.panic` |
+| Utterance | One turn, with `t_ms` since scenario start | `Utterance` |
+| Heard text | The part of a caller line spoken before the trainee interrupted | `Utterance.heard_text` |
+| Protocol event | One step the trainee did, found in their words | `ProtocolEvent`, `EventType` |
+| Scored event | An event that changes the scorecard | `SCORED_EVENTS` |
+| False credit | A scored event the detector found that the trainee did not do. Release bar: 0 | eval metric |
+| Recognition time | First recognition signal (said out loud, or a hands/push instruction) since t0 | `Intervals.recognition_ms` |
+| First compression time | When the last instruction the scenario requires was given | `Intervals.first_compression_ms` |
+| t0 | The ConversationRelay `setup` frame: the scenario clock starts here | `domain/clock.py` |
+| Protocol card | Numbered lines the debrief cites: L1..Ln on the cardiac card, CH/ST/OD/FI/DV on pack cards. Centers may upload their own | `ProtocolLine`, `data/protocol_card.csv`, `data/cards/` |
+| Feedback item | One debrief line: kind, message, protocol line id, quoted line, call moment | `FeedbackItem` |
+| Scorecard | The two times, the events and the feedback for one call | `Scorecard` |
+| Debrief | Spoken scorecard after the scenario plus the web report | `domain/debrief.py` |
+| Break character | The caller drops the role with fixed copy and the session ends | `safety.BREAK_CHARACTER` |
+| Ring me | Outbound call to a tester's phone behind an access code | `/api/ring-me` |
+| Simulator | Browser text version of the same engine, badged | `/api/sim/turn` |
+| Harness | Phase 4: a second number whose bot speaks labelled seed cases into real calls | `scripts/harness/` |
+
+## Event names (exact)
+`asked_address`, `asked_apartment`, `asked_callback`, `asked_conscious`, `asked_breathing`, `asked_breathing_normally`, `asked_position`, `recognized_arrest`, `instructed_floor`, `instructed_hands`, `instructed_push`, `instructed_count`, `instructed_continue`.
+
+Pack events (not scored yet, D11): `asked_caller_safe`, `asked_safe_to_talk`, `asked_suspect_location`, `asked_weapons`, `asked_injuries`, `asked_others_present`, `instructed_stay_on_line`, `asked_can_speak`, `instructed_back_blows`, `instructed_abdominal_thrusts`, `instructed_alternate`, `asked_last_known_well`, `asked_face`, `asked_arm`, `asked_speech`, `asked_substance`, `instructed_naloxone`, `asked_anyone_inside`, `instructed_get_out`, `instructed_close_doors`, `instructed_stay_out`.
+
+## Words we never use
+- "certified", "certification", "AHA-approved", "endorsed", "guarantee", "lifesaving" (we are a practice tool built on public AHA measures).
+- "AI-powered", "seamless", "revolutionary" (run `/unslop`).
+- "dispatcher bot" for our product (the AI is the caller, not the dispatcher).
+- "patient data", except to say we never use it.
+
+## Fixed copy (exact; tests check it)
+- Disclaimer (every call, before the scenario): `Training line. This is not 9 1 1 and no help will be sent. This call is recorded for your training feedback. If you have a real emergency, hang up now and dial 9 1 1. Press star at any time to end the scenario.`
+- Break character: `Stopping the scenario. This is the Under150 training line, an AI training caller, not a real emergency. If you or someone with you needs help right now, hang up and dial 9 1 1.`
+- Every debrief ends: `Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.`
+- Pack checklist badge: `Practice review, not scored`
+- Web banner: `Training line. Not 911. If you have a real emergency, hang up and dial 911.`
+- Simulator badge: `Simulator, not a phone call`
+- "9 1 1" is spelled with spaces in spoken copy so the TTS voice reads it as nine one one.

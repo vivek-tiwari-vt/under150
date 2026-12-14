@@ -1,0 +1,13 @@
+line_id,step,text,event,source
+L1,Location,"Get the address of the emergency first, including the apartment, unit or floor.",asked_address,"Generic call-taking practice; research file section 3 (missing apartment number)"
+L2,Location,"Confirm a callback number in case the call drops.",asked_callback,"Generic call-taking practice"
+L3,Assess,"Ask: Is the patient conscious (awake, answering you)?",asked_conscious,"AHA T-CPR Recommendations and Performance Measures (read Dec 13, 2026)"
+L4,Assess,"Ask: Is the patient breathing normally? Ask for normal breathing, not just breathing.",asked_breathing_normally,"AHA T-CPR Recommendations and Performance Measures (read Dec 13, 2026)"
+L5,Recognize,"Treat gasping, snoring, gurgling or 'barely breathing' as NOT breathing normally. That is cardiac arrest until proven otherwise.",recognized_arrest,"BMC Emerg Med 2009, PMC2727488 (agonal breathing in up to 40% of arrests; cited)"
+L6,Recognize,"If the patient is not conscious and not breathing normally, say it out loud: this is cardiac arrest, we start CPR now.",recognized_arrest,"AHA T-CPR page: a no to either question prompts highest-priority response"
+L7,Position,"Get the patient flat on their back on the floor. A bed is too soft. Pull them down if you have to.",instructed_floor,"Resuscitation 2022, PMC10013180 (positioning was the most common barrier; cited)"
+L8,Hands,"Put the heel of one hand in the center of the chest, the other hand on top.",instructed_hands,"Public T-CPR instruction practice (cited from research file)"
+L9,Compress,"Push hard and fast. Let the chest come back up between pushes.",instructed_push,"Public T-CPR instruction practice (cited from research file)"
+L10,Compress,"Count out loud with the caller to keep a steady fast rhythm.",instructed_count,"Public T-CPR instruction practice (cited from research file)"
+L11,Continue,"Tell the caller not to stop until help takes over.",instructed_continue,"Public T-CPR instruction practice (cited from research file)"
+L12,Timing,"Targets: recognize within 90 seconds of answering; first compression within 150 seconds.",clock,"AHA T-CPR Recommendations and Performance Measures (verified Dec 13, 2026)"

@@ -1,0 +1,55 @@
+"""All env reads live here. Domain code never reads env."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+from dotenv import load_dotenv
+
+
+@dataclass(frozen=True)
+class Settings:
+    twilio_account_sid: str
+    twilio_auth_token: str
+    twilio_phone_number: str
+    public_base_url: str
+    public_ws_url: str
+    llm_base_url: str
+    llm_api_key: str
+    caller_model_id: str
+    detector_model_id: str
+    caller_voice_id: str
+    caller_voice_id_2: str
+    tts_provider: str
+    transcription_provider: str
+    ring_me_access_code: str
+    ring_me_allowlist: frozenset[str]
+    server_salt: str
+    database_path: str
+    sms_enabled: bool
+
+
+def load() -> Settings:
+    load_dotenv()
+    g = lambda k, d="": os.environ.get(k, d)  # noqa: E731
+    allow = frozenset(n.strip() for n in g("RING_ME_ALLOWLIST").split(",") if n.strip())
+    return Settings(
+        twilio_account_sid=g("TWILIO_ACCOUNT_SID"),
+        twilio_auth_token=g("TWILIO_AUTH_TOKEN"),
+        twilio_phone_number=g("TWILIO_PHONE_NUMBER"),
+        public_base_url=g("PUBLIC_BASE_URL"),
+        public_ws_url=g("PUBLIC_WS_URL"),
+        llm_base_url=g("LLM_BASE_URL"),
+        llm_api_key=g("LLM_API_KEY"),
+        caller_model_id=g("CALLER_MODEL_ID"),
+        detector_model_id=g("DETECTOR_MODEL_ID"),
+        caller_voice_id=g("CALLER_VOICE_ID"),
+        caller_voice_id_2=g("CALLER_VOICE_ID_2"),
+        tts_provider=g("TTS_PROVIDER", "ElevenLabs"),
+        transcription_provider=g("TRANSCRIPTION_PROVIDER", "Deepgram"),
+        ring_me_access_code=g("RING_ME_ACCESS_CODE"),
+        ring_me_allowlist=allow,
+        server_salt=g("SERVER_SALT"),
+        database_path=g("DATABASE_PATH", "./under150.db"),
+        sms_enabled=g("SMS_ENABLED", "false").lower() == "true",
+    )

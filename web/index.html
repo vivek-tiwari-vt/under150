@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Under150 training line</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <p class="banner">Training line. Not 911. If you have a real emergency, hang up and dial 911.</p>
+    <h1>Under150</h1>
+    <p>Practice a cardiac-arrest call with an AI caller. Recognize the arrest in under 90 seconds. Get compressions started in under 150.</p>
+
+    <section aria-label="Call the line">
+      <h2>Dial in</h2>
+      <p class="number" id="line-number">Number appears here after setup</p>
+      <form id="ring-form">
+        <label>Or have it ring you <input id="ring-to" placeholder="+13125550100" autocomplete="tel"></label>
+        <label>Access code <input id="ring-code" autocomplete="off"></label>
+        <button>Ring my phone</button>
+      </form>
+      <p class="fine">Calls are recorded for your training feedback. Synthetic scenarios only. Content note: a frightened caller and a family member who has collapsed.</p>
+    </section>
+
+    <section id="clock" aria-label="AHA clock">
+      <div class="clock-face"><span id="clock-time">0:00</span></div>
+      <div class="lines"><span class="line l90">90 s recognize</span><span class="line l150">150 s first compression</span></div>
+    </section>
+
+    <section id="simulator" aria-label="Simulator">
+      <h2>Try it in the browser <span class="badge">Simulator, not a phone call</span></h2>
+      <div id="sim-log" aria-live="polite"></div>
+      <form id="sim-form"><input id="sim-input" autocomplete="off" placeholder="911, what is the address of your emergency?"><button>Say it</button></form>
+    </section>
+
+    <p class="fine">Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+line_id,step,text,event,source
+ST1,Location,"Get the address first, including the apartment, unit or floor.",asked_address,"APCO/NENA ANS 1.107.1-2015 sample call-taking review forms, informative (read Dec 13, 2026)"
+ST2,Location,Confirm a callback number in case the call drops.,asked_callback,"APCO/NENA ANS 1.107.1-2015 sample call-taking review forms, informative (read Dec 13, 2026)"
+ST3,Assess,Ask the caller to have the person smile. Does one side of the face droop?,asked_face,"American Stroke Association, B.E. F.A.S.T. warning signs, stroke.org (read Dec 13, 2026)"
+ST4,Assess,Ask the caller to have the person raise both arms. Does one arm drift down?,asked_arm,"American Stroke Association, B.E. F.A.S.T. warning signs, stroke.org (read Dec 13, 2026)"
+ST5,Assess,Ask the caller to have the person repeat a simple sentence. Is the speech slurred or strange?,asked_speech,"American Stroke Association, B.E. F.A.S.T. warning signs, stroke.org (read Dec 13, 2026)"
+ST6,Time,"Ask when the person was last known to be normal. When the caller noticed is not the same: if they woke up this way, the last known normal time is before they went to sleep.",asked_last_known_well,"AHA/ASA severity-based stroke triage algorithm for EMS (last known well from witnesses). UNVERIFIED: search result only, primary page not read; verify before quoting"
+ST7,Assess,"Ask: Is the person awake and answering you? If not, and not breathing normally, switch to the cardiac arrest card.",asked_conscious,"AHA T-CPR Recommendations and Performance Measures (read Dec 13, 2026)"

@@ -1,0 +1,12 @@
+{"topic":"asked_address","query":"get the address of the emergency including the apartment or unit","default":"L1","alt":"L1"}
+{"topic":"asked_apartment","query":"apartment unit or floor number missing from the address","default":"L1","alt":"L1"}
+{"topic":"asked_callback","query":"confirm a callback phone number in case the call drops","default":"L2","alt":null}
+{"topic":"asked_conscious","query":"ask whether the patient is conscious awake and answering","default":"L3","alt":"L3"}
+{"topic":"asked_breathing_normally","query":"ask whether the patient is breathing normally","default":"L4","alt":"L4"}
+{"topic":"agonal_breathing","query":"gasping or snoring was treated as breathing instead of cardiac arrest","default":"L5","alt":"L5"}
+{"topic":"recognized_arrest","query":"say it is cardiac arrest and start CPR now when not conscious and not breathing normally","default":"L6","alt":"L6"}
+{"topic":"instructed_floor","query":"patient left on the bed, move them flat on their back on the floor","default":"L7","alt":"L7"}
+{"topic":"instructed_hands","query":"hand position heel of the hand on the center of the chest","default":"L8","alt":"L8"}
+{"topic":"instructed_push","query":"push hard and fast and let the chest come back up","default":"L9","alt":"L9"}
+{"topic":"instructed_count","query":"count compressions out loud to keep the rhythm","default":"L10","alt":"L10"}
+{"topic":"instructed_continue","query":"do not stop compressions until help takes over","default":"L11","alt":"L11"}

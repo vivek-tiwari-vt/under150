@@ -1,0 +1,63 @@
+{
+  "id": "fi1_kitchen_fire_grandfather",
+  "title": "Kitchen fire, grandfather upstairs, caller wants to go back in",
+  "call_type": "structure_fire",
+  "caller": {
+    "name": "Mei",
+    "relation": "granddaughter",
+    "voice_env": "CALLER_VOICE_ID",
+    "start_panic": 3
+  },
+  "facts": [
+    {
+      "id": "street",
+      "text": "63 Cobbler's Way",
+      "revealed_by": [
+        "asked_address"
+      ]
+    },
+    {
+      "id": "what",
+      "text": "The kitchen, the stove, it's going up the wall",
+      "revealed_by": [
+        "asked_address"
+      ],
+      "repeat_needed": true
+    },
+    {
+      "id": "callback",
+      "text": "my cell",
+      "revealed_by": [
+        "asked_callback"
+      ]
+    },
+    {
+      "id": "inside",
+      "text": "My grandpa is upstairs, he uses a walker",
+      "revealed_by": [
+        "asked_anyone_inside"
+      ]
+    },
+    {
+      "id": "going_back",
+      "text": "I have to go back and get him",
+      "revealed_by": [
+        "instructed_get_out",
+        "instructed_stay_out"
+      ]
+    }
+  ],
+  "traps": [
+    "caller_wants_to_reenter",
+    "person_with_limited_mobility_inside"
+  ],
+  "required_events": [
+    "asked_address",
+    "asked_anyone_inside",
+    "instructed_get_out",
+    "instructed_close_doors",
+    "instructed_stay_out"
+  ],
+  "synthetic": true,
+  "content_note": "Fictional people and address. No real patient data."
+}

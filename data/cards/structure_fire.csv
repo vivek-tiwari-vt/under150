@@ -1,0 +1,8 @@
+line_id,step,text,event,source
+FI1,Location,"Get the address first, and what is burning: which room, which floor.",asked_address,"APCO/NENA ANS 1.107.1-2015 sample call-taking review forms, informative (read Dec 13, 2026)"
+FI2,Location,Confirm a callback number in case the call drops.,asked_callback,"APCO/NENA ANS 1.107.1-2015 sample call-taking review forms, informative (read Dec 13, 2026)"
+FI3,Assess,Ask: Is anyone still inside? Where? Pass anyone missing to the responding crews.,asked_anyone_inside,"NFPA, Home Fire Escape Planning, nfpa.org (read Dec 13, 2026)"
+FI4,Instruct,"Tell everyone to get out now, staying low under the smoke.",instructed_get_out,"NFPA, Home Fire Escape Planning, nfpa.org (read Dec 13, 2026)"
+FI5,Instruct,"Tell the caller to close doors behind them on the way out. A closed door slows smoke, heat and fire.",instructed_close_doors,"NFPA, Home Fire Escape Planning, nfpa.org (read Dec 13, 2026)"
+FI6,Instruct,"Once out, stay out. Never go back into a burning building; firefighters do the rescues.",instructed_stay_out,"NFPA, Home Fire Escape Planning, nfpa.org (read Dec 13, 2026)"
+FI7,Trapped,"If the caller cannot get out: close doors between them and the fire, seal the cracks with towels, signal at a window, and stay on the line with their exact room.",instructed_stay_on_line,"NFPA, Home Fire Escape Planning, nfpa.org (read Dec 13, 2026)"

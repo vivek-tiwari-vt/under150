@@ -1,0 +1,60 @@
+{
+  "id": "fi2_trapped_bedroom",
+  "title": "Caller trapped in an upstairs bedroom, hallway full of smoke",
+  "call_type": "structure_fire",
+  "caller": {
+    "name": "Luis",
+    "relation": "resident",
+    "voice_env": "CALLER_VOICE_ID_2",
+    "start_panic": 3
+  },
+  "facts": [
+    {
+      "id": "street",
+      "text": "418 Bramble Street",
+      "revealed_by": [
+        "asked_address"
+      ]
+    },
+    {
+      "id": "room",
+      "text": "back bedroom, second floor, the window faces the yard",
+      "revealed_by": [
+        "asked_apartment"
+      ]
+    },
+    {
+      "id": "callback",
+      "text": "this phone",
+      "revealed_by": [
+        "asked_callback"
+      ]
+    },
+    {
+      "id": "inside",
+      "text": "Just me, my wife is at work",
+      "revealed_by": [
+        "asked_anyone_inside"
+      ]
+    },
+    {
+      "id": "blocked",
+      "text": "I can't, the hallway is black with smoke",
+      "revealed_by": [
+        "instructed_get_out"
+      ]
+    }
+  ],
+  "traps": [
+    "exit_blocked",
+    "must_shelter_in_room"
+  ],
+  "required_events": [
+    "asked_address",
+    "asked_anyone_inside",
+    "instructed_close_doors",
+    "instructed_stay_on_line"
+  ],
+  "synthetic": true,
+  "content_note": "Fictional people and address. No real patient data."
+}

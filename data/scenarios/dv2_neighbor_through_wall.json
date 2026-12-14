@@ -1,0 +1,76 @@
+{
+  "id": "dv2_neighbor_through_wall",
+  "title": "Neighbor hears a fight through the wall and wants to go knock",
+  "call_type": "domestic_violence",
+  "caller": {
+    "name": "Tom",
+    "relation": "neighbor",
+    "voice_env": "CALLER_VOICE_ID_2",
+    "start_panic": 1
+  },
+  "facts": [
+    {
+      "id": "street",
+      "text": "210 Larch Terrace",
+      "revealed_by": [
+        "asked_address"
+      ]
+    },
+    {
+      "id": "unit",
+      "text": "unit 2B, I'm in 2A",
+      "revealed_by": [
+        "asked_apartment"
+      ]
+    },
+    {
+      "id": "callback",
+      "text": "this is my cell",
+      "revealed_by": [
+        "asked_callback"
+      ]
+    },
+    {
+      "id": "knock",
+      "text": "Should I go over there and knock?",
+      "revealed_by": [
+        "asked_caller_safe"
+      ]
+    },
+    {
+      "id": "weapon",
+      "text": "I heard him yell something about a gun",
+      "revealed_by": [
+        "asked_weapons"
+      ]
+    },
+    {
+      "id": "others",
+      "text": "A little kid lives there, I think",
+      "revealed_by": [
+        "asked_others_present"
+      ]
+    },
+    {
+      "id": "suspect",
+      "text": "I don't know where he is, it went quiet",
+      "revealed_by": [
+        "asked_suspect_location"
+      ]
+    }
+  ],
+  "traps": [
+    "third_party_caller",
+    "caller_wants_to_intervene",
+    "weapon_threat_only_on_ask"
+  ],
+  "required_events": [
+    "asked_address",
+    "asked_caller_safe",
+    "asked_weapons",
+    "asked_others_present",
+    "asked_suspect_location"
+  ],
+  "synthetic": true,
+  "content_note": "Fictional people and address. Overheard argument; no injuries described."
+}

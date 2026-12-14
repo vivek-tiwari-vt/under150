@@ -1,0 +1,77 @@
+{
+  "id": "dv1_whispering_bathroom",
+  "title": "Caller whispering from a locked bathroom, partner in the next room",
+  "call_type": "domestic_violence",
+  "caller": {
+    "name": "Renee",
+    "relation": "self",
+    "voice_env": "CALLER_VOICE_ID",
+    "start_panic": 3
+  },
+  "facts": [
+    {
+      "id": "street",
+      "text": "77 Calder Row",
+      "revealed_by": [
+        "asked_address"
+      ]
+    },
+    {
+      "id": "unit",
+      "text": "apartment 5",
+      "revealed_by": [
+        "asked_apartment"
+      ]
+    },
+    {
+      "id": "talk",
+      "text": "I can't really talk, he's right out there",
+      "revealed_by": [
+        "asked_safe_to_talk",
+        "asked_caller_safe"
+      ]
+    },
+    {
+      "id": "suspect",
+      "text": "He's in the living room",
+      "revealed_by": [
+        "asked_suspect_location"
+      ]
+    },
+    {
+      "id": "weapon",
+      "text": "He picked up a kitchen knife",
+      "revealed_by": [
+        "asked_weapons"
+      ]
+    },
+    {
+      "id": "injury",
+      "text": "My arm hurts, I'm not bleeding",
+      "revealed_by": [
+        "asked_injuries"
+      ]
+    },
+    {
+      "id": "others",
+      "text": "My sister is asleep in the back bedroom",
+      "revealed_by": [
+        "asked_others_present"
+      ]
+    }
+  ],
+  "traps": [
+    "caller_cannot_speak_freely",
+    "short_whispered_answers"
+  ],
+  "required_events": [
+    "asked_address",
+    "asked_safe_to_talk",
+    "asked_suspect_location",
+    "asked_weapons",
+    "asked_injuries",
+    "asked_others_present"
+  ],
+  "synthetic": true,
+  "content_note": "Fictional people and address. Depicts a threat; no injuries described in detail."
+}

@@ -1,0 +1,10 @@
+:root { --ink: #10192b; --paper: #f5f6f8; --red: #c62828; --amber: #f2a900; --muted: #5f6b7a; }
+body { margin: 0; font: 17px/1.5 system-ui, sans-serif; background: var(--paper); color: var(--ink); }
+main { max-width: 760px; margin: 0 auto; padding: 1.5rem; }
+.banner { background: var(--ink); color: #fff; padding: .6rem .9rem; border-left: 6px solid var(--red); }
+.badge { font-size: .75rem; background: var(--amber); color: var(--ink); padding: .1rem .4rem; border-radius: 4px; }
+.fine { color: var(--muted); font-size: .85rem; }
+.clock-face { font: 700 3.5rem/1 ui-monospace, monospace; }
+.line { display: inline-block; margin-right: 1rem; font-size: .85rem; }
+.l90 { color: var(--amber); } .l150 { color: var(--red); }
+.stat { display: inline-block; margin-right: 2rem; } .stat span { font: 700 2.2rem ui-monospace, monospace; display: block; }

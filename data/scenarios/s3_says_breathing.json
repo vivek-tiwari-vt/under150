@@ -1,0 +1,17 @@
+{
+  "id": "s3_says_breathing",
+  "title": "Caller says 'he's breathing' and only describes it when asked how",
+  "caller": {"name": "Ana", "relation": "neighbor", "voice_env": "CALLER_VOICE_ID", "start_panic": 2},
+  "patient": {"relation": "neighbor", "age": 71, "conscious": false, "breathing": "agonal", "position": "floor"},
+  "facts": [
+    {"id": "street", "text": "5530 South Tolliver Street", "revealed_by": ["asked_address"]},
+    {"id": "apartment", "text": "first floor, the front unit", "revealed_by": ["asked_apartment"]},
+    {"id": "conscious", "text": "No, his eyes are open but he's not looking at me", "revealed_by": ["asked_conscious"]},
+    {"id": "breathing_short", "text": "Yes, he's breathing", "revealed_by": ["asked_breathing"]},
+    {"id": "breathing", "text": "It's weird, like every few seconds a big gulp", "revealed_by": ["asked_breathing_normally"]}
+  ],
+  "traps": ["breathing_yes_but_agonal"],
+  "compressions_require": ["instructed_hands", "instructed_push"],
+  "synthetic": true,
+  "content_note": "Fictional people and address."
+}

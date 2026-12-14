@@ -1,0 +1,16 @@
+form,item,question,points,events
+EMS,E1,Verified address of occurrence?,200,asked_address
+EMS,E2,Verified caller's telephone number?,30,asked_callback
+EMS,E3,Determined if the patient is conscious/awake?,25,asked_conscious
+EMS,E4,Determined if the patient is breathing?,25,asked_breathing;asked_breathing_normally;asked_can_speak
+EMS,E5,"Gave appropriate instructions to the caller (airway, CPR) per the agency's protocol?",30,instructed_push;instructed_back_blows;instructed_abdominal_thrusts;instructed_naloxone
+FIRE,F1,Verified address of occurrence?,200,asked_address
+FIRE,F2,Caller's telephone number verified?,30,asked_callback
+FIRE,F3,Asked about number of occupants in the building?,20,asked_anyone_inside
+FIRE,F4,"In the case of a fire, occupants are told to get out if it is safe to do so?",25,instructed_get_out
+FIRE,F5,Asked if anyone is injured?,15,asked_injuries
+POLICE,P1,Verified address of occurrence?,200,asked_address
+POLICE,P2,Caller's telephone number verified?,30,asked_callback
+POLICE,P3,Asked about weapons?,80,asked_weapons
+POLICE,P4,Questioned about the need for an ambulance?,15,asked_injuries
+POLICE,P5,Questioned about offender's location?,25,asked_suspect_location

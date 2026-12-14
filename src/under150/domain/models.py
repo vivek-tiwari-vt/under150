@@ -1,0 +1,228 @@
+"""Domain models. Pure: no network, no LLM, no env reads. Terms match docs/GLOSSARY.md."""
+from __future__ import annotations
+
+from enum import StrEnum
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+RECOGNITION_TARGET_MS = 90_000      # AHA: median time to recognition < 90 s from call receipt
+COMPRESSION_TARGET_MS = 150_000     # AHA: median time to first T-CPR compression < 150 s
+
+
+class CallType(StrEnum):
+    """Scenario packs. Cardiac arrest is the scored core; the others are checklist packs (DECISIONS D11)."""
+    CARDIAC_ARREST = "cardiac_arrest"
+    CHOKING = "choking"
+    STROKE = "stroke"
+    OVERDOSE = "overdose"
+    STRUCTURE_FIRE = "structure_fire"
+    DOMESTIC_VIOLENCE = "domestic_violence"
+
+
+class EventType(StrEnum):
+    """Protocol events detected in what the TRAINEE says. One word per idea (GLOSSARY.md)."""
+    ASKED_ADDRESS = "asked_address"
+    ASKED_APARTMENT = "asked_apartment"
+    ASKED_CALLBACK = "asked_callback"
+    ASKED_CONSCIOUS = "asked_conscious"
+    ASKED_BREATHING = "asked_breathing"                    # "is he breathing?" (incomplete question)
+    ASKED_BREATHING_NORMALLY = "asked_breathing_normally"  # the AHA question
+    ASKED_POSITION = "asked_position"
+    RECOGNIZED_ARREST = "recognized_arrest"
+    INSTRUCTED_FLOOR = "instructed_floor"
+    INSTRUCTED_HANDS = "instructed_hands"
+    INSTRUCTED_PUSH = "instructed_push"
+    INSTRUCTED_COUNT = "instructed_count"
+    INSTRUCTED_CONTINUE = "instructed_continue"
+    # Scenario-pack events (D11). Not scored until each has detector rules and labelled eval turns.
+    ASKED_CALLER_SAFE = "asked_caller_safe"
+    ASKED_SAFE_TO_TALK = "asked_safe_to_talk"
+    ASKED_SUSPECT_LOCATION = "asked_suspect_location"
+    ASKED_WEAPONS = "asked_weapons"
+    ASKED_INJURIES = "asked_injuries"
+    ASKED_OTHERS_PRESENT = "asked_others_present"
+    INSTRUCTED_STAY_ON_LINE = "instructed_stay_on_line"
+    ASKED_CAN_SPEAK = "asked_can_speak"
+    INSTRUCTED_BACK_BLOWS = "instructed_back_blows"
+    INSTRUCTED_ABDOMINAL_THRUSTS = "instructed_abdominal_thrusts"
+    INSTRUCTED_ALTERNATE = "instructed_alternate"
+    ASKED_LAST_KNOWN_WELL = "asked_last_known_well"
+    ASKED_FACE = "asked_face"
+    ASKED_ARM = "asked_arm"
+    ASKED_SPEECH = "asked_speech"
+    ASKED_SUBSTANCE = "asked_substance"
+    INSTRUCTED_NALOXONE = "instructed_naloxone"
+    ASKED_ANYONE_INSIDE = "asked_anyone_inside"
+    INSTRUCTED_GET_OUT = "instructed_get_out"
+    INSTRUCTED_CLOSE_DOORS = "instructed_close_doors"
+    INSTRUCTED_STAY_OUT = "instructed_stay_out"
+
+
+# Events that change a score. A detector that invents one of these gives unearned credit.
+SCORED_EVENTS: frozenset[EventType] = frozenset({
+    EventType.ASKED_ADDRESS, EventType.ASKED_APARTMENT, EventType.ASKED_CONSCIOUS,
+    EventType.ASKED_BREATHING_NORMALLY, EventType.RECOGNIZED_ARREST, EventType.INSTRUCTED_FLOOR,
+    EventType.INSTRUCTED_HANDS, EventType.INSTRUCTED_PUSH,
+})
+
+
+# Pack events live on data/cards/<call_type>.csv, not the cardiac card.
+PACK_EVENTS: frozenset[EventType] = frozenset(e for e in EventType if e.value in {
+    "asked_caller_safe", "asked_safe_to_talk", "asked_suspect_location", "asked_weapons", "asked_injuries",
+    "asked_others_present", "instructed_stay_on_line", "asked_can_speak", "instructed_back_blows",
+    "instructed_abdominal_thrusts", "instructed_alternate", "asked_last_known_well", "asked_face", "asked_arm",
+    "asked_speech", "asked_substance", "instructed_naloxone", "asked_anyone_inside", "instructed_get_out",
+    "instructed_close_doors", "instructed_stay_out",
+})
+
+
+class Detector(StrEnum):
+    RULE = "rule"
+    LLM = "llm"
+    MANUAL = "manual"   # trainer corrected it on the report ("contest this event")
+
+
+class Speaker(StrEnum):
+    TRAINEE = "trainee"
+    CALLER = "caller"
+    SYSTEM = "system"
+
+
+class Utterance(BaseModel):
+    """One turn. t_ms is milliseconds since scenario start (t0 = ConversationRelay setup message)."""
+    speaker: Speaker
+    t_ms: int = Field(ge=0)
+    text: str
+    heard_text: str | None = Field(default=None, description="Caller lines only: what the trainee heard before an interrupt")
+
+
+class ProtocolEvent(BaseModel):
+    type: EventType
+    t_ms: int = Field(ge=0)
+    utterance: str = Field(min_length=1, description="The trainee's words that triggered the event (evidence)")
+    detector: Detector
+    rule_id: str | None = Field(default=None, description="Which rule matched, when detector is rule")
+
+    @model_validator(mode="after")
+    def _rule_named(self) -> "ProtocolEvent":
+        if self.detector is Detector.RULE and not self.rule_id:
+            raise ValueError("a rule-detected event must name the rule that matched")
+        return self
+
+
+LINE_ID = r"^[A-Z]{1,2}\d{1,3}$"   # L1 on the cardiac card; CH1, ST1, OD1, FI1, DV1 on pack cards
+
+
+class ProtocolLine(BaseModel):
+    line_id: str = Field(pattern=LINE_ID)
+    step: str
+    text: str
+    event: str
+    source: str
+
+
+class FeedbackItem(BaseModel):
+    """One line of the debrief. Law 1: every item cites the protocol line AND the call evidence."""
+    kind: str = Field(pattern="^(met|late|missed|note)$")
+    message: str = Field(min_length=1)
+    protocol_line_id: str = Field(pattern=LINE_ID)
+    quoted_line: str = Field(min_length=1, description="Exact text of the protocol line, copied from the card")
+    evidence_t_ms: int | None = Field(default=None, ge=0, description="When it happened; None only for kind=missed")
+    evidence_text: str | None = None
+
+    @model_validator(mode="after")
+    def _traceable(self) -> "FeedbackItem":
+        if self.kind != "missed" and (self.evidence_t_ms is None or not self.evidence_text):
+            raise ValueError(f"{self.kind} feedback needs the call moment it is based on")
+        return self
+
+
+class Intervals(BaseModel):
+    recognition_ms: int | None = None
+    first_compression_ms: int | None = None
+
+    @property
+    def recognition_met(self) -> bool:
+        return self.recognition_ms is not None and self.recognition_ms < RECOGNITION_TARGET_MS
+
+    @property
+    def compression_met(self) -> bool:
+        return self.first_compression_ms is not None and self.first_compression_ms < COMPRESSION_TARGET_MS
+
+
+class Scorecard(BaseModel):
+    call_id: str
+    scenario_id: str
+    intervals: Intervals
+    events: list[ProtocolEvent]
+    feedback: list[FeedbackItem] = Field(min_length=1)
+    protocol_card_id: str = "default"
+    training_only: bool = True
+
+    @field_validator("training_only")
+    @classmethod
+    def _always_training(cls, v: bool) -> bool:
+        if v is not True:
+            raise ValueError("a scorecard is always a training artifact")
+        return v
+
+
+class Fact(BaseModel):
+    id: str
+    text: str
+    revealed_by: list[EventType] = Field(min_length=1)
+    repeat_needed: bool = False
+
+
+class Patient(BaseModel):
+    relation: str
+    age: int = Field(ge=1, le=120)
+    conscious: bool
+    breathing: str = Field(pattern="^(normal|agonal|none|slow)$")
+    position: str = Field(pattern="^(bed|floor|chair|car|standing)$")
+
+
+class Caller(BaseModel):
+    name: str
+    relation: str
+    voice_env: str
+    start_panic: int = Field(ge=0, le=3)
+
+
+class Scenario(BaseModel):
+    id: str
+    title: str
+    call_type: CallType = CallType.CARDIAC_ARREST
+    caller: Caller
+    patient: Patient | None = None          # None when nobody needs care on the line (fire, some violence calls)
+    facts: list[Fact]
+    traps: list[str]
+    compressions_require: list[EventType] = Field(default_factory=list)
+    required_events: list[EventType] = Field(default_factory=list, description="Pack checklist the debrief reviews")
+    synthetic: bool
+    content_note: str
+
+    @model_validator(mode="after")
+    def _shape_fits_call_type(self) -> "Scenario":
+        if self.call_type is CallType.CARDIAC_ARREST:
+            if self.patient is None or not self.compressions_require:
+                raise ValueError("a cardiac arrest scenario needs a patient and compressions_require")
+        elif not self.required_events:
+            raise ValueError("a scenario pack needs required_events for its checklist")
+        return self
+
+    @field_validator("synthetic")
+    @classmethod
+    def _synthetic_only(cls, v: bool) -> bool:
+        if v is not True:
+            raise ValueError("scenarios must be synthetic: no real patient data")
+        return v
+
+
+class CallerState(BaseModel):
+    """What the hidden-truth state machine lets the caller know and do right now."""
+    panic: int = Field(ge=0, le=3)
+    revealed: set[str] = Field(default_factory=set)
+    patient_position: str | None = None   # None for packs with no patient on the line
+    compressing: bool = False
+    instructions_heard: set[EventType] = Field(default_factory=set)

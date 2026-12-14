@@ -1,0 +1,18 @@
+{
+  "id": "s1_gasping_bed",
+  "title": "Witnessed collapse, gasping, patient on a bed",
+  "caller": {"name": "Teresa", "relation": "daughter", "voice_env": "CALLER_VOICE_ID", "start_panic": 3},
+  "patient": {"relation": "father", "age": 67, "conscious": false, "breathing": "agonal", "position": "bed"},
+  "facts": [
+    {"id": "street", "text": "4120 North Larkhaven Avenue", "revealed_by": ["asked_address"], "repeat_needed": true},
+    {"id": "apartment", "text": "apartment 3B", "revealed_by": ["asked_apartment"]},
+    {"id": "callback", "text": "this phone", "revealed_by": ["asked_callback"]},
+    {"id": "conscious", "text": "He won't answer me, he's not waking up", "revealed_by": ["asked_conscious"]},
+    {"id": "breathing", "text": "He's making this snoring, gasping sound", "revealed_by": ["asked_breathing", "asked_breathing_normally"]},
+    {"id": "position", "text": "He's on the bed", "revealed_by": ["instructed_hands", "instructed_push", "asked_position"]}
+  ],
+  "traps": ["agonal_breathing", "patient_on_bed", "missing_apartment", "address_withheld_first_ask"],
+  "compressions_require": ["instructed_floor", "instructed_hands", "instructed_push"],
+  "synthetic": true,
+  "content_note": "Fictional people and address. No real patient data."
+}

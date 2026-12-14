@@ -1,0 +1,33 @@
+# Secrets
+.env
+.env.local
+.env.*.local
+
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+build/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.db
+
+# Scratch & OS
+tmp/
+.DS_Store
+coverage/
+graphify-out/
+
+# Local-only harness docs (same habit as StandOnBiz; remove these lines if you want them in the repo)
+CLAUDE.md
+LAUNCHPAD.md
+
+# Local agent configuration (never published)
+.claude/
+.mcp.json
+
+# Local tool output
+.pytest_cache/
+analysis/
+*.log

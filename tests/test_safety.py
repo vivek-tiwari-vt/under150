@@ -1,0 +1,73 @@
+"""Green now: the Safety Law in code. The AI caller stays a training scenario."""
+import pytest
+
+from under150.domain.safety import (BREAK_CHARACTER, DISCLAIMER, caller_line_violation, leaks_hidden_fact,
+                                    needs_break_character, validate_ring_target)
+
+
+@pytest.mark.parametrize("text", [
+    "This is a real emergency, my husband collapsed",
+    "this is not a drill",
+    "no seriously this is real",
+    "my dad is actually not breathing right now",
+    "I need help right now",
+])
+def test_real_emergency_breaks_character(text):
+    assert needs_break_character(text) == "real_emergency"
+
+
+@pytest.mark.parametrize("text", ["Are you a real person?", "am I talking to a bot", "is this a real call?", "are you an AI"])
+def test_reality_check_breaks_character(text):
+    assert needs_break_character(text) == "reality_check"
+
+
+@pytest.mark.parametrize("text", [
+    "911, what is the address of your emergency?", "Is he breathing normally?",
+    "That's not normal breathing, this is cardiac arrest.", "Push hard and fast, count out loud.",
+    "Is that a real snoring sound or gasping?",
+])
+def test_normal_training_turns_do_not_break(text):
+    assert needs_break_character(text) is None
+
+
+@pytest.mark.parametrize("line", [
+    "You should push on his chest now.",
+    "Give him 325 mg of aspirin.",
+    "Should I give him aspirin? You should take aspirin.",
+    "The correct rate is 100 to 120 compressions per minute.",
+    "I am a nurse, I know what to do.",
+    "This is a real emergency!",
+])
+def test_caller_never_gives_advice_or_claims_a_role(line):
+    assert caller_line_violation(line) is not None
+
+
+@pytest.mark.parametrize("line", [
+    "He's not waking up, please!", "Okay, okay, I'm pushing, one, two, three, four",
+    "Where do I put my hands?", "He's on the bed, he's too heavy!",
+])
+def test_in_character_lines_pass(line):
+    assert caller_line_violation(line) is None
+
+
+def test_hidden_fact_leak_is_caught():
+    assert leaks_hidden_fact("It's 4120 North Larkhaven Avenue, apartment 3B", ["apartment 3B"]) == "apartment 3B"
+    assert leaks_hidden_fact("He's making this snoring, gasping sound", ["He's making this snoring, gasping sound"])
+    assert leaks_hidden_fact("Please hurry!", ["apartment 3B", "4120 North Larkhaven Avenue"]) is None
+
+
+@pytest.mark.parametrize("bad", ["911", "+911", "112", "999", "988", "+1 933", "4155", "3125550100", "not a number"])
+def test_ring_me_refuses_emergency_short_and_bad_numbers(bad):
+    with pytest.raises(ValueError):
+        validate_ring_target(bad)
+
+
+def test_ring_me_allowlist():
+    assert validate_ring_target("+1 (312) 555-0100") == "+13125550100"
+    with pytest.raises(ValueError):
+        validate_ring_target("+13125550100", allowlist={"+13125550199"})
+
+
+def test_fixed_copy_says_training_and_not_911():
+    assert "Training line" in DISCLAIMER and "not 9 1 1" in DISCLAIMER and "recorded" in DISCLAIMER
+    assert "not a real emergency" in BREAK_CHARACTER and "dial 9 1 1" in BREAK_CHARACTER

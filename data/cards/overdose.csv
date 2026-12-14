@@ -1,0 +1,8 @@
+line_id,step,text,event,source
+OD1,Location,"Get the address first, including the apartment, unit or floor.",asked_address,"APCO/NENA ANS 1.107.1-2015 sample call-taking review forms, informative (read Dec 13, 2026)"
+OD2,Location,Confirm a callback number in case the call drops.,asked_callback,"APCO/NENA ANS 1.107.1-2015 sample call-taking review forms, informative (read Dec 13, 2026)"
+OD3,Assess,Ask: Is the person awake and answering you?,asked_conscious,"AHA T-CPR Recommendations and Performance Measures (read Dec 13, 2026)"
+OD4,Assess,"Ask: Is the person breathing normally? Slow, shallow or no breathing, or choking and gurgling sounds, are signs of an opioid overdose.",asked_breathing_normally,"AHA 2025 CPR and ECC Guidelines, newsroom release Oct 22, 2025 (read Dec 13, 2026)"
+OD5,Recognize,Not awake and not breathing normally means cardiac arrest: say it out loud and start CPR.,recognized_arrest,"AHA T-CPR Recommendations and Performance Measures (read Dec 13, 2026)"
+OD6,Assess,"Ask what the person may have taken, and whether a naloxone kit is nearby.",asked_substance,"Question wording is ours; AHA 2025 adds public naloxone guidance (AHA 2025 CPR and ECC Guidelines, newsroom release Oct 22, 2025 (read Dec 13, 2026))"
+OD7,Instruct,"If a naloxone kit is there, have the caller use it as the package directs.",instructed_naloxone,"AHA 2025 opioid algorithm. UNVERIFIED: search result only, primary page not read; verify before quoting"

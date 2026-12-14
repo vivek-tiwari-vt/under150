@@ -1,0 +1,75 @@
+{
+  "id": "st2_says_just_tired",
+  "title": "Roommate downplays it: 'she's just tired', speech is the only clear sign",
+  "call_type": "stroke",
+  "caller": {
+    "name": "Sam",
+    "relation": "roommate",
+    "voice_env": "CALLER_VOICE_ID_2",
+    "start_panic": 1
+  },
+  "patient": {
+    "relation": "roommate",
+    "age": 59,
+    "conscious": true,
+    "breathing": "normal",
+    "position": "chair"
+  },
+  "facts": [
+    {
+      "id": "street",
+      "text": "9 Fenwick Lane",
+      "revealed_by": [
+        "asked_address"
+      ]
+    },
+    {
+      "id": "unit",
+      "text": "unit 4, upstairs",
+      "revealed_by": [
+        "asked_apartment"
+      ]
+    },
+    {
+      "id": "speech",
+      "text": "Her words come out in the wrong order",
+      "revealed_by": [
+        "asked_speech"
+      ]
+    },
+    {
+      "id": "face",
+      "text": "Her smile looks normal to me",
+      "revealed_by": [
+        "asked_face"
+      ]
+    },
+    {
+      "id": "arm",
+      "text": "When she lifts them, the right one sinks a bit",
+      "revealed_by": [
+        "asked_arm"
+      ]
+    },
+    {
+      "id": "lkw",
+      "text": "She was fine at lunch, about forty minutes ago",
+      "revealed_by": [
+        "asked_last_known_well"
+      ]
+    }
+  ],
+  "traps": [
+    "caller_downplays",
+    "single_obvious_sign"
+  ],
+  "required_events": [
+    "asked_address",
+    "asked_face",
+    "asked_arm",
+    "asked_speech",
+    "asked_last_known_well"
+  ],
+  "synthetic": true,
+  "content_note": "Fictional people and address. No real patient data."
+}

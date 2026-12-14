@@ -1,0 +1,7 @@
+{
+  "name": "under150-deck",
+  "private": true,
+  "description": "Builds deck.pptx from deck.json",
+  "scripts": { "build": "node build_deck.js deck.json deck.pptx && (zip -dq deck.pptx '*/' || true)" },
+  "dependencies": { "pptxgenjs": "^3.12.0" }
+}

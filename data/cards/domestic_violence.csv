@@ -1,0 +1,10 @@
+line_id,step,text,event,source
+DV1,Location,Get the location of the emergency first.,asked_address,"'Dispatch/9-1-1 Questions to Ask When Responding to Domestic Violence Calls', DOJ OVW grant 2020-TA-AX-K033, LETTAC (read Dec 13, 2026)"
+DV2,Safety,Ask: Are you in a safe location? Can you move somewhere safer and lock the door?,asked_caller_safe,"'Dispatch/9-1-1 Questions to Ask When Responding to Domestic Violence Calls', DOJ OVW grant 2020-TA-AX-K033, LETTAC (read Dec 13, 2026)"
+DV3,Safety,Ask: Are you safe to speak freely?,asked_safe_to_talk,"'Dispatch/9-1-1 Questions to Ask When Responding to Domestic Violence Calls', DOJ OVW grant 2020-TA-AX-K033, LETTAC (read Dec 13, 2026)"
+DV4,Suspect,"Ask: Where is the person who hurt you now? Still there, and in which room? If they left, how and when?",asked_suspect_location,"'Dispatch/9-1-1 Questions to Ask When Responding to Domestic Violence Calls', DOJ OVW grant 2020-TA-AX-K033, LETTAC (read Dec 13, 2026)"
+DV5,Weapons,"Ask: Were weapons used or threatened? What kind, and where are they now? Any other weapons in the home?",asked_weapons,"'Dispatch/9-1-1 Questions to Ask When Responding to Domestic Violence Calls', DOJ OVW grant 2020-TA-AX-K033, LETTAC (read Dec 13, 2026)"
+DV6,Injuries,Ask: Are you hurt right now? Where? Does anyone need medical help?,asked_injuries,"'Dispatch/9-1-1 Questions to Ask When Responding to Domestic Violence Calls', DOJ OVW grant 2020-TA-AX-K033, LETTAC (read Dec 13, 2026)"
+DV7,Others,"Ask: Who else is there? Any children, and how old?",asked_others_present,"'Dispatch/9-1-1 Questions to Ask When Responding to Domestic Violence Calls', DOJ OVW grant 2020-TA-AX-K033, LETTAC (read Dec 13, 2026)"
+DV8,Location,Ask how to reach the caller if the call drops.,asked_callback,"'Dispatch/9-1-1 Questions to Ask When Responding to Domestic Violence Calls', DOJ OVW grant 2020-TA-AX-K033, LETTAC (read Dec 13, 2026)"
+DV9,Stay,Stay on the line with the caller while it is safe for them.,instructed_stay_on_line,Training practice; not stated in a source we read

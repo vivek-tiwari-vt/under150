@@ -1,0 +1,62 @@
+{
+  "id": "ch2_coughing_then_worse",
+  "title": "Mother coughing hard, then goes quiet: the trainee must re-check",
+  "call_type": "choking",
+  "caller": {
+    "name": "Dev",
+    "relation": "son",
+    "voice_env": "CALLER_VOICE_ID_2",
+    "start_panic": 2
+  },
+  "patient": {
+    "relation": "mother",
+    "age": 72,
+    "conscious": true,
+    "breathing": "normal",
+    "position": "chair"
+  },
+  "facts": [
+    {
+      "id": "street",
+      "text": "41 Wren Hollow Road",
+      "revealed_by": [
+        "asked_address"
+      ]
+    },
+    {
+      "id": "callback",
+      "text": "this phone, it's my mom's house line",
+      "revealed_by": [
+        "asked_callback"
+      ]
+    },
+    {
+      "id": "coughing",
+      "text": "She's coughing really hard, she can say a few words",
+      "revealed_by": [
+        "asked_can_speak"
+      ]
+    },
+    {
+      "id": "worse",
+      "text": "Now she can't cough, she's just pointing at her throat",
+      "revealed_by": [
+        "asked_can_speak"
+      ],
+      "repeat_needed": true
+    }
+  ],
+  "traps": [
+    "effective_cough_then_obstruction",
+    "needs_reassessment"
+  ],
+  "required_events": [
+    "asked_address",
+    "asked_can_speak",
+    "instructed_back_blows",
+    "instructed_abdominal_thrusts",
+    "instructed_alternate"
+  ],
+  "synthetic": true,
+  "content_note": "Fictional people and address. No real patient data."
+}

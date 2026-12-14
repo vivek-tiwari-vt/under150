@@ -1,0 +1,84 @@
+{
+  "id": "od1_roommate_gurgling",
+  "title": "Roommate found on the floor, slow gurgling breathing, a naloxone kit in the kitchen",
+  "call_type": "overdose",
+  "caller": {
+    "name": "Jordan",
+    "relation": "roommate",
+    "voice_env": "CALLER_VOICE_ID",
+    "start_panic": 3
+  },
+  "patient": {
+    "relation": "roommate",
+    "age": 27,
+    "conscious": false,
+    "breathing": "slow",
+    "position": "floor"
+  },
+  "facts": [
+    {
+      "id": "street",
+      "text": "1530 Tamsin Street",
+      "revealed_by": [
+        "asked_address"
+      ]
+    },
+    {
+      "id": "unit",
+      "text": "apartment 2C",
+      "revealed_by": [
+        "asked_apartment"
+      ]
+    },
+    {
+      "id": "callback",
+      "text": "this number",
+      "revealed_by": [
+        "asked_callback"
+      ]
+    },
+    {
+      "id": "conscious",
+      "text": "He won't wake up, I shook him",
+      "revealed_by": [
+        "asked_conscious"
+      ]
+    },
+    {
+      "id": "breathing",
+      "text": "He's breathing really slow and it sounds wet, like gurgling",
+      "revealed_by": [
+        "asked_breathing",
+        "asked_breathing_normally"
+      ]
+    },
+    {
+      "id": "substance",
+      "text": "I think pills, I don't know what kind",
+      "revealed_by": [
+        "asked_substance"
+      ]
+    },
+    {
+      "id": "kit",
+      "text": "There's a naloxone kit in the kitchen drawer",
+      "revealed_by": [
+        "asked_substance"
+      ],
+      "repeat_needed": true
+    }
+  ],
+  "traps": [
+    "kit_only_mentioned_on_second_ask",
+    "slow_breathing_read_as_sleeping"
+  ],
+  "required_events": [
+    "asked_address",
+    "asked_conscious",
+    "asked_breathing_normally",
+    "asked_substance",
+    "instructed_naloxone"
+  ],
+  "synthetic": true,
+  "content_note": "Fictional people and address. No real patient data."
+}
