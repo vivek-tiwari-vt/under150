@@ -28,6 +28,9 @@ class Settings:
     database_path: str
     sms_enabled: bool
     relay_capture_dir: str = ""   # set for the first real call: saves one redacted frame per type
+    twilio_api_key_sid: str = ""      # browser call (US12): an API key signs the access token
+    twilio_api_key_secret: str = ""
+    twilio_twiml_app_sid: str = ""    # TwiML App whose Voice URL is /twiml/voice?kind=browser
 
 
 def load() -> Settings:
@@ -54,4 +57,7 @@ def load() -> Settings:
         database_path=g("DATABASE_PATH", "./under150.db"),
         sms_enabled=g("SMS_ENABLED", "false").lower() == "true",
         relay_capture_dir=g("RELAY_CAPTURE_DIR"),
+        twilio_api_key_sid=g("TWILIO_API_KEY_SID"),
+        twilio_api_key_secret=g("TWILIO_API_KEY_SECRET"),
+        twilio_twiml_app_sid=g("TWILIO_TWIML_APP_SID"),
     )

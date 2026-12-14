@@ -48,6 +48,14 @@ Never sent: `sendDigits`.
 - Body `{ "to": "+13125550100", "access_code": "..." }`
 - 200 `{ "ok": true, "call_sid_suffix": "a1b2" }` | 400 `{ "error": "refused: emergency or short code" }` | 403 wrong code | 429 rate limited (3 per 10 min per code).
 
+### `POST /api/voice-token` (US12, needs a live check)
+- Body `{ "access_code": "..." }` -> 200 `{ "token": "<JWT>", "identity": "browser-xxxxxxxx" }` | 403 wrong code | 429 rate limited (shares Ring me's 3 per 10 min per code) | 503 `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET` or `TWILIO_TWIML_APP_SID` unset.
+- The token is an HS256 Twilio access token, 10-minute TTL, outgoing-only voice grant to `TWILIO_TWIML_APP_SID`. The API key secret never leaves the server.
+- The TwiML App's Voice URL is `POST https://HOST/twiml/voice?kind=browser`: same TwiML, relay and report as a phone call. `From` is `client:browser-...`.
+
+### `GET /api/calls/by-sid/{call_sid}`
+- 200 `{ "call_id" }` | 404. The browser call knows its CallSid; this links it to `/report.html?id=...`.
+
 ### Browser practice call (`/api/sim/*`)
 In-memory sessions: 15 min idle TTL, at most 200 live, 20 turns per minute per session (429). Nothing is stored until `end`. `t_ms` is ms since the trainee pressed Answer and never runs backwards.
 

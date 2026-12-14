@@ -5,6 +5,7 @@
 flowchart LR
     T[Trainee phone] -->|dials| N[Twilio training number]
     RM[Ring me page] -->|POST /api/ring-me| API
+    BC[Call from browser, Voice JS SDK] -->|POST /api/voice-token, then TwiML App| N
     API -->|Calls API, outbound| N
     N -->|POST /twiml/voice, signed| API[FastAPI app]
     API -->|TwiML: Say disclaimer, Connect ConversationRelay| N
@@ -46,7 +47,7 @@ flowchart LR
 | Debrief | `src/under150/domain/debrief.py` | yes | Stub (Phase 3) |
 | Citations | `src/under150/domain/citations.py` | yes | Stub: BM25 suggestion for uploaded cards (Phase 3) |
 | Store | `src/under150/store/repo.py` | no | SQLite. Stub (Phase 1) |
-| Web | `web/` | n/a | Plain HTML and JS: landing + Ring me + simulator, report page |
+| Web | `web/` | n/a | Plain HTML and JS: landing + Ring me + simulator + call from browser (`call.js`), report page |
 
 ## 2. Data model
 ```mermaid
@@ -197,7 +198,7 @@ src/under150/
   adapters/   network and wire formats: twilio/ (signature, relay, twiml, voice, messaging), llm/
   domain/     pure Python: no network, no LLM, no env reads, no clock reads
   store/      SQLite
-web/          landing page with Ring me and simulator, report page
+web/          landing page with Ring me, simulator and call from browser, report page
 data/         protocol_card.csv (cardiac trust anchor), cards/<call_type>.csv (pack cards), qa_forms.csv (APCO/NENA sample-form items), scenarios/*.json (synthetic)
 evals/        seed_cases.jsonl, citation queries, an example center card
 scripts/      run_evals.py, bench/ spikes, harness/ bot TwiML

@@ -154,3 +154,9 @@ In-process WebSocket, 29 measured turns per design (`scripts/bench/spike_turn_la
 - **Problem:** on a real-emergency phrase the socket sends `BREAK_CHARACTER` as `text` and then `end` at once. If Twilio ends the session before the line has played, the caller never hears "hang up and dial 9 1 1" (Safety Law). Unverified until a live call.
 - **Decision:** keep speaking it on the socket, and `/twiml/after` also `<Say>`s `BREAK_CHARACTER` then hangs up, with no debrief and no scorecard. Hearing it twice is acceptable; not hearing it is not.
 - **#9 criterion, reworded:** "`/twiml/after` speaks the debrief; a `break_character` end says `BREAK_CHARACTER` and hangs up, with no debrief." Test: `tests/test_twiml_after.py::test_break_character_says_the_break_line_then_hangs_up`.
+
+## D20. Browser call: stdlib token, SDK from a CDN, Ring me's gate (Dec 14, 2026)
+- **Token:** `adapters/twilio/access_token.py` signs the Twilio access token (HS256 JWT, header `cty: twilio-fpa;v=1`, outgoing voice grant to the TwiML App) with the standard library. The `twilio` package is not a dependency and is not added for twenty lines. TTL 10 minutes: the 6-minute call cap plus the debrief.
+- **Gate:** the PRD puts US12 behind Ring me's access code and rate limit, so `/api/voice-token` shares `_rate_limited` with `/api/ring-me`. One click after the code, not zero: an open token endpoint on a public URL lets anyone spend the credit.
+- **SDK:** `web/call.js` loads `@twilio/voice-sdk@2` `dist/twilio.min.js` from jsDelivr on click; no build step, nothing vendored. Not pinned to a patch version or checked with SRI yet.
+- **Not verified offline:** that Twilio accepts the token, that the CDN path serves the bundle, and that the browser leg reaches the relay. The live check is in `docs/FIRST_CALL.md`.

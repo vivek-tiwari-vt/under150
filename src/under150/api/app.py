@@ -7,6 +7,7 @@ import hmac
 import itertools
 import json
 import logging
+import secrets
 import sqlite3
 import time
 from collections import defaultdict, deque
@@ -20,6 +21,7 @@ from under150 import config
 from under150.adapters.llm.caller import caller_reply
 from under150.api import sim
 from under150.adapters.twilio import relay as relay_frames, signature, twiml
+from under150.adapters.twilio.access_token import voice_token
 from under150.adapters.twilio.voice import TwilioVoice
 from under150.domain.citations import apply_mapping, suggest_mapping
 from under150.domain.clock import compute_intervals
@@ -36,7 +38,7 @@ from under150.store import repo
 log = logging.getLogger("under150")
 app = FastAPI(title="Under150 training line")
 WEB = Path(__file__).resolve().parents[3] / "web"
-CALL_KINDS = frozenset({"dial_in", "ring_me", "harness"})
+CALL_KINDS = frozenset({"dial_in", "ring_me", "harness", "browser"})
 _rotation = itertools.count()
 XML = "text/xml"
 RING_LIMIT, RING_WINDOW_S = 3, 600
@@ -252,6 +254,32 @@ async def ring_me(payload: dict) -> dict:
     finally:
         await voice.aclose()
     return {"ok": True, "call_sid_suffix": sid[-4:]}
+
+
+@app.post("/api/voice-token")
+async def browser_voice_token(payload: dict) -> JSONResponse:
+    """{access_code} -> {token, identity} for the Voice JS SDK (US12). Same code and limit as Ring me.
+    NEEDS A LIVE CHECK: only the token format is tested offline."""
+    settings = config.load()
+    code = str(payload.get("access_code", ""))
+    if not settings.ring_me_access_code or not hmac.compare_digest(code.encode(), settings.ring_me_access_code.encode()):
+        return _bad("wrong access code", 403)
+    if not (settings.twilio_account_sid and settings.twilio_api_key_sid and settings.twilio_api_key_secret
+            and settings.twilio_twiml_app_sid):
+        return _bad("the browser call is not set up yet", 503)
+    if _rate_limited(code, time.monotonic()):
+        return _bad("rate limited: 3 calls per 10 minutes", 429)
+    identity = f"browser-{secrets.token_hex(4)}"
+    token = voice_token(settings.twilio_account_sid, settings.twilio_api_key_sid, settings.twilio_api_key_secret,
+                        settings.twilio_twiml_app_sid, identity, ttl=600)
+    return JSONResponse({"token": token, "identity": identity})
+
+
+@app.get("/api/calls/by-sid/{call_sid}")
+def call_id_by_sid(call_sid: str) -> JSONResponse:
+    """The browser knows its CallSid, not our call id: this links it to its report."""
+    row = repo.call_by_sid(db(), call_sid)
+    return JSONResponse({"call_id": row["id"]}) if row else _bad("no such call", 404)
 
 
 SIM_BADGE = "Simulator, not a phone call"
