@@ -2,24 +2,28 @@
 from __future__ import annotations
 
 import functools
+import hmac
 import itertools
+import time
+from collections import defaultdict, deque
 import json
 import logging
 import sqlite3
 from pathlib import Path
 
 from fastapi import FastAPI, Request, WebSocket
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from under150 import config
 from under150.adapters.twilio import signature, twiml
+from under150.adapters.twilio.voice import TwilioVoice
 from under150.domain.clock import compute_intervals
 from under150.domain.debrief import tagged_feedback, voice_debrief
 from under150.domain.models import CallType
 from under150.domain.pick import pick_scenario
 from under150.domain.protocol import card_path, load_card
-from under150.domain.safety import NOT_A_PROTOCOL
+from under150.domain.safety import NOT_A_PROTOCOL, validate_ring_target
 from under150.domain.scenario import load_scenario
 from under150.store import repo
 
@@ -29,6 +33,19 @@ WEB = Path(__file__).resolve().parents[3] / "web"
 CALL_KINDS = frozenset({"dial_in", "ring_me", "harness"})
 _rotation = itertools.count()
 XML = "text/xml"
+RING_LIMIT, RING_WINDOW_S = 3, 600
+_ring_log: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _rate_limited(key: str, now: float) -> bool:
+    """3 calls per 10 minutes per access code (DECISIONS D10). Records the call when allowed."""
+    q = _ring_log[key]
+    while q and now - q[0] >= RING_WINDOW_S:
+        q.popleft()
+    if len(q) >= RING_LIMIT:
+        return True
+    q.append(now)
+    return False
 
 
 def _public_url(settings: config.Settings, request: Request) -> str:
@@ -139,7 +156,25 @@ async def relay(ws: WebSocket) -> None:
 @app.post("/api/ring-me")
 async def ring_me(payload: dict) -> dict:
     """{to, access_code} -> places an outbound call. Access code + allowlist + rate limit."""
-    raise NotImplementedError("Phase 3: US2")
+    settings = config.load()
+    code = str(payload.get("access_code", ""))
+    if not settings.ring_me_access_code or not hmac.compare_digest(code.encode(), settings.ring_me_access_code.encode()):
+        return JSONResponse({"error": "wrong access code"}, status_code=403)
+    try:
+        to = validate_ring_target(str(payload.get("to", "")), set(settings.ring_me_allowlist) or None)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    if _rate_limited(code, time.monotonic()):
+        return JSONResponse({"error": "rate limited: 3 calls per 10 minutes"}, status_code=429)
+    voice = TwilioVoice(settings.twilio_account_sid, settings.twilio_auth_token, settings.twilio_phone_number)
+    try:
+        sid = await voice.ring(to, f"{settings.public_base_url.rstrip('/')}/twiml/voice?kind=ring_me")
+    except Exception:   # noqa: BLE001  never echo Twilio's error body to the page
+        log.exception("ring me failed")
+        return JSONResponse({"error": "the call could not be placed"}, status_code=502)
+    finally:
+        await voice.aclose()
+    return {"ok": True, "call_sid_suffix": sid[-4:]}
 
 
 @app.post("/api/sim/turn")
