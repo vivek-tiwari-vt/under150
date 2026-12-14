@@ -76,7 +76,7 @@ async def test_audio_proxy_keeps_credentials(conn, s1, card, make_event, monkeyp
     assert "secret-token" not in str(r.headers) and all("authorization" in q.headers for q in seen)
 
 
-def test_report_page_never_injects_html():
+def test_report_page_escapes_call_text():
     from pathlib import Path
-    page = (Path(__file__).resolve().parents[1] / "web" / "report.html").read_text()
-    assert "innerHTML" not in page and "Protocol line ${f.protocol_line_id}" in page
+    js = (Path(__file__).resolve().parents[1] / "web" / "report.js").read_text()
+    assert "Protocol line ${esc(f.protocol_line_id)}" in js and "${esc(e.utterance)}" in js and "${esc(f.evidence_text)}" in js

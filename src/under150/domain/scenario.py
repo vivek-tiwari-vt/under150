@@ -12,6 +12,8 @@ from pathlib import Path
 from under150.domain.models import CallerState, EventType, Fact, Scenario
 
 SCENARIOS = Path(__file__).resolve().parents[3] / "data" / "scenarios"
+# A clear command calms the caller (PRD): a recognition or any instruction.
+CLEAR_COMMANDS = frozenset({EventType.RECOGNIZED_ARREST} | {e for e in EventType if e.value.startswith("instructed_")})
 
 
 def load_scenario(scenario_id: str) -> Scenario:
@@ -22,13 +24,38 @@ def initial_state(s: Scenario) -> CallerState:
     return CallerState(panic=s.caller.start_panic, patient_position=s.patient.position if s.patient else None)
 
 
-def step(s: Scenario, state: CallerState, events: list[EventType]) -> tuple[CallerState, list[Fact]]:
+def step(s: Scenario, state: CallerState, events: list[EventType],
+         confident: bool = True) -> tuple[CallerState, list[Fact]]:
     """Apply one trainee turn. Returns the new state and the facts released THIS turn.
     Rules: a fact is released only by one of its revealed_by events; `repeat_needed` facts need the
-    second ask; panic drops by 1 on a clear command, rises by 1 after 2 turns with no protocol event;
-    compressing becomes True only when every event in compressions_require has been heard and the
-    patient is on the floor (instructed_floor moves a patient off a bed)."""
-    raise NotImplementedError("Phase 1: implement and make tests/test_us3_hidden_truth.py green")
+    second ask; panic drops by 1 on a clear, confident command (a hedged one calms nobody), rises by 1
+    after 2 turns with no protocol event; compressing becomes True only when every event in
+    compressions_require has been heard and the patient is on the floor (instructed_floor moves a patient off a bed)."""
+    st = state.model_copy(deep=True)
+    heard = set(events)
+    st.instructions_heard |= heard
+    released: list[Fact] = []
+    for f in s.facts:
+        if f.id in st.revealed or not heard.intersection(f.revealed_by):
+            continue
+        st.asks[f.id] = st.asks.get(f.id, 0) + 1
+        if st.asks[f.id] >= (2 if f.repeat_needed else 1):
+            st.revealed.add(f.id)
+            released.append(f)
+    if heard & CLEAR_COMMANDS and confident:
+        st.panic, st.quiet_turns = max(0, st.panic - 1), 0
+    elif heard:
+        st.quiet_turns = 0
+    else:
+        st.quiet_turns += 1
+        if st.quiet_turns >= 2:
+            st.panic, st.quiet_turns = min(3, st.panic + 1), 0
+    if EventType.INSTRUCTED_FLOOR in heard and st.patient_position is not None:
+        st.patient_position = "floor"
+    st.compressing = st.compressing or (bool(s.compressions_require) and st.patient_position == "floor"
+                                        and set(s.compressions_require) <= st.instructions_heard)
+    st.compress_turns += st.compressing
+    return st, released
 
 
 def unrevealed_texts(s: Scenario, state: CallerState) -> list[str]:

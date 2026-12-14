@@ -1,12 +1,32 @@
 """One training call, as a pure state holder. The WebSocket route in api/app.py feeds it frames
 with the current time; it returns what to do next. No network, no LLM, no clock reads (time is passed in).
+
+Interface for the API / simulator:
+- on_prompt(text, t_ms) -> Action: "end" (break_character / max_duration, `say` is fixed copy) or
+  "speak" with the facts released THIS turn, panic and compressing for the caller prompt.
+  `known_facts()` gives every fact released so far (the only facts a caller prompt may hold).
+- guard(text, t_ms) -> reason | None: advice, role and leak guards on caller text; hits go to guard_log.
+  A streaming adapter calls it on the turn's text so far plus each new sentence.
+- accept_caller_line(line, t_ms) -> str: guard + store one caller line (a fallback replaces a bad one).
+  Store the whole spoken turn as ONE line so on_interrupt's heard_text maps onto it.
+- on_interrupt(heard, t_ms), on_dtmf(digit, t_ms), tick(t_ms) for the max call length.
+- guard_log: list of {"t_ms", "reason" (medical_advice | role_claim | leak | jargon), "text"} for tmp/guard.log.
+- seed: set per call (the call id) so scripted lines vary between calls; rng() is seeded per turn.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
+from random import Random
 
-from under150.domain.models import CallerState, ProtocolEvent, ProtocolLine, Scenario, Utterance
+from under150.domain import safety
+from under150.domain.caller_script import has_jargon
+from under150.domain.detector import detect
+from under150.domain.models import CallerState, ProtocolEvent, ProtocolLine, Scenario, Speaker, Utterance
+from under150.domain.scenario import step, unrevealed_texts
 
+# A hedged command does not calm a panicked caller (STT keeps fillers like "um").
+HEDGES = re.compile(r"\b(maybe|i think|i guess|kind of|sort of|try to|if you can|perhaps|um+|uh+)\b", re.I)
 FALLBACK_LINES = ["I don't know, I don't know, please!", "Please, just tell me what to do!", "What? Say that again!"]
 
 
@@ -17,6 +37,7 @@ class Action:
     say: str | None = None         # fixed text to speak (break character), never LLM text
     released_facts: list[str] = field(default_factory=list)
     panic: int | None = None
+    compressing: bool = False
 
 
 @dataclass
@@ -27,21 +48,83 @@ class CallSession:
     transcript: list[Utterance] = field(default_factory=list)
     events: list[ProtocolEvent] = field(default_factory=list)
     max_duration_ms: int = 6 * 60_000
+    guard_log: list[dict] = field(default_factory=list)
+    ended: str | None = None       # end reason once the call is over
+    seed: str = ""                 # per call (e.g. the call id): varies scripted lines between calls
+
+    def rng(self) -> Random:
+        """Seeded per call and turn: two calls sound different, a replay sounds the same."""
+        return Random(f"{self.seed}:{len(self.transcript)}")
+
+    def known_facts(self) -> list[str]:
+        return [f.text for f in self.scenario.facts if f.id in self.state.revealed]
+
+    def _end(self, reason: str, t_ms: int, say: str | None = None) -> Action:
+        self.ended = reason
+        if say:
+            self.transcript.append(Utterance(speaker=Speaker.SYSTEM, t_ms=t_ms, text=say))
+        return Action(kind="end", reason=reason, say=say)
+
+    def tick(self, t_ms: int) -> Action | None:
+        """Ends the call once it runs past max_duration_ms. The API may call it on a timer."""
+        if self.ended:
+            return Action(kind="end", reason=self.ended)
+        return self._end("max_duration", t_ms) if t_ms >= self.max_duration_ms else None
 
     def on_prompt(self, text: str, t_ms: int) -> Action:
-        """1 safety.needs_break_character -> end with BREAK_CHARACTER, 2 detector.detect,
-        3 scenario.step, 4 return speak with released facts and panic for the caller prompt."""
-        raise NotImplementedError("Phase 1")
+        """1 safety.needs_break_character -> end with BREAK_CHARACTER, 2 max duration, 3 detector.detect,
+        4 scenario.step, 5 return speak with released facts and panic for the caller prompt."""
+        if self.ended:
+            return Action(kind="end", reason=self.ended)
+        self.transcript.append(Utterance(speaker=Speaker.TRAINEE, t_ms=t_ms, text=text))
+        if safety.needs_break_character(text):
+            return self._end("break_character", t_ms, safety.BREAK_CHARACTER)
+        if over := self.tick(t_ms):
+            return over
+        found = detect(text, t_ms)
+        self.events.extend(found)
+        self.state, released = step(self.scenario, self.state, [e.type for e in found],
+                                    confident=not HEDGES.search(text))
+        return Action(kind="speak", released_facts=[f.text for f in released], panic=self.state.panic,
+                      compressing=self.state.compressing)
+
+    def guard(self, text: str, t_ms: int) -> str | None:
+        """Advice, role, hidden-fact and jargon guards on caller text. Returns the reason, logged, or None.
+        Jargon: a dispatcher word ("agonal", "CPR") the trainee has not said and no released fact holds."""
+        reason = safety.caller_line_violation(text)
+        if reason is None and safety.leaks_hidden_fact(text, unrevealed_texts(self.scenario, self.state)):
+            reason = "leak"
+        said = " ".join([*(u.text for u in self.transcript if u.speaker is Speaker.TRAINEE), *self.known_facts()])
+        if reason is None and has_jargon(text, said):
+            reason = "jargon"
+        if reason:
+            self.guard_log.append({"t_ms": t_ms, "reason": reason, "text": text})
+        return reason
+
+    def fallback_line(self) -> str:
+        """Fixed in-character line spoken in place of a guarded one; rotates with each guard hit."""
+        return FALLBACK_LINES[max(len(self.guard_log) - 1, 0) % len(FALLBACK_LINES)]
 
     def accept_caller_line(self, line: str, t_ms: int) -> str:
-        """Run safety.caller_line_violation and safety.leaks_hidden_fact on an LLM line.
-        Return it, or a FALLBACK_LINES entry if it fails. Store it in the transcript."""
-        raise NotImplementedError("Phase 1")
+        """Run the guards on an LLM line (with this turn's earlier caller lines, so a fact split across
+        lines is still caught). Return it, or a FALLBACK_LINES entry if it fails. Store what is spoken."""
+        turn: list[str] = []
+        for u in reversed(self.transcript):
+            if u.speaker is not Speaker.CALLER:
+                break
+            turn.insert(0, u.text)
+        if self.guard(" ".join([*turn, line]), t_ms):
+            line = self.fallback_line()
+        self.transcript.append(Utterance(speaker=Speaker.CALLER, t_ms=t_ms, text=line))
+        return line
 
     def on_interrupt(self, utterance_until_interrupt: str, t_ms: int) -> None:
         """Set heard_text on the last caller utterance: the trainee only heard this part."""
-        raise NotImplementedError("Phase 1: US4")
+        for u in reversed(self.transcript):
+            if u.speaker is Speaker.CALLER:
+                u.heard_text = utterance_until_interrupt
+                return
 
     def on_dtmf(self, digit: str, t_ms: int) -> Action | None:
         """'*' ends the scenario (safety.END_KEY). Other digits are ignored."""
-        raise NotImplementedError("Phase 1")
+        return self._end("trainee_ended", t_ms) if digit == safety.END_KEY and not self.ended else None
