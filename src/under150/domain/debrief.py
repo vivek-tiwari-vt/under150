@@ -7,11 +7,12 @@ from collections.abc import Callable
 from under150.domain.citations import NO_MATCHING_LINE
 from under150.domain.clock import RECOGNITION_SIGNALS, fmt_mmss
 from under150.domain.models import (
-    COMPRESSION_TARGET_MS, RECOGNITION_TARGET_MS, CallType, Detector, EventType, FeedbackItem, Intervals,
+    COMPRESSION_TARGET_MS, PACK_EVENTS, RECOGNITION_TARGET_MS, CallType, Detector, EventType, FeedbackItem, Intervals,
     ProtocolEvent, ProtocolLine, Scenario,
 )
 from under150.domain.safety import NOT_A_PROTOCOL
 
+NOT_HEARD = "Not scored yet: the rules can't hear this step. Check the transcript."
 # Events with no line of their own on the cardiac card are cited by the nearest line's event.
 LINE_EVENT = {EventType.ASKED_APARTMENT.value: EventType.ASKED_ADDRESS.value,
               EventType.ASKED_BREATHING.value: EventType.ASKED_BREATHING_NORMALLY.value}
@@ -158,6 +159,7 @@ def _build(scenario: Scenario, events: list[ProtocolEvent], intervals: Intervals
            card: dict[str, ProtocolLine]) -> list[FeedbackItem | str]:
     """Order: the two AHA times first, then each missed scored event, then traps hit (gasping heard
     at t but recognition came later; patient left on the bed; apartment never asked).
+    A pack call is a checklist instead: its required_events in order, each met (with the moment) or missed.
     LLM-detected events never count (Safety Law rule 4)."""
     events = [e for e in events if e.detector is not Detector.LLM]
     seen = {e.type for e in events}
@@ -167,10 +169,18 @@ def _build(scenario: Scenario, events: list[ProtocolEvent], intervals: Intervals
     missed = [e for e in required if e not in seen]
 
     items: list[FeedbackItem | str | None] = _time_items(events, intervals, scenario, card) if cardiac else []
-    for e in missed:
+    for e in required:
+        if not cardiac and e in seen:   # a pack review is a checklist: covered steps show with the call moment
+            hit = _first(events, {e})
+            items.append(_item(card, e.value, "met", f"You covered this at {fmt_mmss(hit.t_ms)}.", hit))
+            continue
+        if e in seen:
+            continue
         if cardiac and e is EventType.RECOGNIZED_ARREST and intervals.recognition_ms is None:
             continue   # already said by the recognition time item
-        items.append(_item(card, e.value, "missed", MISSED_SAY.get(e)))
+        # Pack events have no detector rules yet (PRD US13): saying "you missed it" could be false.
+        say = NOT_HEARD if e in PACK_EVENTS else None
+        items.append(_item(card, e.value, "missed", MISSED_SAY.get(e, say)))
     items += _trap_items(scenario, events, card, set(missed))
     return [i for i in items if i is not None]
 
@@ -194,7 +204,7 @@ def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: boo
     if timed:
         parts.append(f"Recognition at {fmt_mmss(intervals.recognition_ms)}, target 1:30.")
         parts.append(f"First compression at {fmt_mmss(intervals.first_compression_ms)}, target 2:30.")
-    misses = [f.message for f in feedback if f.kind == "missed"][:2]
+    misses = [f.message for f in feedback if f.kind == "missed" and f.message != NOT_HEARD][:2]
     tail = [NOT_A_PROTOCOL]
     while misses and len(" ".join(parts + misses + tail).split()) >= 70:
         misses.pop()

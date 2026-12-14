@@ -67,7 +67,7 @@ const Report = (() => {
       $("recording").ontimeupdate = () => { scrub.value = $("recording").currentTime * 1000; at(+scrub.value); };
     }
 
-    const KIND = { met: "Good.", late: "Late.", missed: "Missed.", note: "Note." };
+    const KIND = { met: "Good.", late: "Late.", missed: pack ? "Not heard." : "Missed.", note: "Note." };
     $("feedback").innerHTML = (d.feedback || []).map((f) => `<li class="panel fb ${esc(f.kind)}">
       <span class="kind">${KIND[f.kind] || esc(f.kind)}</span> ${esc(f.message)}
       <p class="cite"><b>Protocol line ${esc(f.protocol_line_id)}</b> "${esc(f.quoted_line)}"</p>
@@ -86,9 +86,10 @@ const Report = (() => {
       const items = (d.feedback || []).filter((f) => f.kind !== "note");
       const done = items.filter((f) => f.kind !== "missed").length;
       $("ck-sec").hidden = false;
-      $("ck-score").textContent = `You covered ${done} of ${items.length} lines on the card.`;
+      $("ck-score").textContent = `Practice review, not scored. The rules heard ${done} of ${items.length} lines on the card; ` +
+        "they can't hear most steps of this call type yet, so check the rest against the transcript.";
       $("checklist").innerHTML = items.map((f) => `<li><span class="${f.kind === "missed" ? "x" : "y"}" aria-hidden="true">${f.kind === "missed" ? "✗" : "✓"}</span>
-        <span><b class="mono">${esc(f.protocol_line_id)}</b> ${esc(f.quoted_line)} <span class="visually-hidden">${f.kind === "missed" ? "missed" : "covered"}</span></span></li>`).join("");
+        <span><b class="mono">${esc(f.protocol_line_id)}</b> ${esc(f.quoted_line)} <span class="visually-hidden">${f.kind === "missed" ? "not heard" : "covered"}</span></span></li>`).join("");
     }
 
     $("events").innerHTML = events.map((e, i) => `<li class="panel fb" style="--k:${e.t_ms < U150.limitFor(e.type) ? "var(--go)" : "var(--amber)"}">

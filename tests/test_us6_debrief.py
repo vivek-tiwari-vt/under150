@@ -50,3 +50,36 @@ def test_pack_debrief_cites_its_own_card(make_event):
     assert fb and all(f.protocol_line_id.startswith("CH") and pack[f.protocol_line_id].text == f.quoted_line for f in fb)
     text = voice_debrief(compute_intervals([], []), fb, timed=False)
     assert "Recognition" not in text and NOT_A_PROTOCOL in text
+
+
+def test_pack_steps_the_rules_cannot_hear_are_not_called_missed(make_event):
+    # The detector has no rules for pack events yet (PRD US13), so "you missed it" would be false.
+    from under150.domain.models import Intervals
+    from under150.domain.protocol import card_path, load_card
+    from under150.domain.scenario import load_scenario
+    ch1 = load_scenario("ch1_cant_speak_diner")
+    fb = build_feedback(ch1, [make_event("asked_address", 2)], Intervals(), load_card(card_path("choking")))
+    back = next(f for f in fb if f.protocol_line_id == "CH4")
+    assert "not scored" in back.message.lower() and "missed" not in back.message.lower()
+    callback = next(f for f in fb if f.protocol_line_id == "CH2")   # the rules do hear callback asks
+    assert "not scored" not in callback.message.lower()
+
+
+def test_pack_voice_debrief_skips_steps_it_cannot_hear(make_event):
+    from under150.domain.models import Intervals
+    from under150.domain.protocol import card_path, load_card
+    from under150.domain.scenario import load_scenario
+    ch1 = load_scenario("ch1_cant_speak_diner")
+    fb = build_feedback(ch1, [make_event("asked_address", 2)], Intervals(), load_card(card_path("choking")))
+    assert "Not scored yet" not in voice_debrief(Intervals(), fb, timed=False)
+
+
+def test_pack_checklist_lists_met_steps_with_the_call_moment(make_event):
+    from under150.domain.models import Intervals
+    from under150.domain.protocol import card_path, load_card
+    from under150.domain.scenario import load_scenario
+    ch1 = load_scenario("ch1_cant_speak_diner")
+    fb = build_feedback(ch1, [make_event("asked_address", 2, "What's the address?")], Intervals(),
+                        load_card(card_path("choking")))
+    assert [f.protocol_line_id for f in fb] == ["CH1", "CH2", "CH3", "CH4", "CH5", "CH6"]   # card order
+    assert fb[0].kind == "met" and fb[0].evidence_t_ms == 2000 and fb[0].evidence_text == "What's the address?"
