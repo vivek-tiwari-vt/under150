@@ -172,8 +172,8 @@ pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .
   color: var(--text); font: inherit; background: none; border: 0; border-radius: var(--r-sm); transition: background var(--fast); }
 .pick:hover { background: var(--surface); }
 .pick::before { content: ""; position: absolute; left: 12px; top: 15px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--muted); }
-.pick[aria-pressed="true"] { background: var(--raised); }
-.pick[aria-pressed="true"]::before { border-color: var(--text); background: radial-gradient(var(--text) 0 3px, transparent 4px); }
+.pick[aria-checked="true"] { background: var(--raised); }
+.pick[aria-checked="true"]::before { border-color: var(--text); background: radial-gradient(var(--text) 0 3px, transparent 4px); }
 .pick .pick-t { display: block; font-weight: 600; line-height: 1.15; }   /* a heading can't sit inside a button; the group label is the h2 */
 .pick-list .group-h h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: inherit; }
 .pick .who { display: block; color: var(--muted); font-size: .875rem; margin: 0; }
