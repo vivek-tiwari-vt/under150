@@ -83,6 +83,20 @@ PER_TURN = 6  # numbers she gets out in one turn
 _GASPS = ["I'm getting tired...", "my arms...", "I'm trying..."]
 
 
+_HOLDING = {  # "stay on the line with me": nothing to do, she just stays
+    3: ["Okay. Okay, I'm here. Please hurry!", "I'm here, I'm here. Please!", "Okay, I'm not going anywhere. Please!"],
+    2: ["Okay. Okay, I'm here.", "I'm here. I'm not hanging up.", "Okay, I'm still here."],
+    1: ["Okay. I'm here.", "I'm here.", "Alright, I'm here."],
+    0: ["Okay. I'm here.", "I'm here.", "Sure, I'm here."],
+}
+
+
+def _pick(rng: Random, pool: list[str], avoid: str) -> str:
+    """A line from the pool that is not in what she said last turn (pleas never come twice in a row)."""
+    fresh = [x for x in pool if x not in avoid]
+    return rng.choice(fresh or pool)
+
+
 def filler(panic: int, rng: Random) -> str:
     """Spoken at once while the real line is generated (DECISIONS D3)."""
     return rng.choice(_FILLER[panic])
@@ -128,21 +142,26 @@ def scripted_line(
     call_type: str = "cardiac_arrest",
     instructed: bool = False,
     count_from: int = 1,
+    holding: bool = False,
+    avoid: str = "",
 ) -> str:
     """The caller's line after the filler, from the facts released THIS turn. While compressing she counts
     out loud. `commanded`: the trainee just gave a clear command or called the arrest, so she follows instead of
-    floundering. `instructed`: it was an instruction, so she is doing it rather than asking what to do."""
+    floundering. `instructed`: it was an instruction, so she is doing it rather than asking what to do.
+    `holding`: the only instruction was to stay on the line, so she says she is there. `avoid`: her last turn."""
     if released:
         parts = [_say(f, panic, call_type == "domestic_violence") for f in released]
     elif compressing:
         parts = []  # nothing new to say: she just keeps counting
+    elif holding:
+        parts = [_pick(rng, _HOLDING[panic], avoid)]
     elif instructed:
-        parts = [rng.choice(_ACTING[panic])]
+        parts = [_pick(rng, _ACTING[panic], avoid)]
     elif commanded:
-        parts = [rng.choice(_FOLLOWING[panic])]
+        parts = [_pick(rng, _FOLLOWING[panic], avoid)]
     else:
         lines = _PACK_NOTHING_NEW.get(call_type) if panic >= 2 else None
-        parts = [rng.choice(lines or _NOTHING_NEW[panic])]
+        parts = [_pick(rng, lines or _NOTHING_NEW[panic], avoid)]
     if compressing:
         parts.append(count_line(rng, tired, count_from))
     return " ".join(parts)

@@ -26,12 +26,14 @@ def initial_state(s: Scenario) -> CallerState:
 
 
 def step(
-    s: Scenario, state: CallerState, events: list[EventType], confident: bool = True
+    s: Scenario, state: CallerState, events: list[EventType], confident: bool = True, reassured: bool = False
 ) -> tuple[CallerState, list[Fact]]:
     """Apply one trainee turn. Returns the new state and the facts released THIS turn.
     Rules: a fact is released only by one of its revealed_by events; `repeat_needed` facts need the
-    second ask; panic drops by 1 on a clear, confident command (`calm_needs` in a row for a hard-to-calm curveball) (a hedged one calms nobody), rises by 1
-    after 2 turns with no protocol event; compressing becomes True only when every event in
+    second ask; panic drops by 1 once calming points in a row reach 2 * calm_needs (`Scenario.calm_needs`, or the
+    hard-to-calm curveball's): a clear confident command is 2 points, a confident protocol question or reassurance
+    ("help is on the way") is 1, except on a hard-to-calm caller, where only commands count; a hedged turn calms
+    nobody and resets the run. Panic rises by 1 after 2 turns with no protocol event or reassurance; compressing becomes True only when every event in
     compressions_require has been heard and the patient is on the floor (instructed_floor moves a patient off a bed;
     a moved patient's "position" fact is then never said: "he's on the bed" would be wrong)."""
     st = state.model_copy(deep=True)
@@ -57,11 +59,12 @@ def step(
         if st.asks[f.id] >= (2 if f.repeat_needed else 1):
             st.revealed.add(f.id)
             released.append(f)
-    calm = bool(heard & CLEAR_COMMANDS) and confident
-    st.calm_streak = st.calm_streak + 1 if calm else 0
-    if calm and st.calm_streak >= (cb.calm_needs if cb else 1):  # a hard-to-calm caller needs commands in a row
+    hard = cb is not None and cb.kind == "hard_to_calm"
+    points = 0 if not confident else 2 if heard & CLEAR_COMMANDS else 1 if (heard or reassured) and not hard else 0
+    st.calm_streak = st.calm_streak + points if points else 0
+    if points and st.calm_streak >= 2 * (cb.calm_needs if hard else s.calm_needs):
         st.panic, st.quiet_turns, st.calm_streak = max(0, st.panic - 1), 0, 0
-    elif heard:
+    elif heard or reassured:
         st.quiet_turns = 0
     else:
         st.quiet_turns += 1

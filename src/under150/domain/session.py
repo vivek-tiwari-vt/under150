@@ -23,11 +23,18 @@ from random import Random
 from under150.domain import safety
 from under150.domain.caller_script import has_jargon
 from under150.domain.detector import detect
-from under150.domain.models import CallerState, ProtocolEvent, ProtocolLine, Scenario, Speaker, Utterance
+from under150.domain.models import CallerState, EventType, ProtocolEvent, ProtocolLine, Scenario, Speaker, Utterance
 from under150.domain.scenario import CLEAR_COMMANDS, moved, step, unrevealed_texts
 
 # A hedged command does not calm a panicked caller (STT keeps fillers like "um").
 HEDGES = re.compile(r"\b(maybe|i think|i guess|kind of|sort of|try to|if you can|perhaps|um+|uh+)\b", re.I)
+# Reassurance calms a little (caller-side only: it releases no fact and scores nothing).
+REASSURE = re.compile(
+    r"\b(help is (on (the|its) way|coming)|(they're|they are) (on (the|their) way|coming)"
+    r"|(the )?(ambulance|paramedics|medics|officers|police|firefighters|fire department|crew) (is|are) (on the way|coming)"
+    r"|i'?m (right )?here with you|you'?re doing (great|good|well|fine)|i'?m (staying|not hanging up))\b",
+    re.I,
+)
 # Dropped-call curveball: the trainee says they are calling the caller back (the simulator has no dial pad).
 CALL_BACK = re.compile(
     r"\b(call|calling|ring|ringing|dial|dialing|dialling)\b.{0,20}\bback\b|\bcall(ing)? (the|that|your) (number|cell|phone)\b",
@@ -67,6 +74,7 @@ class Action:
     compressing: bool = False
     commanded: bool = False  # a clear command or recognition was heard this turn
     instructed: bool = False  # an instruction (not only recognition) was heard this turn
+    holding: bool = False  # the only instruction was "stay on the line": she acknowledges, she has nothing to do
 
 
 @dataclass
@@ -123,10 +131,15 @@ class CallSession:
         found = detect(text, t_ms, self._last_caller_turn())
         self.events.extend(found)
         self.state, released = step(
-            self.scenario, self.state, [e.type for e in found], confident=not HEDGES.search(text)
+            self.scenario,
+            self.state,
+            [e.type for e in found],
+            confident=not HEDGES.search(text),
+            reassured=bool(REASSURE.search(text)),
         )
         if self.state.speaker != speaker:
             opener = lines["handover"]
+        ins = {e.type for e in found if e.type.value.startswith("instructed_")}
         return Action(
             kind="speak",
             released_facts=[f.text for f in released],
@@ -134,7 +147,8 @@ class CallSession:
             opener=opener,
             compressing=self.state.compressing,
             commanded=any(e.type in CLEAR_COMMANDS for e in found),
-            instructed=any(e.type.value.startswith("instructed_") for e in found),
+            instructed=bool(ins - {EventType.INSTRUCTED_STAY_ON_LINE}),
+            holding=ins == {EventType.INSTRUCTED_STAY_ON_LINE},
         )
 
     def _dead_line(self, text: str, t_ms: int) -> str | None:
