@@ -78,6 +78,10 @@ CREATE TABLE IF NOT EXISTS drills (
   cue_t_ms INTEGER,
   before_ms INTEGER
 );
+CREATE TABLE IF NOT EXISTS call_cards (
+  call_id TEXT PRIMARY KEY REFERENCES calls(id),
+  card_id TEXT NOT NULL REFERENCES protocol_cards(id)
+);
 CREATE TABLE IF NOT EXISTS protocol_cards (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -179,6 +183,16 @@ def save_drill(conn: sqlite3.Connection, call_id: str, parent_id: str, target: s
                before_ms: int | None) -> None:
     conn.execute("INSERT INTO drills(call_id, parent_id, target, cue_t_ms, before_ms) VALUES (?,?,?,?,?)",
                  (call_id, parent_id, target, cue_t_ms, before_ms))
+
+
+def save_call_card(conn: sqlite3.Connection, call_id: str, card_id: str) -> None:
+    """The uploaded card a call was scored against (none: the default card). A drill of it cites the same card."""
+    conn.execute("INSERT INTO call_cards(call_id, card_id) VALUES (?,?)", (call_id, card_id))
+
+
+def call_card(conn: sqlite3.Connection, call_id: str) -> str | None:
+    row = conn.execute("SELECT card_id FROM call_cards WHERE call_id = ?", (call_id,)).fetchone()
+    return row["card_id"] if row else None
 
 
 def get_drill(conn: sqlite3.Connection, call_id: str) -> sqlite3.Row | None:

@@ -48,11 +48,51 @@ async def test_needs_the_access_code():
         assert (await c.post("/api/trainer", json={"access_code": "nope"})).status_code == 403
 
 
-async def test_wrong_codes_are_rate_limited():
-    async with _client() as c:
-        codes = [(await c.post("/api/trainer", json={"access_code": "x"})).status_code for _ in range(12)]
-        right = (await c.post("/api/trainer", json={"access_code": CODE})).status_code
-    assert codes[0] == 403 and codes[-1] == 429 and right == 429   # no more guesses, even a right one
+def _from(ip):
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=appmod.app, client=(ip, 1234)), base_url="http://test")
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(appmod, "_now", lambda: now[0])
+    return now
+
+
+async def _try(c, code):
+    return (await c.post("/api/trainer", json={"access_code": code})).status_code
+
+
+async def test_wrong_codes_back_off_per_client_and_never_check_a_code_while_waiting(clock):
+    async with _from("10.0.0.1") as c:
+        assert [await _try(c, "x") for _ in range(3)] == [403] * 3        # three free tries
+        assert await _try(c, CODE) == 429                                  # waiting: not even the right code is checked
+        clock[0] += 1.1
+        assert await _try(c, "x") == 403 and await _try(c, "x") == 429    # the wait doubles
+        clock[0] += 2.1
+        assert await _try(c, CODE) == 200
+    async with _from("10.0.0.2") as other:
+        assert await _try(other, CODE) == 200                              # another client is not held up
+
+
+async def test_a_shared_tunnel_waits_seconds_not_ten_minutes(clock):
+    async with _from("10.0.0.9") as c:
+        for _ in range(40):                                                # a guesser behind the same tunnel
+            await _try(c, "x")
+            clock[0] += 0.5
+        clock[0] += appmod.TRAINER_MAX_WAIT_S
+        assert await _try(c, CODE) == 200                                  # the trainer gets in after at most 30 s
+
+
+async def test_a_global_cap_stops_guessing_from_many_addresses(clock):
+    for i in range(appmod.TRAINER_GLOBAL_CAP):
+        async with _from(f"10.1.{i // 250}.{i % 250}") as c:
+            assert await _try(c, "x") == 403
+    async with _from("10.2.0.1") as c:
+        assert await _try(c, CODE) == 429
+    clock[0] += appmod.RING_WINDOW_S
+    async with _from("10.2.0.1") as c:
+        assert await _try(c, CODE) == 200
 
 
 async def test_every_number_matches_its_shown_query():
