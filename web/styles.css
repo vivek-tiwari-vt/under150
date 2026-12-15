@@ -233,6 +233,9 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
   background: var(--surface); padding-right: 4px; line-height: 1.1rem; }   /* the line must not strike through its label */
 .track .tline.t90 { border-top: 2px solid var(--amber); } .track .tline.t90 span { color: var(--amber); }
 .track .tline.t150 { border-top: 2px solid var(--red); } .track .tline.t150 span { color: var(--red); }
+/* checklist calls have no 1:30 or 2:30 line: the marks go grey so nothing reads as a deadline */
+.track.untimed .tline.t90, .track.untimed .tline.t150 { border-top: 1px dashed var(--line); }
+.track.untimed .tline.t90 span, .track.untimed .tline.t150 span { color: var(--muted); }
 .track .now { position: absolute; left: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--text); top: 0; }
 .track .evt { position: absolute; left: 10px; max-width: calc(100% - 10px); font-size: .75rem; font-variant-numeric: tabular-nums;
   padding: 2px 8px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid; background: var(--bg); z-index: 1; }

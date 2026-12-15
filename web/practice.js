@@ -290,6 +290,7 @@ const Console = (() => {
     const s = Console.scenario;
     $("console-title").textContent = s.title;
     $("console-sub").textContent = `${U150.TYPES[s.call_type]?.label || ""}. ${U150.TYPES[s.call_type]?.kind || ""}`;
+    document.querySelector(".track").classList.toggle("untimed", U150.limitFor("", s.call_type) === Infinity);
     $("caller-name").textContent = s.caller.name;
     $("caller-rel").textContent = `Relation: ${s.caller.relation}`;
     setHiddenFacts(s.hidden_facts ?? 0);
