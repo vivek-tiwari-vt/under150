@@ -19,14 +19,15 @@
   --med: 150ms;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }   /* scroll-padding: an anchor lands below the sticky banner */
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
 img, svg { display: block; max-width: 100%; }
 [hidden] { display: none !important; }   /* .btn and grid rules would otherwise un-hide elements */
 a { color: var(--text); text-underline-offset: 3px; text-decoration-color: var(--muted); }
 .linklike { font: inherit; color: var(--text); background: none; border: 0; padding: 4px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--muted); }
 a:hover { text-decoration-color: var(--text); }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+a:focus-visible { border-radius: 4px; }   /* buttons and fields keep their own corners when focused */
 h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }   /* focus moves to each screen's heading for screen readers */
 h1, h2, h3 { font-weight: 600; line-height: 1.15; letter-spacing: -.011em; margin: 0 0 12px; text-wrap: balance; }
 /* 1.25 scale from 16 px: 20, 25, 31.25, 39 */
