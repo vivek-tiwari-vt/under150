@@ -140,7 +140,7 @@
         ],
         [
           "uv run pytest -q",
-          "473 passed"
+          "All pass. CI runs it on every push and pull request (.github/workflows/ci.yml)"
         ],
         [
           "uv run python scripts/run_evals.py --engine src",
