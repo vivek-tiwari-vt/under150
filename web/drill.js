@@ -103,6 +103,7 @@ const U150Drill = (() => {
         const r = await post("/api/sim/end", { session_id: st.session_id, t_ms: Math.round(performance.now() - t0) });
         status.innerHTML = r.report_id ? `${esc(r.debrief)} <a href="/report.html?id=${encodeURIComponent(r.report_id)}">See the drill report</a>.`
           : "The drill stopped.";
+        (status.querySelector("a") || $("step")).focus();   // keyboard users land on the result, not the top of the page
       } catch (err) { status.textContent = `Couldn't end the drill: ${err.message}.`; }
     }
   }
