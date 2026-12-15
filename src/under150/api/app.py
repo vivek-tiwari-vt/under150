@@ -11,7 +11,6 @@ import logging
 import secrets
 import sqlite3
 import time
-from collections import defaultdict, deque
 from pathlib import Path
 
 from fastapi import FastAPI, Request, WebSocket
@@ -44,23 +43,35 @@ CALL_KINDS = frozenset({"dial_in", "ring_me", "harness", "browser"})
 _rotation = itertools.count()
 XML = "text/xml"
 RING_LIMIT, RING_WINDOW_S = 3, 600
-# shortcut: per-process memory; a second worker or a restart resets every limit. Move to the store past one worker.
-_ring_log: dict[str, deque[float]] = defaultdict(deque)
+# Every limit below counts uses stored in SQLite (store/repo.py rate_hits), so a restart or a second worker on the
+# same file sees them. Times are wall-clock seconds: a monotonic clock restarts with the host.
+_now = time.time   # tests move the clock
+
+
+def _key(key: str) -> str:
+    """Keys hold the access code or a client IP: only their salted hash is written to disk."""
+    salt = config.load().server_salt.encode()
+    return hmac.new(salt, key.encode(), "sha256").hexdigest()[:32]
+
+
+def _hits(key: str, now: float) -> list[float]:
+    return repo.hits(db(), _key(key), now - RING_WINDOW_S)
+
+
+def _hit(key: str, now: float) -> None:
+    repo.add_hit(db(), _key(key), now, now - RING_WINDOW_S)
 
 
 def _locked(key: str, now: float, limit: int) -> bool:
     """`limit` uses of `key` in the last 10 minutes already."""
-    q = _ring_log[key]
-    while q and now - q[0] >= RING_WINDOW_S:
-        q.popleft()
-    return len(q) >= limit
+    return len(_hits(key, now)) >= limit
 
 
 def _rate_limited(key: str, now: float, limit: int = RING_LIMIT) -> bool:
     """`limit` per 10 minutes per key: 3 calls per access code (DECISIONS D10). Records the use when allowed."""
     if _locked(key, now, limit):
         return True
-    _ring_log[key].append(now)
+    _hit(key, now)
     return False
 
 
@@ -74,14 +85,11 @@ def _code_ok(settings: config.Settings, code: str) -> bool:
 # most 30) between tries; across all clients, 100 wrong codes in 10 minutes closes the gate. A waiting or capped
 # try is refused before the code is compared, so waiting is never a free guess.
 CODE_FREE_TRIES, CODE_MAX_WAIT_S, CODE_GLOBAL_CAP = 3, 30, 100
-_now = time.monotonic   # tests move the clock
 
 
 def _code_wait(key: str, now: float) -> float:
     """Seconds this client must still wait before its next try."""
-    q = _ring_log.get(key) or deque()   # .get: a right first try leaves nothing behind
-    while q and now - q[0] >= RING_WINDOW_S:
-        q.popleft()
+    q = _hits(key, now)
     if len(q) < CODE_FREE_TRIES:
         return 0.0
     return max(0.0, q[-1] + min(2 ** (len(q) - CODE_FREE_TRIES), CODE_MAX_WAIT_S) - now)
@@ -99,8 +107,8 @@ def _gate(settings: config.Settings, request: Request, code: object) -> JSONResp
         return JSONResponse({"error": f"too many wrong codes: wait {math.ceil(wait)} s"}, status_code=429,
                             headers={"Retry-After": str(math.ceil(wait))})
     if not _code_ok(settings, str(code or "")):
-        _ring_log[key].append(now)
-        _ring_log["code:*"].append(now)
+        _hit(key, now)
+        _hit("code:*", now)
         return _bad("wrong access code", 403)
     return None
 
@@ -188,7 +196,7 @@ async def twiml_voice(request: Request) -> Response:
     kind = kind if kind in CALL_KINDS else "dial_in"
     # One token, one call: its identity may not dial again while the token lives (10 min), so the
     # Ring me limit on tokens is a limit on calls (D20).
-    if kind == "browser" and _rate_limited(f"identity:{form.get('From', '')}", time.monotonic(), 1):
+    if kind == "browser" and _rate_limited(f"identity:{form.get('From', '')}", _now(), 1):
         return Response(content=twiml.say_and_hangup("This browser call was already used. Start a new one from the practice page."),
                         media_type=XML)
     # The trainee's phone: From on a dial-in, To on a Ring me call. Hashed at once, never stored raw.
@@ -325,14 +333,14 @@ async def ring_me(payload: dict, request: Request) -> dict:
         to = validate_ring_target(str(payload.get("to", "")), set(settings.ring_me_allowlist) or None)
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
-    if _rate_limited(code, time.monotonic()):
+    if _rate_limited(code, now := _now()):
         return JSONResponse({"error": "rate limited: 3 calls per 10 minutes"}, status_code=429)
     voice = TwilioVoice(settings.twilio_account_sid, settings.twilio_auth_token, settings.twilio_phone_number)
     try:
         sid = await voice.ring(to, f"{settings.public_base_url.rstrip('/')}/twiml/voice?kind=ring_me")
     except Exception:   # noqa: BLE001  never echo Twilio's error body to the page
         log.exception("ring me failed")
-        _ring_log[code].pop()   # a call that was never placed does not use up a slot
+        repo.drop_hit(db(), _key(code), now)   # a call that was never placed does not use up a slot
         return JSONResponse({"error": "the call could not be placed"}, status_code=502)
     finally:
         await voice.aclose()
@@ -350,7 +358,7 @@ async def browser_voice_token(payload: dict, request: Request) -> JSONResponse:
     if not (settings.twilio_account_sid and settings.twilio_api_key_sid and settings.twilio_api_key_secret
             and settings.twilio_twiml_app_sid):
         return _bad("the browser call is not set up yet", 503)
-    if _rate_limited(code, time.monotonic()):
+    if _rate_limited(code, _now()):
         return _bad("rate limited: 3 calls per 10 minutes", 429)
     identity = f"browser-{secrets.token_hex(4)}"
     token = voice_token(settings.twilio_account_sid, settings.twilio_api_key_sid, settings.twilio_api_key_secret,
@@ -662,7 +670,7 @@ async def upload_card(request: Request, name: str = "Uploaded card"):
     if int(request.headers.get("content-length") or 0) > MAX_CARD_BYTES:   # refuse before reading it into memory
         return JSONResponse({"error": "card too large"}, status_code=413)
     host = request.client.host if request.client else "?"
-    if _rate_limited(f"card:{host}", time.monotonic(), CARDS_PER_WINDOW):
+    if _rate_limited(f"card:{host}", _now(), CARDS_PER_WINDOW):
         return JSONResponse({"error": "too many uploads: 10 per 10 minutes"}, status_code=429)
     raw = await request.body()
     if len(raw) > MAX_CARD_BYTES:   # chunked bodies carry no content-length

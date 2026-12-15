@@ -39,7 +39,6 @@ async def test_allowlist_rate_limit_and_ring_url(monkeypatch):
     monkeypatch.setenv("RING_ME_ACCESS_CODE", "code-b")
     monkeypatch.setenv("RING_ME_ALLOWLIST", "+13125550100")
     monkeypatch.setenv("PUBLIC_BASE_URL", "https://line.example")
-    monkeypatch.setattr(appmod, "_ring_log", __import__("collections").defaultdict(__import__("collections").deque))
     urls = []
 
     async def fake_ring(self, to_e164, twiml_url, record=True):

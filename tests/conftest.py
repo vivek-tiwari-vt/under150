@@ -22,3 +22,9 @@ def ev(kind: str, t_s: float, text: str = "test utterance") -> ProtocolEvent:
 @pytest.fixture
 def make_event():
     return ev
+
+
+@pytest.fixture(autouse=True)
+def _own_db(monkeypatch, tmp_path):
+    """Each test gets its own database: rate-limit counts live there now and must not leak between tests or runs."""
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "test.db"))

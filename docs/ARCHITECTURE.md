@@ -101,6 +101,10 @@ erDiagram
       int evidence_t_ms
       text trap "nullable"
     }
+    RATE_HIT {
+      text key "hmac(SERVER_SALT, access code or client IP)[:32], never raw"
+      real t "unix seconds; rows older than 10 minutes are deleted"
+    }
     CONTEST {
       int id PK
       int event_id FK

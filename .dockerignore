@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+!.env.example
+.venv
+.claude
+.mcp.json
+**/__pycache__
+*.db
+*.db-*
+tmp
+graphify-out
+capture
+docs/presentation
+docs/media
+CLAUDE.md
+LAUNCHPAD.md

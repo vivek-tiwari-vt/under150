@@ -15,7 +15,20 @@ uv run uvicorn under150.api.app:app --port 8000
 ```bash
 ngrok http 8000
 ```
-`HOST` below is the ngrok host (or Render/Fly, #8). Check it: `curl https://HOST/healthz` prints `{"ok":true,...}`.
+`HOST` below is the ngrok host. Check it: `curl https://HOST/healthz` prints `{"ok":true,...}`.
+
+### 2b. Or keep it up for judging: Render (D26, reversible)
+ngrok stops when your laptop sleeps. For the judging weeks, run the same app on one always-on host. The repo has a `Dockerfile` and a Render Blueprint (`render.yaml`). This step costs money (a paid plan plus a 1 GB disk; check Render's pricing first), so do it only when you are ready.
+1. Push the branch you want live to GitHub. In the Render Dashboard: New > Blueprint, pick the repo. Render reads `render.yaml` and shows one web service, `under150`, with a disk at `/var/data`.
+2. It asks for each `sync: false` value. Fill the Twilio values, `RING_ME_ACCESS_CODE`, the three browser-call values and the LLM values as in step 3. You don't know the host yet: if Render refuses an empty value, enter `https://placeholder.invalid` and `wss://placeholder.invalid/ws/relay` (not checked against the Dashboard). `SERVER_SALT` and `DATABASE_PATH` are set for you.
+3. Create it. When the deploy is live, copy the service URL (`https://under150-XXXX.onrender.com`). In the service's Environment tab set `PUBLIC_BASE_URL` to that URL and `PUBLIC_WS_URL` to `wss://under150-XXXX.onrender.com/ws/relay`, then save (Render redeploys).
+4. Check it: `curl https://HOST/healthz` prints `{"ok":true,...}`. Render polls `/healthz` too, but with a disk attached it stops the old version before starting the new one (no zero-downtime deploys), so a bad deploy takes the line down until you roll back in the Dashboard.
+5. `HOST` in steps 4 to 8 is now that onrender.com host. The server reads its values from Render, not from `.env`; keep a local `.env` only for the harness in step 9.
+
+Good to know:
+- Calls, reports and the rate-limit counts are in `/var/data/under150.db` and survive deploys and restarts. A redeploy still drops a call in progress, and auto-deploy is off, so deploy by hand outside judging hours.
+- To read the db, use the service's Shell tab: `sqlite3 /var/data/under150.db` (install it first with `apt-get update && apt-get install -y sqlite3` if missing), or `python -c` with the `sqlite3` module.
+- Fly.io instead: the Dockerfile works unchanged. Write a `fly.toml` with a `[mounts]` volume at `/var/data`, `internal_port = 10000`, and machines that never stop (D26).
 
 ## 3. Fill `.env` (copy `.env.example`), then restart the server
 - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`
@@ -63,19 +76,17 @@ Phone Numbers > your number > Voice > "A call comes in": Webhook, `https://HOST/
 - Whether a browser call keeps going after its 10-minute token expires. If it does, the TTL can be much shorter (D20).
 
 ## 9. The harness `--live` run (#19 phone part)
-`uv run python scripts/harness/run_harness.py --live` is **not built**: today it prints what it needs and exits 2. What it is meant to do, and the manual stand-in until then:
-1. Buy a second number (the trainee bot's line).
-2. For each labelled call, make the bot's TwiML, which speaks each trainee turn near its labelled second, then presses `*`:
+One command checks the line with a real call once `.env` (or your shell) has the settings. It needs one more number on the account, `HARNESS_FROM_NUMBER`: a bot on that number calls the line and speaks a scripted trainee.
+1. See the plan without placing a call (no credentials needed):
    ```bash
-   uv run python scripts/harness/bot_twiml.py s1-slow > /tmp/s1-slow.xml
+   uv run python scripts/harness/run_harness.py --live --dry-run --case s1-good
    ```
-3. Host that TwiML (a TwiML Bin works) and place a call from the second number to the training number with it, with the Calls API or the Console.
-4. Write each finished call to `evals/harness_calls.jsonl` in the seed-case format, with `t_s` taken from the real `prompt` arrival times stored for the call (`utterances` table), and the labels from the script.
-5. Score them against the bar (0 false credits, recall at least 0.95, 0 interval mismatches, timer error at most 2 s):
+2. Place one call and score the line's report against the script's labels:
    ```bash
-   uv run python scripts/run_evals.py --engine src --cases evals/harness_calls.jsonl
+   uv run python scripts/harness/run_harness.py --live --case s1-good
    ```
-30 calls (10 good, 10 slow, 10 missed gasp) at about 3 minutes each is 90 minutes on both legs: roughly $8 to $9 (relay $0.07, inbound $0.0085, the bot's outbound leg $0.014 per minute, recording $0.0025; `docs/HACKATHON_GUIDE.md` costs table: $8.55).
+   Exit 0 is a pass, 1 a fail (or a step that could not finish, named in one line), 2 missing settings (names only, never values), 3 "not comparable": the line picked a different call type than the script, so run a cardiac case.
+3. Each run is one real call on both legs: about 3 minutes, roughly $0.30 (relay $0.07, inbound $0.0085, the bot's outbound leg $0.014 per minute).
 
 ## 10. `/verify-proof` before closing anything
 Run `/verify-proof` (`.claude/skills/verify-proof/SKILL.md`) in Claude Code before closing #1, #7, #9, #12 or #18. It asks for:
