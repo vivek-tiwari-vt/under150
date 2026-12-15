@@ -244,3 +244,42 @@ async def test_every_listed_scenario_ends_in_a_report_and_an_unknown_id_is_refus
             end = (await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 20_000})).json()
             assert end["report_id"], (sc, end)
             assert (await c.get(f"/api/report/{end['report_id']}")).status_code == 200, sc
+
+
+async def _spoken(c, scenario, lines):
+    sid = (await _start(c, scenario))["session_id"]
+    for i, text in enumerate(lines):
+        assert (await _turn(c, sid, text, 2000 + 7000 * i)).status_code == 200
+    return (await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 60_000})).json()["debrief"]
+
+
+async def test_the_spoken_debrief_says_when_a_withheld_answer_was_never_pulled_out():
+    """s1 withholds the street on the first ask; st1 gives the time she noticed before the last-known-normal
+    time. A trainee who asked once heard a clean spoken debrief: the note was only on the report page."""
+    async with _client() as c:
+        s1 = await _spoken(
+            c,
+            "s1_gasping_bed",
+            [
+                "911, what's the address of your emergency?",
+                "What's the apartment number?",
+                "Is he awake?",
+                "Is he breathing normally?",
+                "This is cardiac arrest. Get him onto the floor.",
+                "Hands in the center of his chest.",
+                "Push hard and fast.",
+            ],
+        )
+        assert "dodged the address" in s1, s1
+        st1 = await _spoken(
+            c,
+            "st1_woke_up_this_way",
+            [
+                "What's the address?",
+                "Ask him to smile, is one side drooping?",
+                "Raise both arms, does one drift?",
+                "Is his speech slurred?",
+                "When was he last known normal?",
+            ],
+        )
+        assert "took the first answer" in st1, st1

@@ -18,14 +18,20 @@
 | dv1 (whispering in a locked bathroom): "He's right out there. He's right out there!" | A caller hiding from someone shouts | A domestic-violence caller never repeats a fact with "!" |
 | s2, s3, s4, od2, dv1, st2: "What's your callback number?" got "What do I do? What do I do?" | A direct, simple question gets a plea, every time | Each now has a callback fact ("this is my cell") |
 
+## Closed after the review (Dec 15)
+
+| Item | Finding | Change |
+|---|---|---|
+| Web QA: no report link on two "s4_panicked_recliner" runs | No such scenario id exists: `/api/sim/start` answers 400, so no call was made. The recliner scenario is `s4_hard_to_calm`; it ends in a report through the API (JSON and streaming) and through `practice.html` in a browser | Not a code bug. `tests/test_sim_api.py` now checks that every listed scenario ends in a report and that an unknown id is refused at start |
+| Web QA: a strong trainee's weakest trap read "address withheld first ask" | Correct. s1's street is `repeat_needed`: the first ask gets a plea, and that script asked for the address once, then the apartment. The caller gave "Apartment 3B" and never the street, so the trap was hit | None |
+| s1 one address ask, st1 one last-known-normal ask | The report page already had the note ("They dodged the address…", "You asked once… took the first answer"); the spoken debrief, which reads out only misses, sounded clean. The review above misread that as a clean debrief | The spoken debrief reads misses, then notes, two at most within 70 words (`voice_debrief`; test in `tests/test_sim_api.py`, red first) |
+
 ## Not fixed (listed for after the freeze)
 
 | Scenario | What a trainer hears | Why it is not fixed here |
 |---|---|---|
 | All | "What's going on?" gets only a plea. No scenario states its chief complaint, so st2's "she's just tired" downplay is never said | Needs a new "asked what happened" event: detector change, seed rows and a spike rerun |
 | fi1 | A second "what's the address?" gets "The kitchen, the stove, it's going up the wall"; "What's burning?" gets nothing | Same missing event: the fire detail rides on the second address ask |
-| s1 | The address is withheld on the first ask by design; a trainee who never asks again gets a clean debrief with no street | Debrief rule, not a line |
-| st1 | "Last known normal?" gets the time she noticed; the debrief credits it as last known well | Scoring: the trap is in the data, the debrief does not check which answer came |
 | ch2 | Back blows ordered while she is still coughing and talking get "I'm hitting her back" and later "It's out" | The obstruction is never reached if nobody re-asks; needs a timed release |
 | dv2 "Is anyone hurt?", od2 "Did he take anything?", st1 "What unit?" | A plea instead of an answer | No fact for it; each is a data addition |
 | Cardiac calls | "Where is he right now?" fires `asked_suspect_location` (a DV event) and releases no position | Detector change, seed row and spike rerun |
