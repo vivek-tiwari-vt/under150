@@ -52,4 +52,4 @@ Python, FastAPI, Twilio ConversationRelay, [LLM PROVIDER AND MODEL], SQLite, [HO
 Built Dec 13, 2026 to Jan 25, 2027. No prior code. No employer material.
 
 ## Links
-Repo: [REPO URL] (license in About). Video: [YOUTUBE URL].
+Repo: https://github.com/vivek-tiwari-vt/under150 (license in About). Video: [YOUTUBE URL].

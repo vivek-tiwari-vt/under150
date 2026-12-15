@@ -59,7 +59,7 @@ Phone Numbers > your number > Voice > "A call comes in": Webhook, `https://HOST/
 
 ## 8. Live checks still open after the calls
 - The relay handshake signature over the bare `wss://` URL; the empty closing `text` token; `reportInputDuringAgentSpeech="any"` delivering `*` and speech while the caller talks (`docs/SPONSOR_TECH.md`).
-- The browser call: Twilio accepting the stdlib-signed token, and the SDK bundle path `@twilio/voice-sdk@2/dist/twilio.min.js` on jsDelivr. Once it works, pin the exact version and add an `integrity=` hash in `web/call.js` (D20).
+- The browser call: Twilio accepting the stdlib-signed token, and the pinned SDK (`@twilio/voice-sdk@2.19.1` with an SRI hash in `web/call.js`, D20) loading on your host.
 - Whether a browser call keeps going after its 10-minute token expires. If it does, the TTL can be much shorter (D20).
 
 ## 9. The harness `--live` run (#19 phone part)
