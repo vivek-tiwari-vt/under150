@@ -118,3 +118,17 @@ def validate_ring_target(number: str, allowlist: set[str] | None = None) -> str:
     if allowlist is not None and n not in allowlist:
         raise ValueError("refused: number not on the tester allowlist")
     return n
+
+
+# Words a trainee or trainer never reads from us (docs/GLOSSARY.md); "certified" only in NOT_A_PROTOCOL.
+BANNED_WORDS = [
+    r"\bcertified\b(?! protocol)",
+    r"\bcertif(y|ies|ication)\b",
+    r"\bAHA[- ]approved\b",
+    r"\bendorsed\b",
+    r"\bguarantee",
+    r"\bAI-powered\b",
+    r"\bseamless",
+    r"\brevolutionary\b",
+    r"\blifesaving\b",
+]

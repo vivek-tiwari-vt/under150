@@ -64,6 +64,7 @@ Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account wi
 | `docs/PRD.md`, `GLOSSARY.md`, `FEATURE_MAP.md` | Problem, evidence, US1 to US13, non-goals, metrics; terms to code names; features to scores |
 | `docs/ARCHITECTURE.md`, `API_CONTRACT.md` | Mermaid diagrams, components, failure modes, trust pyramid; every route and WebSocket frame |
 | `docs/ROADMAP.md`, `DECISIONS.md`, `EVALS.md`, `RISKS.md` | Phases with executable acceptance; D1 to D26 with measured numbers; release bar; risks |
+| `docs/AUTHORING.md` | Writing your own scenario file, checked by `scripts/check_scenario.py` against the Safety Law |
 | `docs/SPONSOR_TECH.md` | Every Twilio fact marked verified, cited or unverified, with code snippets |
 | `docs/DEMO_SCRIPT.md`, `docs/presentation/` | Timed demo, 10-slide deck (built and validated), slides with notes, video shot list, write-up draft |
 | `data/` | `protocol_card.csv` (cardiac card, L1 to L12), `cards/` (5 scenario-pack cards: choking, stroke, overdose, structure fire, domestic violence, each line with its source), `qa_forms.csv` (APCO/NENA sample-form items and weights), 16 synthetic scenarios |
