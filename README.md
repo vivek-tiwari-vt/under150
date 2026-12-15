@@ -34,6 +34,18 @@ Cardiac arrest calls are scored against the two AHA times. The other call types 
 
 **Evidence rating: SUPPORTED** (Reddit check, Dec 13). Four r/911dispatchers threads on trainee fear, sign-off pressure and CPR calls; links in `docs/research/reddit-x-evidence.md`. Not yet shown: that trainees or trainers would use a phone simulator. Talk to 2 or 3 people with dispatch or EMS background (Phase 5).
 
+## Screens
+Captured from synthetic simulator calls on a local server.
+
+![A typed practice cardiac call in the simulator, from the first line to the report: the call clock runs, each right question pins to the clock, then the report shows both times and the debrief](docs/media/practice-call.webp)
+
+| | |
+|---|---|
+| ![Landing page: the 0:00 to 3:00 call clock with the 1:30 and 2:30 practice lines, and Take a practice call](docs/media/landing.webp) | ![The practice console mid-call: caller card, transcript, and the clock with asked address, conscious, breathing and recognized arrest pinned at their seconds](docs/media/console.webp) |
+| ![Report: recognition at 0:13 and required instructions at 0:21, each on the call clock, with a Retry this moment offer for the missed apartment line](docs/media/report.webp) | ![Report debrief: each note quotes the protocol card line it is checked against and what the trainee said, next to the facts the caller held back](docs/media/report-citations.webp) |
+| ![Drill one moment: the call picks up where the apartment number was missed, and the trainee asks for it 3 seconds after the cue](docs/media/drill.webp) | ![Trainer view: cardiac simulator calls on time against 1:30 and 2:30, and the most missed card lines](docs/media/trainer.webp) |
+| ![Card upload: a fictional center card mapped line by line to the checks the rules listen for](docs/media/card-map.webp) | <img src="docs/media/landing-phone.webp" width="180" alt="Landing page on a phone at 375 px"> <img src="docs/media/console-phone.webp" width="180" alt="Practice console on a phone at 375 px, mid-call"> |
+
 ## Start in 3 commands
 ```bash
 uv sync
