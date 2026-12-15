@@ -27,9 +27,10 @@ a:hover { text-decoration-color: var(--text); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 h1[tabindex="-1"]:focus { outline: none; }   /* focus moves to each screen's heading for screen readers */
 h1, h2, h3 { font-weight: 600; line-height: 1.15; letter-spacing: -.011em; margin: 0 0 12px; text-wrap: balance; }
-h1 { font-size: clamp(1.95rem, 4.6vw, 2.45rem); }
-h2 { font-size: clamp(1.35rem, 3vw, 1.56rem); }
-h3 { font-size: 1.05rem; }
+/* 1.25 scale from 16 px: 20, 25, 31.25, 39 */
+h1 { font-size: clamp(1.953rem, 4.6vw, 2.441rem); }
+h2 { font-size: clamp(1.25rem, 3vw, 1.563rem); }
+h3 { font-size: 1.25rem; }
 p { margin: 0 0 16px; max-width: 68ch; }
 code, kbd, .mono { font-family: var(--mono); font-size: .9em; }
 kbd { padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; font-size: .85em; }
@@ -85,12 +86,13 @@ input[type=file]::file-selector-button { margin-right: 12px; padding: 6px 12px; 
 .foot .note { color: var(--text); font-size: .94rem; }
 
 /* ---------- The instrument: 0:00 to 3:00, marks at 1:30 and 2:30. Same scale on every page. ---------- */
-.range { position: relative; height: 8px; border-radius: 4px; background: var(--line); }
-.range .fill { position: absolute; inset: 0 auto 0 0; width: var(--at, 0%); border-radius: 4px; background: var(--muted); }
+.range { position: relative; height: 8px; border-radius: 4px; background: var(--line); container-type: inline-size; }
+/* fill and dot move by transform (--k, 0 to 1) so the landing sweep never re-lays out the page */
+.range .fill { position: absolute; inset: 0; border-radius: 4px; background: var(--muted); transform-origin: left; transform: scaleX(var(--k, 0)); }
 .range .mark { position: absolute; top: -6px; bottom: -6px; left: var(--at); width: 2px; margin-left: -1px; z-index: 1; }
 .range .mark.m90 { background: var(--amber); }
 .range .mark.m150 { background: var(--red); }
-.range .dot { position: absolute; top: 50%; left: var(--at, 0%); width: 14px; height: 14px; margin: -7px 0 0 -7px; z-index: 2;
+.range .dot { position: absolute; top: 50%; left: 0; transform: translateX(calc(var(--k, 0) * 100cqw)); width: 14px; height: 14px; margin: -7px 0 0 -7px; z-index: 2;
   border-radius: 50%; background: var(--text); border: 3px solid var(--bg); }
 .range-labels { position: relative; height: 1.4em; margin-top: 10px; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .range-labels span { position: absolute; left: var(--at); transform: translateX(-50%); white-space: nowrap; }
@@ -319,6 +321,7 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
   .topbar nav a:not(.keep) { display: none; }
   .rows a { grid-template-columns: 1fr; }
   .rows .go { display: none; }   /* the whole row is the link */
+  .range-labels .last { display: none; }   /* 3:00 crowds 2:30 on a phone; the bar end says it */
   .safety { grid-template-columns: 1fr; }
   .hero .actions .btn { width: 100%; }
   .transcript { height: 360px; }
@@ -334,3 +337,34 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* ---------- Drill one moment ---------- */
+.drill { display: grid; gap: 16px; align-content: start; }
+.drill > * { max-width: 860px; }   /* left edge stays on the header grid */
+.drill h1, .drill > p { margin: 0; }
+.drill-clock { padding: 20px 24px; }
+.drill-clock .readout { margin-bottom: 16px; }
+.drill-clock .clock { font-size: clamp(2.6rem, 8vw, 4rem); }
+.range .mark.first { background: var(--text); opacity: .55; top: -4px; bottom: -4px; }   /* the first try: neutral, not a line */
+.drill .step { padding: 16px 20px; margin: 0; }
+.drill-log { height: 300px; }
+.drill .talk { grid-template-columns: 1fr auto auto; }
+
+/* ---------- Trainer view ---------- */
+.gate { display: grid; gap: 8px; max-width: 28rem; padding: 20px; margin-top: 24px; }
+.tv-sec { margin-top: 40px; }
+.tv-scroll { overflow-x: auto; }
+.tv-table { width: 100%; border-collapse: collapse; font-size: .94rem; font-variant-numeric: tabular-nums; }
+.tv-table th, .tv-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tv-table th { color: var(--muted); font-weight: 600; font-size: .875rem; white-space: nowrap; }
+.tv-table td a { display: inline-flex; align-items: center; min-height: 44px; }
+.tv-how summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--muted); }
+.tv-sql { white-space: pre-wrap; font: .8rem/1.6 var(--mono); color: var(--muted); background: var(--bg);
+  border: 1px solid var(--line); padding: 12px; border-radius: var(--r-sm); overflow-x: auto; margin: 0; }
+@media (max-width: 560px) { .drill .talk { grid-template-columns: 1fr 1fr; } .drill .talk input { grid-column: 1 / -1; } }
+#drill-offer .panel { padding: 20px 24px; }
+#drill-offer .panel p:last-child { margin-bottom: 0; }
+.range.mini { display: inline-block; vertical-align: middle; width: 72px; height: 4px; margin-left: 8px; }
+.range.mini .mark { top: -4px; bottom: -4px; }
+#recent .tv-table td { white-space: nowrap; }   /* the table scrolls sideways on a phone instead of breaking dates */
+.drill .status { min-height: 0; }   /* an empty live region should not leave a gap above the transcript */

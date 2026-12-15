@@ -19,9 +19,9 @@ const Report = (() => {
     el.querySelector(".v").textContent = fmt(ms);
     el.classList.toggle("met", ms != null && ms < target);
     el.classList.toggle("over", !(ms != null && ms < target));
-    const at = `${(Math.min(ms ?? 0, 180000) / 180000) * 100}%`;
+    const k = Math.min(ms ?? 0, 180000) / 180000;
     el.querySelector(".dot").hidden = ms == null;   // never reached: an empty bar, not a full one
-    el.querySelector(".dot").style.setProperty("--at", at); el.querySelector(".fill").style.setProperty("--at", at);
+    el.querySelector(".dot").style.setProperty("--k", k); el.querySelector(".fill").style.setProperty("--k", k);
     el.querySelector(".verdict").textContent = ms == null ? never :
       ms < target ? `${what} at ${fmt(ms)}. ${span(target - ms)} to spare.` : `${what} at ${fmt(ms)}. ${span(ms - target)} past the line.`;
   }

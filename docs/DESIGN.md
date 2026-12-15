@@ -48,6 +48,7 @@ The primary button is light grey on dark, not amber, because amber belongs to th
 - Sections are 64 px apart on desktop and 48 px on phones.
 - Radius is 8 px on surfaces and 6 px on controls. No shadows.
 - Touch targets are at least 44 × 44 px.
+- The 0:00 to 3:00 bar is the one time instrument: landing hero, report times, the drill clock (with the first try as a neutral mark) and a 72 px mini bar beside each time in the trainer view. Below 560 px the 3:00 label is dropped so it never crowds 2:30.
 - Layout runs from 375 px to 1440 px. The content column is at most 1120 px wide. The practice console is three columns on wide screens and stacks to one column below 820 px, transcript first.
 
 ## Motion
@@ -60,7 +61,7 @@ The primary button is light grey on dark, not amber, because amber belongs to th
 | Button press and hover | 120 ms | Feedback |
 | Replay ticks | 150 ms each, staggered | Shows the call in order |
 
-There are no scroll-in reveals, looping decoration or parallax. Under `prefers-reduced-motion: reduce` the clock is drawn already at 2:30, the ring is a static outline, and every transition is instant.
+Bar fills and dots move with `transform` (a 0 to 1 value, `--k`), never `width` or `left`, so the sweep never re-lays out the page. There are no scroll-in reveals, looping decoration or parallax. Under `prefers-reduced-motion: reduce` the clock is drawn already at 2:30, the ring is a static outline, and every transition is instant.
 
 ## Voice
 

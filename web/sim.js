@@ -48,7 +48,12 @@
 
   function onTurn(f) {
     f.events.forEach((e) => C.addEvent(e));
-    if (f.caller_name && C.scenario) C.scenario.caller.name = f.caller_name;   // curveball: a neighbor took the phone
+    if (f.caller_name && C.scenario && f.caller_name !== C.scenario.caller.name) {   // curveball: someone else took the phone
+      const was = C.scenario.caller.name;
+      C.scenario.caller.name = f.caller_name;
+      $("caller-name").textContent = f.caller_name;
+      $("caller-rel").textContent = `Took the phone from ${was}`;   // the frame carries the name only
+    }
     C.setPanic(f.panic);
     f.released.forEach((x) => C.revealFact(x));
     countHidden();

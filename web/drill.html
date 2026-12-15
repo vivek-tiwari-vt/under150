@@ -5,28 +5,57 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Drill one moment, Under150 training line</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23a0a7b1' stroke-width='2.5'/%3E%3Cpath d='M16 16 L23 9' stroke='%23e6e8eb' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body data-page="drill">
   <a class="skip" href="#main">Skip to content</a>
   <p class="banner" role="note"><strong>Training line. Not 911.</strong> If you have a real emergency, hang up and dial 911.</p>
   <header class="wrap topbar">
-    <a class="brand" href="/" aria-label="Under150 home">Under150</a>
-    <nav aria-label="Pages"><a href="/practice.html">Take a full call</a></nav>
+    <a class="brand" href="/" aria-label="Under150 home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#a0a7b1" stroke-width="2.5"/><path d="M16 16 L23 9" stroke="#e6e8eb" stroke-width="2.5" stroke-linecap="round"/></svg>
+      Under150
+    </a>
+    <span class="badge">Simulator, not a phone call</span>
   </header>
-  <main id="main" class="wrap stage">
-    <h1 style="font-size:clamp(2rem,5vw,3rem)">Drill one moment</h1>
-    <p class="dim">Simulator, not a phone call. The call picks up right where it slipped. Your clock starts when the caller's line shows.</p>
-    <p id="step" hidden><b>The step:</b> <span id="target"></span> <span class="dim" id="cite"></span></p>
-    <section class="panel" aria-label="The call">
-      <div id="log" aria-live="polite"></div>
-      <form id="say" hidden style="display:grid;gap:.5rem;margin-top:1rem">
-        <label for="line">What do you say?</label>
-        <input id="line" autocomplete="off" maxlength="500">
-        <div><button class="btn" type="submit">Say it</button> <button class="btn" type="button" id="end">End drill</button></div>
+  <main id="main" class="wrap stage drill">
+    <h1>Drill one moment</h1>
+    <p class="dim">The call picks up right where it slipped. The clock carries on from that moment, on the same call time as your first try.</p>
+
+    <section class="panel drill-clock" aria-label="Call time">
+      <div class="readout">
+        <span class="clock" id="dclock" role="timer" aria-label="Call time">--:--</span>
+        <p id="dsub">Starting the drill…</p>
+      </div>
+      <div class="range" aria-hidden="true">
+        <span class="fill" id="dfill"></span>
+        <span class="mark m90" style="--at:50%"></span>
+        <span class="mark m150" style="--at:83.333%"></span>
+        <span class="mark first" id="dfirst" hidden></span>
+        <span class="dot" id="ddot"></span>
+      </div>
+      <div class="range-labels" aria-hidden="true">
+        <span class="first" style="--at:0%">0:00</span>
+        <span class="l90" style="--at:50%">1:30</span>
+        <span class="l150" style="--at:83.333%">2:30</span>
+        <span class="last" style="--at:100%">3:00</span>
+      </div>
+    </section>
+
+    <p id="step" class="panel step" hidden><b>The step:</b> <span id="target"></span> <span class="dim" id="cite"></span></p>
+
+    <p id="status" class="status" role="status"></p>
+    <section class="panel col" aria-labelledby="log-h">
+      <h2 id="log-h">Transcript</h2>
+      <div class="transcript drill-log" id="log" role="log" aria-live="polite"></div>
+      <form id="say" class="talk" hidden>
+        <label for="line" class="visually-hidden">What you say to the caller</label>
+        <input id="line" autocomplete="off" maxlength="500" placeholder="What do you say?">
+        <button class="btn primary" type="submit">Say it</button>
+        <button class="btn" type="button" id="end">End drill</button>
       </form>
     </section>
-    <p id="status" role="status"></p>
+    <p class="actions"><a class="btn" href="/practice.html">Take a full call</a></p>
   </main>
   <footer class="wrap foot">
     <p class="note">Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.</p>
