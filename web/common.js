@@ -1,12 +1,12 @@
 // Shared by index, practice and report. No framework, no build step.
 const U150 = {
   TYPES: {
-    cardiac_arrest: { label: "Cardiac arrest", color: "#f5a524", kind: "Timed against 90 s and 150 s" },
-    choking: { label: "Choking", color: "#7cc4ff", kind: "Checklist" },
-    stroke: { label: "Stroke", color: "#c9b8ff", kind: "Checklist" },
-    overdose: { label: "Overdose", color: "#5fd3c6", kind: "Checklist" },
-    structure_fire: { label: "Structure fire", color: "#ff8a5c", kind: "Checklist" },
-    domestic_violence: { label: "Domestic violence", color: "#f08bb4", kind: "Checklist" },
+    cardiac_arrest: { label: "Cardiac arrest", kind: "Timed against 1:30 and 2:30" },
+    choking: { label: "Choking", kind: "Checklist" },
+    stroke: { label: "Stroke", kind: "Checklist" },
+    overdose: { label: "Overdose", kind: "Checklist" },
+    structure_fire: { label: "Structure fire", kind: "Checklist" },
+    domestic_violence: { label: "Domestic violence", kind: "Checklist" },
   },
   T90: 90000,
   T150: 150000,

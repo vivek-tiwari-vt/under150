@@ -19,6 +19,9 @@ const Report = (() => {
     el.querySelector(".v").textContent = fmt(ms);
     el.classList.toggle("met", ms != null && ms < target);
     el.classList.toggle("over", !(ms != null && ms < target));
+    const at = `${(Math.min(ms ?? 0, 180000) / 180000) * 100}%`;
+    el.querySelector(".dot").hidden = ms == null;   // never reached: an empty bar, not a full one
+    el.querySelector(".dot").style.setProperty("--at", at); el.querySelector(".fill").style.setProperty("--at", at);
     el.querySelector(".verdict").textContent = ms == null ? never :
       ms < target ? `${what} at ${fmt(ms)}. ${span(target - ms)} to spare.` : `${what} at ${fmt(ms)}. ${span(ms - target)} past the line.`;
   }
@@ -54,7 +57,7 @@ const Report = (() => {
       $("head").style.left = pct(t);
       scrub.setAttribute("aria-valuetext", fmt(t));
       const said = timeline.filter((u) => u.t_ms <= t).slice(-3);
-      $("at").innerHTML = `<p class="mono" style="margin:0 0 .4rem">${fmt(t)}</p>` + (said.length ? said.map((u) => {
+      $("at").innerHTML = `<p class="num" style="margin:0 0 6px;font-weight:600">${fmt(t)}</p>` + (said.length ? said.map((u) => {
         const who = u.speaker === "trainee" ? "You" : u.speaker === "caller" ? (scenario?.caller.name || "Caller") : "Line";
         const text = u.heard_text != null && u.heard_text.length < u.text.length
           ? `${esc(u.heard_text)}<del>${esc(u.text.slice(u.heard_text.length))}</del>` : esc(u.text);
@@ -71,7 +74,7 @@ const Report = (() => {
     const KIND = { met: "Good.", late: "Late.", missed: pack ? "Not heard." : "Missed.", note: "Note." };
     $("feedback").innerHTML = (d.feedback || []).map((f) => `<li class="panel fb ${esc(f.kind)}">
       <span class="kind">${KIND[f.kind] || esc(f.kind)}</span> ${esc(f.message)}
-      <p class="cite"><b>Protocol line ${esc(f.protocol_line_id)}</b> "${esc(f.quoted_line)}"</p>
+      <p class="cite"><b>Protocol line ${esc(f.protocol_line_id)}</b> “${esc(f.quoted_line)}”</p>
       ${f.evidence_text ? `<p class="said">At <time>${fmt(f.evidence_t_ms)}</time> you said <q>${esc(f.evidence_text)}</q></p>`
         : '<p class="said">I never heard you say this on the call.</p>'}
     </li>`).join("") || '<li class="empty">No notes on this call.</li>';
@@ -79,7 +82,7 @@ const Report = (() => {
     /* hidden facts revealed (optional field) */
     if (Array.isArray(d.facts) && d.facts.length) {
       $("facts-sec").hidden = false;
-      $("facts").innerHTML = d.facts.map((f) => `<li>${esc(f.text)}<br><span class="dim mono" style="font-size:.82rem">${
+      $("facts").innerHTML = d.facts.map((f) => `<li>${esc(f.text)}<br><span class="dim small">${
         f.revealed_ms == null ? "You never asked, so you never got it" : `You got this at ${fmt(f.revealed_ms)}`}</span></li>`).join("");
     }
 
@@ -93,11 +96,11 @@ const Report = (() => {
         <span><b class="mono">${esc(f.protocol_line_id)}</b> ${esc(f.quoted_line)} <span class="visually-hidden">${f.kind === "missed" ? "not heard" : "covered"}</span></span></li>`).join("");
     }
 
-    $("events").innerHTML = events.map((e, i) => `<li class="panel fb" style="--k:${e.t_ms < U150.limitFor(e.type, scenario?.call_type) ? "var(--go)" : "var(--amber)"}">
-      <span class="mono">${fmt(e.t_ms)}</span> <b>${esc(e.type.replace(/_/g, " "))}</b>
+    $("events").innerHTML = events.map((e, i) => `<li class="panel fb">
+      <time class="${e.t_ms < U150.limitFor(e.type, scenario?.call_type) ? "on-time" : "late-time"}">${fmt(e.t_ms)}</time> <b>${esc(e.type.replace(/_/g, " "))}</b>
       <span class="dim" style="font-size:.85rem">(${esc(e.detector)}${e.rule_id ? `: ${esc(e.rule_id)}` : ""})</span>
       <p class="said">Heard in <q>${esc(e.utterance)}</q></p>
-      <details style="margin-top:.6rem"><summary class="btn" style="min-height:40px;display:inline-flex">I disagree</summary>
+      <details style="margin-top:.6rem"><summary class="btn" style="display:inline-flex">I disagree</summary>
         <form class="contest" data-i="${i}" style="display:grid;gap:.5rem;margin-top:.6rem">
           <label for="why-${i}">What did the code get wrong?</label>
           <textarea id="why-${i}" rows="2" required></textarea>

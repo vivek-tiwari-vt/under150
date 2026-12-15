@@ -1,111 +1,44 @@
-// Landing page: hero dial, practice library, pipeline, ring-me form.
+// Landing page: the clock sweep, the practice library, the ring-me form.
 
-/* ---- Hero dial: one revolution = 180 s. Sweeps at 12x to 150 s, holds, repeats. ---- */
-(function dial() {
-  const C = 200, R = 160, FULL = 180;
-  const ang = (s) => (s / FULL) * 2 * Math.PI - Math.PI / 2;
-  const pt = (s, r) => [C + r * Math.cos(ang(s)), C + r * Math.sin(ang(s))];
-  const arc = (a, b, r) => {
-    const [x1, y1] = pt(a, r), [x2, y2] = pt(b, r);
-    return `M${x1} ${y1} A${r} ${r} 0 ${b - a > FULL / 2 ? 1 : 0} 1 ${x2} ${y2}`;
-  };
-  const ns = "http://www.w3.org/2000/svg";
-  const g = document.getElementById("ticks");
-  for (let s = 0; s < FULL; s += 5) {
-    const major = s % 30 === 0;
-    const [x1, y1] = pt(s, major ? 140 : 148), [x2, y2] = pt(s, 158);
-    const l = document.createElementNS(ns, "line");
-    Object.entries({ x1, y1, x2, y2, class: major ? "tick major" : "tick", "stroke-width": major ? 2 : 1 }).forEach(([k, v]) => l.setAttribute(k, v));
-    g.append(l);
-    if (major && s !== 90 && s !== 150) {
-      const [tx, ty] = pt(s, 122), t = document.createElementNS(ns, "text");
-      Object.entries({ x: tx, y: ty + 4, class: "num", "text-anchor": "middle" }).forEach(([k, v]) => t.setAttribute(k, v));
-      t.textContent = U150.fmt(s * 1000);
-      g.append(t);
-    }
-  }
-  for (const [s, cls, txt] of [[90, "90", "1:30 recognize"], [150, "150", "2:30 instructions"]]) {
-    const [x1, y1] = pt(s, 132), [x2, y2] = pt(s, 172);
-    const l = document.createElementNS(ns, "line");
-    Object.entries({ x1, y1, x2, y2, class: `mark${cls}` }).forEach(([k, v]) => l.setAttribute(k, v));
-    g.append(l);
-    const [tx, ty] = pt(s, s === 90 ? 108 : 104), t = document.createElementNS(ns, "text");
-    Object.entries({ x: tx, y: ty + 4, class: `lbl${cls}`, "text-anchor": "middle" }).forEach(([k, v]) => t.setAttribute(k, v));
-    t.textContent = txt;
-    g.append(t);
-  }
-  document.getElementById("arc90").setAttribute("d", arc(90, 150, 168));
-  document.getElementById("arc150").setAttribute("d", arc(150, 179.5, 168));
-
-  const hand = document.getElementById("hand"), out = document.getElementById("readout"), sub = document.getElementById("readsub");
+/* ---- The clock: one sweep from 0:00 to 2:30 over 6 s, then it holds. Drawn at 2:30 under reduced motion. ---- */
+(function clock() {
+  const out = document.getElementById("readout"), fill = document.getElementById("fill"), dot = document.getElementById("dot");
+  const FULL = 180, END = 150, SWEEP_MS = 6000;
   const set = (s) => {
-    hand.style.transform = `rotate(${(s / FULL) * 360}deg)`;
+    const at = `${(s / FULL) * 100}%`;
+    fill.style.setProperty("--at", at); dot.style.setProperty("--at", at);
     out.textContent = U150.fmt(s * 1000);
-    out.style.fill = s >= 150 ? "var(--red)" : s >= 90 ? "var(--amber)" : "var(--ink)";
+    out.classList.toggle("past90", s >= 90 && s < 150);
+    out.classList.toggle("past150", s >= 150);
   };
-  if (U150.reducedMotion()) { set(150); sub.textContent = "The practice line for completing required instructions: 2:30."; return; }
-  sub.textContent = "From the start of the scenario. Shown at 12x speed.";
-  const SPEED = 12, HOLD = 2600, END = 150;
+  if (U150.reducedMotion()) return set(END);
   let start = null;
   const tick = (now) => {
-    if (start === null) start = now;
-    const s = Math.min(END, ((now - start) / 1000) * SPEED);
-    set(s);
-    if (s >= END && now - start > (END / SPEED) * 1000 + HOLD) start = now;
-    requestAnimationFrame(tick);
+    start ??= now;
+    const k = Math.min(1, (now - start) / SWEEP_MS);
+    set(Math.floor(k * END));
+    if (k < 1) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 })();
 
+/* ---- Library: grouped by call type, one row per scenario ---- */
 (async function library() {
-  const list = document.getElementById("lib"), filters = document.getElementById("filters");
+  const box = document.getElementById("lib");
   let items;
   try { items = await U150.scenarios(); } catch {
-    list.innerHTML = '<li class="empty">The scenario list did not load. Check that the server is running, then reload this page.</li>';
+    box.innerHTML = '<p class="empty">The scenario list did not load. Check that the server is running, then reload this page.</p>';
     return;
   }
-  const card = (s) => {
-    const t = U150.TYPES[s.call_type] || { label: s.call_type, color: "#97a3bb", kind: "" };
-    return `<li><article class="panel scard${s.call_type === "cardiac_arrest" ? " scored" : ""}" style="--type:${t.color}">
-      <span class="type">${U150.esc(t.label)}. ${U150.esc(t.kind)}</span>
-      <h3>${U150.esc(s.title)}</h3>
-      <p class="who">Caller: ${U150.esc(s.caller.name)}, ${U150.esc(s.caller.relation)}</p>
-      <p class="tease">${U150.lockIcon}<span>${U150.esc(s.teaser)}</span></p>
-      <a href="/practice.html?scenario=${encodeURIComponent(s.id)}">Practice this call<span class="visually-hidden">: ${U150.esc(s.title)}</span></a>
-    </article></li>`;
-  };
-  const types = [...new Set(items.map((s) => s.call_type))];
-  const render = (type) => {
-    const shown = type ? items.filter((s) => s.call_type === type) : items;
-    list.innerHTML = shown.map(card).join("");
-    reveal();
-  };
-  filters.innerHTML = [`<button class="chip-btn" aria-pressed="true" data-t="">All ${items.length}</button>`]
-    .concat(types.map((t) => `<button class="chip-btn" aria-pressed="false" data-t="${t}">${U150.esc((U150.TYPES[t] || { label: t }).label)} ${items.filter((s) => s.call_type === t).length}</button>`)).join("");
-  filters.addEventListener("click", (e) => {
-    const b = e.target.closest("button"); if (!b) return;
-    filters.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
-    render(b.dataset.t);
-  });
-  // Scroll-in: cards rise as the list enters view. Off under reduced motion (CSS also guards it).
-  const reveal = () => {
-    if (U150.reducedMotion() || !("IntersectionObserver" in window)) return;
-    list.classList.add("anim");
-    const io = new IntersectionObserver((es) => es.forEach((en) => {
-      if (!en.isIntersecting) return;
-      en.target.style.animationDelay = `${(+en.target.dataset.i % 4) * 70}ms`;
-      en.target.classList.add("in"); io.unobserve(en.target);
-    }), { threshold: 0.15 });
-    list.querySelectorAll("li").forEach((li, i) => { li.dataset.i = i; io.observe(li); });
-  };
-  render("");
-})();
-
-/* ---- Pipeline: the packet runs only while the diagram is on screen ---- */
-(function pipeline() {
-  const pipe = document.getElementById("pipe");
-  if (!("IntersectionObserver" in window)) return pipe.classList.add("run");
-  new IntersectionObserver(([en]) => pipe.classList.toggle("run", en.isIntersecting)).observe(pipe);
+  const esc = U150.esc, types = [...new Set(items.map((s) => s.call_type))];
+  box.innerHTML = types.map((type) => {
+    const t = U150.TYPES[type] || { label: type, kind: "" }, rows = items.filter((s) => s.call_type === type);
+    return `<div class="group"><h3 class="group-h">${esc(t.label)} <span>${esc(t.kind)}. ${rows.length} call${rows.length === 1 ? "" : "s"}</span></h3>
+      <ul class="rows">${rows.map((s) => `<li><a href="/practice.html?scenario=${encodeURIComponent(s.id)}">
+        <span class="t">${esc(s.title)}</span>
+        <span class="who">Caller: ${esc(s.caller.name)}, ${esc(s.caller.relation)}. ${esc(s.teaser)}</span>
+        <span class="go" aria-hidden="true">Practice</span></a></li>`).join("")}</ul></div>`;
+  }).join("");
 })();
 
 /* ---- Ring me: POST /api/ring-me {to, access_code}; show the server's message ---- */
