@@ -47,7 +47,14 @@ Counted from the moment you answer. Gray is normal; color only ever marks a line
 
 > Speaker notes: Most voice entries put the AI in the dispatcher's seat. Under150 puts it in the caller's seat.
 
-## 5. The model talks. The code keeps score. (two-col)
+## 5. Every right question pins to the clock (screen)
+
+![Mid-call at 0:13. She dodged the address, so its pin is gray: asked, not given yet.](screens/console-gray-pin.png)
+![In the recorded call, a later ask gets the address and the same pin turns green.](screens/clock-green-pin.png)
+
+> Speaker notes: Alt text, left: the practice console mid-call, transcript on the left (the caller answers the address question with 'Please, you have to hurry'), the clock on the right with a gray dashed pin '0:01 asked address, not given yet' and green pins for conscious at 0:05 and breathing at 0:09. Right: the clock from the recorded call, the 0:03 address pin now green after a second ask at 0:16. Both are synthetic simulator calls (docs/media/console.webp and frame 50 of docs/media/practice-call.webp); screens.py cuts them.
+
+## 6. The model talks. The code keeps score. (two-col)
 
 **The LLM: the caller's words only**
 - Writes one short caller line per turn
@@ -63,7 +70,20 @@ Counted from the moment you answer. Gray is normal; color only ever marks a line
 
 > Speaker notes: Law 2 in docs/SAFETY.md. Tests: test_no_llm_in_domain.py, test_safety.py.
 
-## 6. Practice library: six call types (table)
+## 7. How a call is scored (screen)
+
+![From the landing page. The dashed step is the only one a language model runs, and nothing it writes can earn a point.](screens/scoring-flow.png)
+
+> Speaker notes: Alt text: five boxes left to right. Twilio: you talk. Fixed rules: your words are scored (rule detector, clock, hidden-facts state machine). Language model, dashed: the caller answers from the facts released so far. Fixed rules: safety guards check every caller line. Fixed rules: your report cites a card line and the second. Captured from web/index.html on a local server.
+
+## 8. The report shows the time and the card line behind it (screen)
+
+![Opens with a result line, then both times on the call clock.](screens/report-result.png)
+![Each note quotes the card line it is checked against and what you said, at the second you said it.](screens/report-cited-line.png)
+
+> Speaker notes: Alt text, left: the report for the synthetic s1 call: 'Both practice lines met. Recognition at 0:17, inside 1:30; all required instructions at 0:24, inside 2:30. Still to tighten: 1 missed card line', then the two times with 1:13 and 2:06 to spare. Right: a debrief note, 'Good. You called it at 0:17', quoting protocol line L12 and the trainee's words. From docs/media/report.webp and report-citations.webp.
+
+## 9. Practice library: six call types (table)
 
 | Call type | What the trainee practices |
 |---|---|
@@ -78,7 +98,7 @@ _16 synthetic practice calls (ls data/scenarios/*.json | wc -l). Every caller an
 
 > Speaker notes: A new practice call is one JSON file in data/scenarios/, checked by tests/test_call_types.py.
 
-## 7. Built on Twilio (bullets)
+## 10. Built on Twilio (bullets)
 
 - ConversationRelay: speech in, speech out, over one WebSocket
 - Three ways in: dial the number, Ring me (an outbound call), or call from the browser with the Voice JavaScript SDK
@@ -87,7 +107,7 @@ _16 synthetic practice calls (ls data/scenarios/*.json | wc -l). Every caller an
 
 > Speaker notes: Every Twilio fact is marked verified, cited or unverified in docs/SPONSOR_TECH.md. Steps for the first call: docs/FIRST_CALL.md.
 
-## 8. Eval numbers: run them yourself (table)
+## 11. Eval numbers: run them yourself (table)
 
 | Command | What it printed on Dec 15, 2026 (UTC) |
 |---|---|
@@ -100,7 +120,7 @@ _Typed scripts through the simulator engine, not phone calls. Both sets are fitt
 
 > Speaker notes: Every number here is in the README's eval table next to its command. Never add one that a command did not print.
 
-## 9. Live numbers: not measured yet (table)
+## 12. Live numbers: not measured yet (table)
 
 | Measure | Result |
 |---|---|
@@ -114,7 +134,7 @@ _No Twilio keys yet. Fill these only from a real call's logs._
 
 > Speaker notes: Say this slide out loud: everything so far is offline. That honesty is part of the pitch.
 
-## 10. Safety by design (bullets)
+## 13. Safety by design (bullets)
 
 - A spoken disclaimer before every scenario: training line, not 911
 - Say it's a real emergency and the caller stops and tells you to dial 911
@@ -124,7 +144,7 @@ _No Twilio keys yet. Fill these only from a real call's logs._
 
 > Speaker notes: The Safety Law is in docs/SAFETY.md, each rule with the code and test that enforce it.
 
-## 11. Take the call (closing)
+## 14. Take the call (closing)
 
 Open the practice page and pick a cardiac call.
 Phone number: TBD.
