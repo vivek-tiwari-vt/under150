@@ -29,8 +29,8 @@ const U150Drill = (() => {
       box.innerHTML = `<section class="panel" aria-labelledby="drill-h"><h2 id="drill-h">Drill: before and after</h2>
         <p><b>First try:</b> ${x.before_ms == null ? "missed" : `${fmt(x.before_ms)}, ${secs(x.before_ms - cue)} after the cue`}.
         <b>This drill:</b> ${x.after_ms == null ? "not heard" : `${fmt(x.after_ms)}, ${secs(x.after_ms - cue)} after the cue`}.</p>
-        <p><a class="btn" href="/drill.html?of=${encodeURIComponent(x.parent_id)}">Retry it again</a>
-        <a href="/report.html?id=${encodeURIComponent(x.parent_id)}">Back to the full call</a></p></section>`;
+        <p class="actions"><a class="btn" href="/drill.html?of=${encodeURIComponent(x.parent_id)}">Try it again</a>
+        <a class="btn" href="/report.html?id=${encodeURIComponent(x.parent_id)}">Back to the full call</a></p></section>`;
       box.hidden = false;
       return;
     }
