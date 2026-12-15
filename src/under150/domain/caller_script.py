@@ -74,16 +74,13 @@ _PACK_NOTHING_NEW = {
     "structure_fire": ["Please hurry! Are they coming?", "Are they on the way? Please!", "Please, please hurry!"],
     "domestic_violence": ["Please... are they coming?", "Please hurry.", "Are they on the way?"],
 }
-_COUNT_FRESH = [
-    "One... two... three, four... five... six...",
-    "One, two... three... four, five... six...",
-    "One... two, three... four... five, six, seven...",
-]
-_COUNT_TIRED = [
-    "Seven... eight... I'm getting tired... nine...",
-    "Ten... eleven... my arms... twelve...",
-    "Thirteen... fourteen... I'm trying... fifteen...",
-]
+_NUMBERS = (
+    "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen"
+    " eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five twenty-six twenty-seven"
+    " twenty-eight twenty-nine thirty"
+).split()
+PER_TURN = 6  # numbers she gets out in one turn
+_GASPS = ["I'm getting tired...", "my arms...", "I'm trying..."]
 
 
 def filler(panic: int, rng: Random) -> str:
@@ -91,8 +88,19 @@ def filler(panic: int, rng: Random) -> str:
     return rng.choice(_FILLER[panic])
 
 
-def count_line(rng: Random, tired: bool) -> str:
-    return rng.choice(_COUNT_TIRED if tired else _COUNT_FRESH)
+def count_line(rng: Random, tired: bool, start: int = 1) -> str:
+    """Six numbers out loud from `start`, breathless and uneven, carrying on from the last turn and wrapping
+    after thirty. Tired, she gasps in the middle."""
+    nums = [_NUMBERS[(start - 1 + i) % 30] for i in range(PER_TURN)]
+    out = nums[0].capitalize()
+    for i, n in enumerate(nums[1:], 1):
+        out += rng.choice(("... ", ", ", "... ")) + (rng.choice(_GASPS) + " " if tired and i == 3 else "") + n
+    return out + "..."
+
+
+def count_start(compress_turns: int) -> int:
+    """Where this turn's count starts: `compress_turns` already includes this turn."""
+    return (PER_TURN * max(compress_turns - 1, 0)) % 30 + 1
 
 
 def _sentence(text: str) -> str:
@@ -119,6 +127,7 @@ def scripted_line(
     commanded: bool = False,
     call_type: str = "cardiac_arrest",
     instructed: bool = False,
+    count_from: int = 1,
 ) -> str:
     """The caller's line after the filler, from the facts released THIS turn. While compressing she counts
     out loud. `commanded`: the trainee just gave a clear command or called the arrest, so she follows instead of
@@ -135,5 +144,5 @@ def scripted_line(
         lines = _PACK_NOTHING_NEW.get(call_type) if panic >= 2 else None
         parts = [rng.choice(lines or _NOTHING_NEW[panic])]
     if compressing:
-        parts.append(count_line(rng, tired))
+        parts.append(count_line(rng, tired, count_from))
     return " ".join(parts)

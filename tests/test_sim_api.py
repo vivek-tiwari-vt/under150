@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 
 import httpx
 import pytest
@@ -283,3 +284,20 @@ async def test_the_spoken_debrief_says_when_a_withheld_answer_was_never_pulled_o
             ],
         )
         assert "took the first answer" in st1, st1
+
+
+async def test_the_compression_count_carries_on_across_turns():
+    """It restarted at "One" every turn, and the tired lines jumped from ten-twelve back to seven-nine."""
+    from under150.domain.caller_script import _NUMBERS as words
+
+    async with _client() as c:
+        sid = (await _start(c, "s3_says_breathing"))["session_id"]
+        lines = ["This is cardiac arrest.", "Put your hands in the center of his chest.", "Push hard and fast."]
+        lines += ["Keep going."] * 3
+        said = []
+        for i, text in enumerate(lines):
+            said.append((await _turn(c, sid, text, 2000 + 5000 * i)).json()["caller"].lower())
+    nums = [[words.index(w) + 1 for w in re.findall(r"[a-z]+(?:-[a-z]+)?", line) if w in words] for line in said[2:]]
+    assert nums[0][0] == 1, said
+    flat = [n for turn in nums for n in turn]
+    assert flat == list(range(1, len(flat) + 1)), said

@@ -128,3 +128,14 @@ def test_the_kitchen_fire_detail_answers_what_is_burning_not_a_second_address_as
     sess.on_prompt("What's the address?", 2000)
     assert not any("stove" in f for f in sess.on_prompt("Say the address again?", 9000).released_facts)
     assert any("stove" in f for f in sess.on_prompt("What's burning?", 16000).released_facts)
+
+
+def test_the_llm_caller_is_told_where_to_carry_the_count_on_from():
+    from under150.adapters.llm.caller import system_prompt
+
+    s = load_scenario("s3_says_breathing")
+    sess = CallSession(scenario=s, card=load_card(), state=initial_state(s))
+    for i, text in enumerate(["Put your hands in the center of his chest.", "Push hard and fast.", "Keep going."]):
+        sess.on_prompt(text, 2000 + 5000 * i)
+    assert sess.state.compressing and sess.state.compress_turns == 2
+    assert "carry on from seven" in system_prompt(sess)

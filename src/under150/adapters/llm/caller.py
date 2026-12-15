@@ -26,7 +26,7 @@ from pathlib import Path
 from openai import AsyncOpenAI
 
 from under150.config import Settings
-from under150.domain.caller_script import filler, scripted_line
+from under150.domain.caller_script import _NUMBERS, count_start, filler, scripted_line
 from under150.domain.models import Speaker, Utterance
 from under150.domain.session import Action, CallSession
 
@@ -84,8 +84,11 @@ def system_prompt(session: CallSession, new_facts: list[str] = ()) -> str:
     ]
     if st.compressing:
         lines.append(
-            "You are pushing on the chest right now. Count out loud, breathless and uneven, "
-            "like: " + COUNT_EXAMPLE + (" You are getting tired." if st.compress_turns >= TIRED_AFTER else "")
+            "You are pushing on the chest right now. Count out loud, breathless and uneven, carry on from "
+            + _NUMBERS[count_start(st.compress_turns) - 1]
+            + ", like: "
+            + COUNT_EXAMPLE
+            + (" You are getting tired." if st.compress_turns >= TIRED_AFTER else "")
         )
     return "\n".join(lines)
 
@@ -189,6 +192,7 @@ async def caller_reply(
                     action.commanded,
                     session.scenario.call_type.value,
                     action.instructed,
+                    count_start(session.state.compress_turns),
                 )
             )
             yield said[-1]
