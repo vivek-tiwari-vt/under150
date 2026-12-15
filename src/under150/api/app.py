@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, Request, WebSocket
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
@@ -734,11 +734,6 @@ async def trainer(payload: dict, request: Request):
     return repo.trainer_view(db(), CARDIAC_IDS)
 
 
-@app.get("/trainer")
-async def trainer_page() -> FileResponse:
-    return FileResponse(WEB / "trainer.html")
-
-
 # File names carry no content hash, so scripts and styles get an hour, not a year, and pages revalidate every time
 # (an ETag 304) so a deploy shows at once. API, TwiML and /ws/relay are routes above, never this mount.
 CACHE_BY_SUFFIX = {".html": "no-cache", ".json": "no-cache", ".js": "public, max-age=3600",
@@ -754,4 +749,11 @@ class _WebFiles(StaticFiles):
 
 
 if WEB.exists():
-    app.mount("/", GZipMiddleware(_WebFiles(directory=WEB, html=True), minimum_size=500), name="web")
+    _web = GZipMiddleware(_WebFiles(directory=WEB, html=True), minimum_size=500)
+
+    async def _trainer_page(request: Request):
+        """/trainer is web/trainer.html under a short name, with the same gzip and ETag treatment."""
+        return lambda scope, receive, send: _web({**scope, "path": "/trainer.html"}, receive, send)
+
+    app.add_route("/trainer", _trainer_page, methods=["GET", "HEAD"])
+    app.mount("/", _web, name="web")

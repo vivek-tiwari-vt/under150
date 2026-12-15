@@ -45,3 +45,12 @@ async def test_a_page_revalidates_with_a_304():
         first = await c.get("/practice.html", headers=GZ)
         again = await c.get("/practice.html", headers={**GZ, "If-None-Match": first.headers["etag"]})
     assert again.status_code == 304 and not again.content
+
+
+async def test_trainer_page_is_gzipped_and_revalidates():
+    async with _client() as c:
+        r = await c.get("/trainer", headers=GZ)
+        again = await c.get("/trainer", headers={**GZ, "If-None-Match": r.headers.get("etag", "-")})
+    assert r.status_code == 200 and r.headers["content-encoding"] == "gzip"
+    assert r.headers["cache-control"] == "no-cache" and "Trainer" in r.text
+    assert again.status_code == 304
