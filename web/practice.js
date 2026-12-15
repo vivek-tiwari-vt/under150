@@ -148,6 +148,7 @@ const Console = (() => {
     chip.dataset.t = t_ms;
     chip.textContent = `${U150.fmt(t_ms)} ${type.replace(/_/g, " ")}`;
     chip.title = chip.textContent + (rule_id ? ` (rule ${rule_id})` : "");
+    chip.insertAdjacentHTML("beforeend", `<span class="visually-hidden">, ${chip.classList.contains("ok") ? "in time" : "late"}</span>`);   // the ✓ and ! marks are CSS only
     $("track").append(chip);
     layoutChips();
   }
@@ -263,7 +264,7 @@ const Console = (() => {
       const t = U150.TYPES[type] || { label: type, kind: "" };
       return `<li class="group-h"><h2>${esc(t.label)} <span>${esc(t.kind)}</span></h2></li>` + items.filter((s) => s.call_type === type).map((s) =>
         `<li><button class="pick" aria-pressed="false" data-id="${esc(s.id)}"><span class="pick-t">${esc(s.title)}</span>
-        <p class="who">Caller: ${esc(s.caller.name)}, ${esc(s.caller.relation)}</p></button></li>`).join("");
+        <span class="who">Caller: ${esc(s.caller.name)}, ${esc(s.caller.relation)}</span></button></li>`).join("");
     }).join("");
     const pick = (id) => {
       Console.scenario = items.find((s) => s.id === id) || null;

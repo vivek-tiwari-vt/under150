@@ -126,7 +126,7 @@
 
         <aside class="panel col" aria-labelledby="clock-h">
           <h2 id="clock-h">Clock</h2>
-          <div class="track" id="track" aria-label="Three-minute clock with events">
+          <div class="track" id="track" role="log" aria-live="polite" aria-label="Clock: steps pinned at the second you said them">
             <div class="tline" style="top:0"><span>0:00</span></div>
             <div class="tline t90" style="top:50%"><span>1:30</span></div>
             <div class="tline t150" style="top:83.333%"><span>2:30</span></div>
@@ -144,7 +144,7 @@
     <section class="screen" id="scr-ended" hidden aria-labelledby="end-title">
       <div class="panel notice">
         <h1 id="end-title">Call ended</h1>
-        <p id="end-msg" class="dim">You hung up.</p>
+        <p id="end-msg" class="dim" role="status">You hung up.</p>
         <p class="actions">
           <a class="btn primary" id="report-link" href="/report.html" hidden>Read your report</a>
           <a class="btn" href="/practice.html">Take another call</a>

@@ -76,8 +76,10 @@
       const chunks = [], voiced = [];
       let panic = 0, at = null, el = null, voice = Promise.resolve(), who = "caller";
       // The caller's line shows as it arrives and is redrawn in place (struck out where cut off).
-      const draw = (heard_text = null) => {
+      // Only the final draw reaches the screen reader: once, and after the caller's voice has stopped.
+      const draw = (heard_text = null, final = false) => {
         const p = C.addLine({ speaker: who, text: chunks.join(" "), t_ms: at, heard_text });
+        if (!final) p.setAttribute("aria-hidden", "true");
         if (el) el.replaceWith(p);
         el = p;
       };
@@ -111,7 +113,9 @@
       await voice;
       if (!chunks.length) return;
       const text = chunks.join(" "), got = voiced.join(" ").trim();
-      if (got.length < text.length) { heard = got; draw(got); }   // a prefix of the stored line, like ConversationRelay's
+      const cutAt = got.length < text.length ? got : null;   // a prefix of the stored line, like ConversationRelay's
+      if (cutAt != null) heard = cutAt;
+      draw(cutAt, true);
     })();
     await me.done;
     if (reply === me) reply = null;
