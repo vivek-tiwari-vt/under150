@@ -453,3 +453,4 @@ pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .
 }
 
 #result { font-size: 1.1rem; font-weight: 600; margin: 16px 0 20px; max-width: 68ch; }
+#picked { margin: -8px 0 20px; max-width: 68ch; }
