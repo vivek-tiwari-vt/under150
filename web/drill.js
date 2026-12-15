@@ -85,7 +85,8 @@ const U150Drill = (() => {
       input.value = ""; add("You", text, "trainee");
       try {
         const r = await post("/api/sim/turn", { session_id: st.session_id, text, t_ms: Math.round(performance.now() - t0) });
-        if (r.caller) add(st.caller.name, r.caller);
+        const line = r.replaced && r.stored ? r.stored : r.caller;   // a replaced turn shows the stored fallback, as the report does
+        if (line) add(st.caller.name, line);
         if (r.ended) return finish();
         if (r.drill_done) {
           clearInterval(timer);   // the clock stops where the step was heard
