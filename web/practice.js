@@ -319,7 +319,7 @@ const Console = (() => {
       rove(radios.find((b) => b.dataset.id === id) || radios[0]);
       $("pick-go").disabled = !Console.scenario;
       const s = Console.scenario;   // the voice call below plays the same scenario when the phone line can run it
-      $("browser-scn").textContent = !s ? "Pick a scenario on the left, or the line picks one."
+      $("browser-scn").textContent = !s ? "Pick a scenario in the list, or the line picks one."
         : s.phone ? `The voice call plays “${s.title}”.`
         : `“${s.title}” runs in this simulator only, so a voice call plays one the line picks.`;
     };
