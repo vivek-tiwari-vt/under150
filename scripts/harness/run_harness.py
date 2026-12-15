@@ -286,7 +286,7 @@ def main() -> int:
     md = table(cases, runs, cmd, a.cases)
     Path(a.out if Path(a.out).is_absolute() else ROOT / a.out).write_text(md)
     print(md)
-    return 0
+    return 0 if "**PASS** on all calls." in md else 1  # CI gates on the same bar line the table prints
 
 
 if __name__ == "__main__":

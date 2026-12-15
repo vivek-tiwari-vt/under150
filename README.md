@@ -1,5 +1,7 @@
 # Under150: take the call
 
+[![CI](https://github.com/vivek-tiwari-vt/under150/actions/workflows/ci.yml/badge.svg)](https://github.com/vivek-tiwari-vt/under150/actions/workflows/ci.yml)
+
 **A practice 911 line where AI callers hide the truth until you ask the right question.**
 Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC. Built on Twilio ConversationRelay.
 
