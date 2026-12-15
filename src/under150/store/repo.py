@@ -20,6 +20,7 @@ from under150.domain.models import (
     ProtocolEvent,
     Utterance,
 )
+from under150.domain.debrief import picked_line
 from under150.domain.safety import NOT_A_PROTOCOL
 
 SCHEMA = """
@@ -90,6 +91,10 @@ CREATE TABLE IF NOT EXISTS drills (
   cue_t_ms INTEGER,
   before_ms INTEGER
 );
+CREATE TABLE IF NOT EXISTS call_picks (
+  call_id TEXT PRIMARY KEY REFERENCES calls(id),
+  trap TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS call_cards (
   call_id TEXT PRIMARY KEY REFERENCES calls(id),
   card_id TEXT NOT NULL REFERENCES protocol_cards(id)
@@ -123,7 +128,7 @@ def connect(path: str) -> sqlite3.Connection:
 
 
 RATE_KEEP_S = 86_400  # rate-limit rows older than a day count for no window (the longest in api/app.py is 10 minutes)
-_CALL_TABLES = ("contests", "call_cards", "feedback", "events", "utterances")  # contests point at events
+_CALL_TABLES = ("contests", "call_picks", "call_cards", "feedback", "events", "utterances")  # contests point at events
 
 
 def purge(conn: sqlite3.Connection, days: int, now: float) -> dict[str, int]:
@@ -304,6 +309,28 @@ def call_card(conn: sqlite3.Connection, call_id: str) -> str | None:
     return row["card_id"] if row else None
 
 
+def called_before(conn: sqlite3.Connection, trainee_id: str, call_id: str) -> bool:
+    """A finished call by this trainee other than `call_id` (failed, silent or safety-exit calls don't count)."""
+    return (
+        conn.execute(
+            "SELECT 1 FROM calls WHERE trainee_id = ? AND id != ? AND end_reason IS NOT NULL "
+            "AND end_reason NOT IN ('failed', 'no_speech', 'break_character') LIMIT 1",
+            (trainee_id, call_id),
+        ).fetchone()
+        is not None
+    )
+
+
+def save_pick(conn: sqlite3.Connection, call_id: str, trap: str) -> None:
+    """The weakest trap a phone call was picked to test (US10). Only when the pick chose the scenario for it."""
+    conn.execute("INSERT OR REPLACE INTO call_picks(call_id, trap) VALUES (?, ?)", (call_id, trap))
+
+
+def get_pick(conn: sqlite3.Connection, call_id: str) -> str | None:
+    row = conn.execute("SELECT trap FROM call_picks WHERE call_id = ?", (call_id,)).fetchone()
+    return row["trap"] if row else None
+
+
 def get_drill(conn: sqlite3.Connection, call_id: str) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM drills WHERE call_id = ?", (call_id,)).fetchone()
 
@@ -340,7 +367,7 @@ def load_report(conn: sqlite3.Connection, call_id: str) -> dict | None:
         "recording_url": f"/api/report/{call_id}/audio" if call["recording_sid"] or call["call_sid"] else None,
         "note": NOT_A_PROTOCOL,
         "training_only": True,
-    }
+    } | ({"picked_trap": {"trap": t, "line": picked_line(t)}} if (t := get_pick(conn, call_id)) else {})
 
 
 def save_contest(conn: sqlite3.Connection, call_id: str, event_index: int, note: str) -> dict:

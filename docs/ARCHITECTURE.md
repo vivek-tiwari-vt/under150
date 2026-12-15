@@ -132,6 +132,8 @@ erDiagram
       text event "confirmed mapping"
     }
 ```
+Not drawn: `drills` (a drill's parent call and step), `call_cards` (the uploaded card a call was scored on), `protocol_cards` and `card_lines`, `call_picks` (the weakest trap a phone call was picked to test, US10) and `rate_hits`.
+
 Phone numbers are never stored. The raw `from` lives in memory for the call only. Recordings stay in Twilio and are streamed to the report through our server with our credentials.
 
 ## 3. Key flow: one turn, then the debrief
