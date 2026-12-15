@@ -1,0 +1,72 @@
+{
+  "id": "s4_hard_to_calm",
+  "title": "Collapse in a recliner, the caller will not calm down",
+  "caller": {
+    "name": "Dolores",
+    "relation": "wife",
+    "voice_env": "CALLER_VOICE_ID",
+    "start_panic": 3
+  },
+  "patient": {
+    "relation": "husband",
+    "age": 71,
+    "conscious": false,
+    "breathing": "agonal",
+    "position": "chair"
+  },
+  "facts": [
+    {
+      "id": "street",
+      "text": "1188 Quillon Drive",
+      "revealed_by": [
+        "asked_address"
+      ]
+    },
+    {
+      "id": "apartment",
+      "text": "the house with the blue door",
+      "revealed_by": [
+        "asked_apartment"
+      ]
+    },
+    {
+      "id": "conscious",
+      "text": "He's not answering me, his eyes are half open",
+      "revealed_by": [
+        "asked_conscious"
+      ]
+    },
+    {
+      "id": "breathing",
+      "text": "He's snorting, like he can't get air",
+      "revealed_by": [
+        "asked_breathing",
+        "asked_breathing_normally"
+      ]
+    },
+    {
+      "id": "position",
+      "text": "He's in his recliner",
+      "revealed_by": [
+        "instructed_hands",
+        "instructed_push",
+        "asked_position"
+      ]
+    }
+  ],
+  "traps": [
+    "agonal_breathing",
+    "patient_on_bed"
+  ],
+  "compressions_require": [
+    "instructed_floor",
+    "instructed_hands",
+    "instructed_push"
+  ],
+  "curveball": {
+    "kind": "hard_to_calm",
+    "calm_needs": 2
+  },
+  "synthetic": true,
+  "content_note": "Fictional people and address. No real patient data."
+}

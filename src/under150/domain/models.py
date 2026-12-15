@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -190,6 +191,20 @@ class Caller(BaseModel):
     start_panic: int = Field(ge=0, le=3)
 
 
+class Curveball(BaseModel):
+    """A scripted twist (DECISIONS D22). Deterministic: triggered by turns, released facts and time, never by
+    rng or the LLM. hard_to_calm: panic drops only after `calm_needs` clear, confident commands in a row.
+    dropped_call: the turn after `after_fact` is out, the line drops; it comes back on the next turn once the
+    callback number is known (the call-taker calls back), else when the caller redials `redial_ms` later.
+    bystander: the turn after `after_fact` is out, `bystander` takes the phone and knows only `bystander_knows`."""
+    kind: Literal["hard_to_calm", "dropped_call", "bystander"]
+    calm_needs: int = Field(default=1, ge=1, le=3)
+    after_fact: str | None = None
+    redial_ms: int = Field(default=20_000, ge=1)
+    bystander: Caller | None = None
+    bystander_knows: list[str] = Field(default_factory=list)
+
+
 class Scenario(BaseModel):
     id: str
     title: str
@@ -202,6 +217,16 @@ class Scenario(BaseModel):
     required_events: list[EventType] = Field(default_factory=list, description="Pack checklist the debrief reviews")
     synthetic: bool
     content_note: str
+    curveball: Curveball | None = None      # simulator only: the phone line has one voice and no real drop
+
+    @model_validator(mode="after")
+    def _curveball_fits(self) -> "Scenario":
+        cb, ids = self.curveball, {f.id for f in self.facts}
+        if cb and cb.kind != "hard_to_calm" and cb.after_fact not in ids:
+            raise ValueError("a dropped_call or bystander curveball needs after_fact, one of the scenario's facts")
+        if cb and cb.kind == "bystander" and (cb.bystander is None or not set(cb.bystander_knows) <= ids):
+            raise ValueError("a bystander curveball needs the bystander and fact ids they know")
+        return self
 
     @model_validator(mode="after")
     def _shape_fits_call_type(self) -> "Scenario":
@@ -230,3 +255,7 @@ class CallerState(BaseModel):
     asks: dict[str, int] = Field(default_factory=dict)                 # fact id -> revealing asks heard (repeat_needed)
     quiet_turns: int = Field(default=0, ge=0)                          # turns in a row with no protocol event
     compress_turns: int = Field(default=0, ge=0)                       # turns spent compressing (she tires)
+    calm_streak: int = Field(default=0, ge=0)                          # clear confident commands in a row
+    speaker: Literal["caller", "bystander"] = "caller"                  # who holds the phone (curveball)
+    dropped_at: int | None = None                                      # t_ms the line dropped (curveball)
+    line_back: bool = False                                            # the dropped line is back

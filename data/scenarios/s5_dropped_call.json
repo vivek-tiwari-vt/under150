@@ -1,0 +1,70 @@
+{
+  "id": "s5_dropped_call",
+  "title": "Father on the floor, the call drops mid-question",
+  "caller": {
+    "name": "Andre",
+    "relation": "son",
+    "voice_env": "CALLER_VOICE_ID",
+    "start_panic": 2
+  },
+  "patient": {
+    "relation": "father",
+    "age": 74,
+    "conscious": false,
+    "breathing": "agonal",
+    "position": "floor"
+  },
+  "facts": [
+    {
+      "id": "street",
+      "text": "907 Ellery Court",
+      "revealed_by": [
+        "asked_address"
+      ]
+    },
+    {
+      "id": "apartment",
+      "text": "apartment 12",
+      "revealed_by": [
+        "asked_apartment"
+      ]
+    },
+    {
+      "id": "callback",
+      "text": "my cell, the one I'm on",
+      "revealed_by": [
+        "asked_callback"
+      ]
+    },
+    {
+      "id": "conscious",
+      "text": "He's not waking up, I'm shaking him",
+      "revealed_by": [
+        "asked_conscious"
+      ]
+    },
+    {
+      "id": "breathing",
+      "text": "He's gasping, like every few seconds",
+      "revealed_by": [
+        "asked_breathing",
+        "asked_breathing_normally"
+      ]
+    }
+  ],
+  "traps": [
+    "agonal_breathing",
+    "missing_apartment"
+  ],
+  "compressions_require": [
+    "instructed_hands",
+    "instructed_push"
+  ],
+  "curveball": {
+    "kind": "dropped_call",
+    "after_fact": "conscious",
+    "redial_ms": 20000
+  },
+  "synthetic": true,
+  "content_note": "Fictional people and address. No real patient data."
+}

@@ -90,12 +90,12 @@ def pick_moment(s: Scenario, events: list[ProtocolEvent], iv: Intervals) -> Mome
 
 def replay(s: Scenario, card: dict[str, ProtocolLine], transcript: list[Utterance], seed: str = "") -> CallSession:
     """A fresh session fed the stored turns: trainee lines through on_prompt (same detector, step, hedges,
-    quiet turns), caller lines appended as they were spoken."""
+    quiet turns, curveballs), other lines appended as they were spoken."""
     ses = CallSession(scenario=s, card=card, state=initial_state(s), seed=seed)
     for u in transcript:
         if u.speaker is Speaker.TRAINEE:
             ses.on_prompt(u.text, u.t_ms)
-        elif u.speaker is Speaker.CALLER:
+        else:   # caller lines and the fixed system lines (a dropped call) as they were spoken
             ses.transcript.append(u.model_copy())
     return ses
 

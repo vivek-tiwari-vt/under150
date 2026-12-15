@@ -80,7 +80,7 @@ const Report = (() => {
     if (Array.isArray(d.facts) && d.facts.length) {
       $("facts-sec").hidden = false;
       $("facts").innerHTML = d.facts.map((f) => `<li>${esc(f.text)}<br><span class="dim mono" style="font-size:.82rem">${
-        f.revealed_ms == null ? "You never asked, so you never got it" : `You got this at ${fmt(f.revealed_ms)}`}</span></li>`).join("");
+        f.revealed_ms == null ? (f.asked ? "You asked, but the person on the line didn't give it" : "You never asked, so you never got it") : `You got this at ${fmt(f.revealed_ms)}`}</span></li>`).join("");
     }
 
     if (pack) {

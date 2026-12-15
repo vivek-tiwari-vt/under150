@@ -28,7 +28,7 @@ def step(s: Scenario, state: CallerState, events: list[EventType],
          confident: bool = True) -> tuple[CallerState, list[Fact]]:
     """Apply one trainee turn. Returns the new state and the facts released THIS turn.
     Rules: a fact is released only by one of its revealed_by events; `repeat_needed` facts need the
-    second ask; panic drops by 1 on a clear, confident command (a hedged one calms nobody), rises by 1
+    second ask; panic drops by 1 on a clear, confident command (`calm_needs` in a row for a hard-to-calm curveball) (a hedged one calms nobody), rises by 1
     after 2 turns with no protocol event; compressing becomes True only when every event in
     compressions_require has been heard and the patient is on the floor (instructed_floor moves a patient off a bed;
     a moved patient's "position" fact is then never said: "he's on the bed" would be wrong)."""
@@ -38,7 +38,12 @@ def step(s: Scenario, state: CallerState, events: list[EventType],
     released: list[Fact] = []
     if EventType.INSTRUCTED_FLOOR in heard and st.patient_position is not None:
         st.patient_position = "floor"
+    cb = s.curveball
+    if cb and cb.kind == "bystander" and st.speaker == "caller" and cb.after_fact in state.revealed:
+        st.speaker, st.panic, st.quiet_turns, st.calm_streak = "bystander", cb.bystander.start_panic, 0, 0
     for f in s.facts:
+        if st.speaker == "bystander" and f.id not in cb.bystander_knows:   # the neighbor can't know her number
+            continue
         if f.id in st.revealed or not heard.intersection(f.revealed_by) or (f.id == "position" and moved(s, st)) \
                 or not set(f.after) <= state.revealed:   # "it came out" only after blows and thrusts were tried
             continue
@@ -46,8 +51,10 @@ def step(s: Scenario, state: CallerState, events: list[EventType],
         if st.asks[f.id] >= (2 if f.repeat_needed else 1):
             st.revealed.add(f.id)
             released.append(f)
-    if heard & CLEAR_COMMANDS and confident:
-        st.panic, st.quiet_turns = max(0, st.panic - 1), 0
+    calm = bool(heard & CLEAR_COMMANDS) and confident
+    st.calm_streak = st.calm_streak + 1 if calm else 0
+    if calm and st.calm_streak >= (cb.calm_needs if cb else 1):   # a hard-to-calm caller needs commands in a row
+        st.panic, st.quiet_turns, st.calm_streak = max(0, st.panic - 1), 0, 0
     elif heard:
         st.quiet_turns = 0
     else:

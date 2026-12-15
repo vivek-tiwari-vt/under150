@@ -30,11 +30,27 @@ HEDGES = re.compile(r"\b(maybe|i think|i guess|kind of|sort of|try to|if you can
 FALLBACK_LINES = ["I don't know, I don't know, please!", "Please, just tell me what to do!", "What? Say that again!"]
 
 
+def curveball_lines(s: Scenario) -> dict[str, str]:
+    """Fixed curveball copy (never LLM text). dead_line is a system line; the rest are the caller's.
+    No digits: the leak guard matches fact numbers as substrings."""
+    cb = s.curveball
+    if cb is None or cb.kind == "hard_to_calm":
+        return {}
+    if cb.kind == "dropped_call":
+        return {"dead_line": "The line is silent. The call has dropped.",
+                "reconnect_called_back": "Hello? Hello! It cut off, I'm here, I'm still here!",
+                "reconnect_redial": "Hello? It's me again, it cut off! Are you there?"}
+    return {"handover": f"Hello? This is {cb.bystander.name}, her {cb.bystander.relation}. "
+                        "She can't talk right now, she gave me the phone."}
+
+
 @dataclass
 class Action:
     kind: str                      # "speak" | "end"
     reason: str = ""               # for end: trainee_ended | break_character | max_duration
-    say: str | None = None         # fixed text to speak (break character), never LLM text
+    say: str | None = None         # fixed text to speak (break character, curveball line), never LLM text
+    opener: str | None = None      # fixed curveball line said before this turn's reply (the handover)
+    system: bool = False           # `say` is a system line (the dropped call), not the caller
     released_facts: list[str] = field(default_factory=list)
     panic: int | None = None
     compressing: bool = False
@@ -84,12 +100,40 @@ class CallSession:
             return self._end("break_character", t_ms, safety.BREAK_CHARACTER)
         if over := self.tick(t_ms):
             return over
+        lines, opener = curveball_lines(self.scenario), None
+        if dead := self._dead_line(t_ms):
+            if dead == "dead_line":   # talking to a dead line: nobody hears it, nothing is scored
+                return Action(kind="speak", say=lines[dead], system=True, panic=self.state.panic)
+            opener = lines[dead]      # the line is back: this turn is heard, after the caller's hello
+        speaker = self.state.speaker
         found = detect(text, t_ms, self._last_caller_turn())
         self.events.extend(found)
         self.state, released = step(self.scenario, self.state, [e.type for e in found],
                                     confident=not HEDGES.search(text))
-        return Action(kind="speak", released_facts=[f.text for f in released], panic=self.state.panic,
+        if self.state.speaker != speaker:
+            opener = lines["handover"]
+        return Action(kind="speak", released_facts=[f.text for f in released], panic=self.state.panic, opener=opener,
                       compressing=self.state.compressing, commanded=any(e.type in CLEAR_COMMANDS for e in found))
+
+    def _dead_line(self, t_ms: int) -> str | None:
+        """Dropped-call curveball: the turn after `after_fact` is out, the line drops. It stays dead until the
+        callback number is known (the call-taker calls back, next turn) or the caller redials `redial_ms` later."""
+        cb, st = self.scenario.curveball, self.state
+        if cb is None or cb.kind != "dropped_call" or st.line_back:
+            return None
+        if st.dropped_at is None:
+            if cb.after_fact not in st.revealed:
+                return None
+            self.state = st.model_copy(update={"dropped_at": t_ms})
+            return "dead_line"
+        if "callback" in st.revealed:
+            back = "reconnect_called_back"
+        elif t_ms - st.dropped_at >= cb.redial_ms:
+            back = "reconnect_redial"
+        else:
+            return "dead_line"
+        self.state = st.model_copy(update={"line_back": True})
+        return back
 
     def _last_caller_turn(self) -> str:
         """What the caller said (or was heard saying, if cut off) since the trainee's previous turn."""

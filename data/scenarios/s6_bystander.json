@@ -1,0 +1,92 @@
+{
+  "id": "s6_bystander",
+  "title": "The caller breaks down and a neighbor takes the phone",
+  "caller": {
+    "name": "Priya",
+    "relation": "daughter-in-law",
+    "voice_env": "CALLER_VOICE_ID",
+    "start_panic": 3
+  },
+  "patient": {
+    "relation": "father-in-law",
+    "age": 80,
+    "conscious": false,
+    "breathing": "agonal",
+    "position": "bed"
+  },
+  "facts": [
+    {
+      "id": "callback",
+      "text": "my cell",
+      "revealed_by": [
+        "asked_callback"
+      ]
+    },
+    {
+      "id": "street",
+      "text": "52 Harrow Mews",
+      "revealed_by": [
+        "asked_address"
+      ]
+    },
+    {
+      "id": "apartment",
+      "text": "apartment 4D",
+      "revealed_by": [
+        "asked_apartment"
+      ]
+    },
+    {
+      "id": "conscious",
+      "text": "He's not waking up",
+      "revealed_by": [
+        "asked_conscious"
+      ]
+    },
+    {
+      "id": "breathing",
+      "text": "He's making big slow gasps",
+      "revealed_by": [
+        "asked_breathing",
+        "asked_breathing_normally"
+      ]
+    },
+    {
+      "id": "position",
+      "text": "He's in bed",
+      "revealed_by": [
+        "instructed_hands",
+        "instructed_push",
+        "asked_position"
+      ]
+    }
+  ],
+  "traps": [
+    "agonal_breathing",
+    "patient_on_bed",
+    "missing_apartment"
+  ],
+  "compressions_require": [
+    "instructed_floor",
+    "instructed_hands",
+    "instructed_push"
+  ],
+  "curveball": {
+    "kind": "bystander",
+    "after_fact": "street",
+    "bystander": {
+      "name": "Ray",
+      "relation": "neighbor",
+      "voice_env": "CALLER_VOICE_ID",
+      "start_panic": 1
+    },
+    "bystander_knows": [
+      "apartment",
+      "conscious",
+      "breathing",
+      "position"
+    ]
+  },
+  "synthetic": true,
+  "content_note": "Fictional people and address. No real patient data."
+}

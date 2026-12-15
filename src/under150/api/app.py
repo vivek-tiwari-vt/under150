@@ -222,7 +222,7 @@ async def relay(ws: WebSocket) -> None:
         if row is not None:
             call_id, scenario_id = row["id"], row["scenario_id"]
         else:   # no /twiml/voice row (a test call, a restart): store it now
-            scenario_id = param if param in SCENARIO_IDS else DEFAULT_ROTATION[0]
+            scenario_id = param if param in PHONE_IDS else DEFAULT_ROTATION[0]
             kind = setup.customParameters.get("call_kind", "dial_in")
             call_id = repo.create_call(conn, scenario_id, kind if kind in CALL_KINDS else "dial_in", None, setup.callSid or None)
         s = load_scenario(scenario_id)
@@ -336,6 +336,7 @@ SIM_BADGE = "Simulator, not a phone call"
 MAX_TURN_CHARS = 500
 MAX_HEARD_CHARS = 2000   # a caller turn (filler plus line) is far shorter
 SCENARIO_IDS = frozenset(f.stem for f in SCENARIOS.glob("*.json"))
+PHONE_IDS = frozenset(i for i in SCENARIO_IDS if not load_scenario(i).curveball)   # curveballs: simulator only (D22)
 
 
 def _bad(msg: str, status: int = 400) -> JSONResponse:
@@ -437,6 +438,10 @@ async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None
                "clock": iv.model_dump(), "panic": ses.state.panic, "compressing": ses.state.compressing,
                "released": [{"id": f.id, "label": f.text} for f in ses.scenario.facts
                             if f.text in a.released_facts]}
+        if ses.state.speaker == "bystander":   # curveball: someone else holds the phone now
+            first["caller_name"] = ses.scenario.curveball.bystander.name
+        if a.system:
+            first["system_line"] = True   # the `say` frames are a system line (the dropped call), not the caller
         if call.drill:
             first["drill_done"] = any(e.type in achieves(call.drill["moment"].target) for e in ses.events[before:])
         yield first
@@ -525,8 +530,11 @@ async def report(call_id: str):
         return JSONResponse({"error": "no such report"}, status_code=404)
     r = repo.load_report(conn, call_id)
     s = load_scenario(r["scenario_id"])
-    when = reveal_times(s, [e for e in repo.load_events(conn, call_id) if e.detector.value != "llm"])
-    r["facts"] = [{"id": f.id, "text": f.text, "revealed_ms": when[f.id]} for f in s.facts]
+    scored = [e for e in repo.load_events(conn, call_id) if e.detector.value != "llm"]
+    when = reveal_times(s, scored)
+    heard = {e.type for e in scored}   # asked but not given: a second ask needed, or the neighbor couldn't know
+    r["facts"] = [{"id": f.id, "text": f.text, "revealed_ms": when[f.id], "asked": bool(heard & set(f.revealed_by))}
+                  for f in s.facts]
     drill = repo.get_drill(conn, call_id)
     if drill is not None:
         start = drill["cue_t_ms"] if drill["cue_t_ms"] is not None else -1

@@ -26,7 +26,7 @@ from openai import AsyncOpenAI
 
 from under150.config import Settings
 from under150.domain.caller_script import filler, scripted_line
-from under150.domain.models import Speaker
+from under150.domain.models import Speaker, Utterance
 from under150.domain.session import Action, CallSession
 
 log = logging.getLogger("under150.caller")
@@ -53,6 +53,10 @@ def system_prompt(session: CallSession, new_facts: list[str] = ()) -> str:
     who = f"You are {s.caller.name}, a frightened {s.caller.relation} calling the emergency line"
     if s.patient:
         who += f" about your {s.patient.relation}"
+    if st.speaker == "bystander":   # curveball: a neighbor took the phone from the caller
+        b = s.curveball.bystander
+        who = (f"You are {b.name}, a {b.relation}. You just took the phone from {s.caller.name}, "
+               "who is too upset to talk. You are shaken but steadier than her")
     known = session.known_facts()
     lines = [
         who + ". This is a fictional practice call for an emergency call-taker in training.",
@@ -113,9 +117,14 @@ async def caller_reply(session: CallSession, action: Action, t_ms: int, settings
     """Yield what the caller says this turn: filler, then guarded sentences (or the scripted line).
     The whole spoken turn is stored as one caller line, so an interrupt maps onto it.
     `tokens` replaces the live stream (tests and the simulator's offline mode)."""
+    if action.say:   # fixed curveball copy (the dropped line, never LLM text): the whole turn
+        yield action.say
+        session.transcript.append(Utterance(speaker=Speaker.SYSTEM if action.system else Speaker.CALLER,
+                                            t_ms=t_ms, text=action.say))
+        return
     started, hits_before = time.perf_counter(), len(session.guard_log)
     rng, panic = session.rng(), action.panic or 0
-    said: list[str] = [filler(panic, rng)]
+    said: list[str] = [action.opener or filler(panic, rng)]   # a handover or "line's back" opens the turn
     live = tokens is not None or bool(settings.llm_api_key and settings.caller_model_id)
     outcome = "llm" if live else "scripted"
     try:
