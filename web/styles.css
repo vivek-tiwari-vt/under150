@@ -70,6 +70,7 @@ label { display: block; font-size: .875rem; color: var(--muted); margin-bottom: 
 input, select, textarea { width: 100%; min-height: 44px; padding: 10px 12px; background: var(--bg); color: var(--text);
   border: 1px solid var(--line); border-radius: var(--r-sm); font: 1rem var(--sans); }
 input:focus, select:focus, textarea:focus { border-color: var(--focus); outline: none; }
+::placeholder { color: var(--muted); opacity: 1; }   /* the browser default grey is 4.1:1 here; hints like the opening line must read at AA */
 textarea { resize: vertical; }
 input[type=file] { padding: 8px; }
 input[type=file]::file-selector-button { margin-right: 12px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: 600 .875rem var(--sans); cursor: pointer; }
