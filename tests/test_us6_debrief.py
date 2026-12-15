@@ -1,3 +1,4 @@
+import pytest
 """US6: the debrief quotes the protocol line and the call moment for every item (Law 1)."""
 from under150.domain.clock import compute_intervals
 from under150.domain.debrief import build_feedback, voice_debrief
@@ -98,8 +99,22 @@ def test_pack_checklist_lists_met_steps_with_the_call_moment(make_event):
 def test_voice_debrief_says_a_missed_time_plainly():
     from under150.domain.models import Intervals
     text = voice_debrief(Intervals(), [])
-    assert "Recognition not reached, practice target 1:30." in text and "Required instructions not completed, practice target 2:30." in text
+    assert "You didn't recognize the arrest. The practice line is 1:30." in text
+    assert "The instructions weren't all given. The practice line is 2:30." in text
     assert " at not reached" not in text
+
+
+@pytest.mark.parametrize("rec, comp, said", [
+    (54_000, 140_000, ["You recognized the arrest at 0:54, 36 seconds inside the 1:30 practice line.",
+                       "All the instructions were in by 2:20, 10 seconds inside the 2:30 practice line."]),
+    (91_000, 151_000, ["You recognized the arrest at 1:31, 1 second past the 1:30 practice line.",
+                       "All the instructions were in by 2:31, 1 second past the 2:30 practice line."]),
+    (90_000, 150_000, ["You recognized the arrest at 1:30, right on the 1:30 practice line."])])
+def test_voice_debrief_reads_like_a_trainer(rec, comp, said):
+    from under150.domain.models import Intervals
+    text = voice_debrief(Intervals(recognition_ms=rec, first_compression_ms=comp), [])
+    assert text.startswith("Scenario over. You recognized") and all(s in text for s in said)
+    assert "practice target" not in text and "Required instructions complete at" not in text
 
 
 def test_instruction_completion_ignores_earlier_push_and_later_count_prompt(s1, card, make_event):
@@ -110,7 +125,7 @@ def test_instruction_completion_ignores_earlier_push_and_later_count_prompt(s1, 
     iv = compute_intervals(events, s1.compressions_require)
     feedback = build_feedback(s1, events, iv, card)
     assert iv.first_compression_ms == 147_000
-    assert "Required instructions complete at 2:27" in voice_debrief(iv, feedback)
+    assert "All the instructions were in by 2:27, 3 seconds inside" in voice_debrief(iv, feedback)
     assert any("Recognition inferred from an instruction at 2:10" in f.message for f in feedback)
     assert any("Required instructions complete at 2:27" in f.message for f in feedback)
     assert "2:32" not in voice_debrief(iv, feedback)
@@ -123,5 +138,5 @@ def test_missing_instruction_is_not_observed_compression(s1, card, make_event):
     feedback = build_feedback(s1, events, iv, card)
     assert iv.first_compression_ms is None
     spoken = voice_debrief(iv, feedback)
-    assert "Required instructions not completed" in spoken
+    assert "The instructions weren't all given." in spoken
     assert "Compressions never started" not in spoken

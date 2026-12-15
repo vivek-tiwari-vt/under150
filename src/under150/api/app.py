@@ -26,7 +26,7 @@ from under150.adapters.twilio.access_token import voice_token
 from under150.adapters.twilio.voice import TwilioVoice
 from under150.domain.citations import apply_mapping, suggest_mapping
 from under150.domain.clock import compute_intervals
-from under150.domain.debrief import NOT_SCORED, _line, tagged_feedback, uncited, voice_debrief
+from under150.domain.debrief import END_CUE, NOT_SCORED, _line, tagged_feedback, uncited, voice_debrief
 from under150.domain.drill import Moment, achieves, drill_feedback, pick_moment, replay, upto
 from under150.domain.identity import trainee_id
 from under150.domain.models import CallType, EventType, FeedbackItem, Intervals, Scenario, Speaker, Utterance
@@ -564,7 +564,9 @@ async def sim_end(payload: dict):
             return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None, "uncited": []}
         gaps: list[str] = []
         debrief = close_call(conn, cid, ses.ended, call.card_id, gaps)
-    return {"badge": SIM_BADGE, "report_id": cid, "reason": ses.ended, "debrief": debrief, "uncited": gaps}
+    # the page leads with its own "You hung up at 2:30." line, so it skips the phone's spoken end marker
+    return {"badge": SIM_BADGE, "report_id": cid, "reason": ses.ended, "debrief": debrief.removeprefix(END_CUE),
+            "uncited": gaps}
 
 
 @app.get("/api/report/{call_id}")

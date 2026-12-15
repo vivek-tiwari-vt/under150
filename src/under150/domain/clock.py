@@ -33,6 +33,11 @@ def compute_intervals(events: list[ProtocolEvent], compressions_require: list[Ev
     return Intervals(recognition_ms=recognition, first_compression_ms=max(firsts) if firsts else None)
 
 
+def seconds(n: int) -> str:
+    """3 -> '3 seconds', 1 -> '1 second'."""
+    return f"{n} second{'' if n == 1 else 's'}"
+
+
 def fmt_mmss(ms: int | None) -> str:
     """90_000 -> '1:30'. None -> 'not reached'."""
     if ms is None:

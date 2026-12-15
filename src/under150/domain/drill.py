@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from under150.domain.clock import RECOGNITION_SIGNALS, fmt_mmss
+from under150.domain.clock import RECOGNITION_SIGNALS, fmt_mmss, seconds
 from under150.domain.debrief import CARDIAC_REQUIRED, MISSED_SAY, _first, _item
 from under150.domain.models import (
     COMPRESSION_TARGET_MS, RECOGNITION_TARGET_MS, CallType, EventType as E, FeedbackItem, Intervals, ProtocolEvent,
@@ -114,8 +114,7 @@ def upto(transcript: list[Utterance], cue_t_ms: int | None) -> list[Utterance]:
 
 
 def _after_cue(ms: int) -> str:
-    s = ms // 1000
-    return "under a second after the cue" if s == 0 else f"{s} second{'' if s == 1 else 's'} after the cue"
+    return "under a second after the cue" if ms < 1000 else f"{seconds(ms // 1000)} after the cue"
 
 
 def drill_feedback(s: Scenario, m: Moment, drill_events: list[ProtocolEvent],

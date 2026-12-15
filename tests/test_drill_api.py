@@ -149,3 +149,12 @@ async def _call_s5(c, turns):
         assert (await c.post("/api/sim/turn", json={"session_id": sid, "text": text, "t_ms": t})).status_code == 200
     await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 120_000})
     return sid
+
+
+async def test_the_simulator_end_message_skips_the_phone_line_cue():
+    """The page leads with "You hung up at 2:30."; the phone's spoken "Scenario over." would repeat it."""
+    async with _client() as c:
+        sid = (await c.post("/api/sim/start", json={"scenario_id": "s1_gasping_bed"})).json()["session_id"]
+        await c.post("/api/sim/turn", json={"session_id": sid, "text": "What's the address?", "t_ms": 2000})
+        d = (await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 5000})).json()
+    assert d["debrief"].startswith("You didn't recognize the arrest.") and "Scenario over" not in d["debrief"]

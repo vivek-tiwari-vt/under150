@@ -6,7 +6,7 @@ import re
 from collections.abc import Callable
 
 from under150.domain.citations import NO_MATCHING_LINE
-from under150.domain.clock import RECOGNITION_SIGNALS, fmt_mmss
+from under150.domain.clock import RECOGNITION_SIGNALS, fmt_mmss, seconds
 from under150.domain.models import (
     COMPRESSION_TARGET_MS, RECOGNITION_TARGET_MS, CallType, Detector, EventType, FeedbackItem, Intervals,
     ProtocolEvent, ProtocolLine, Scenario,
@@ -252,19 +252,26 @@ def uncited(scenario: Scenario, events: list[ProtocolEvent], intervals: Interval
 
 
 # A call that failed or where the line heard nothing: not scored, so no misses and nothing for trainee memory
-NOT_SCORED = f"Scenario over. This call did not complete, so nothing was scored. {NOT_A_PROTOCOL}"
+END_CUE = "Scenario over. "   # the phone line's spoken end marker; the simulator page has its own (api/app.py)
+NOT_SCORED = f"{END_CUE}This call did not complete, so nothing was scored. {NOT_A_PROTOCOL}"
+
+
+def _against(ms: int, line_ms: int) -> str:
+    """'20 seconds past the 1:30 practice line', '1 second inside...', 'right on...'. Whole seconds, like the clock."""
+    gap, line = ms // 1000 - line_ms // 1000, f"the {fmt_mmss(line_ms)} practice line"
+    return f"right on {line}" if gap == 0 else f"{seconds(abs(gap))} {'past' if gap > 0 else 'inside'} {line}"
 
 
 def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: bool = True, uncited: int = 0) -> str:
     """Short spoken scorecard read in the neutral system voice after the scenario ends.
     Two times, at most two misses, then NOT_A_PROTOCOL. Under 25 seconds spoken (under 70 words)."""
-    parts = ["Scenario over."]
+    parts = [END_CUE.strip()]
     if timed:
-        rec = intervals.recognition_ms
-        comp = intervals.first_compression_ms
-        parts.append(f"Recognition {'not reached' if rec is None else 'at ' + fmt_mmss(rec)}, practice target 1:30.")
-        status = "not completed" if comp is None else "complete at " + fmt_mmss(comp)
-        parts.append(f"Required instructions {status}, practice target 2:30.")
+        rec, comp = intervals.recognition_ms, intervals.first_compression_ms
+        parts.append("You didn't recognize the arrest. The practice line is 1:30." if rec is None
+                     else f"You recognized the arrest at {fmt_mmss(rec)}, {_against(rec, 90_000)}.")
+        parts.append("The instructions weren't all given. The practice line is 2:30." if comp is None
+                     else f"All the instructions were in by {fmt_mmss(comp)}, {_against(comp, 150_000)}.")
     misses = [f.message for f in feedback if f.kind == "missed"][:2]
     tail = [NOT_A_PROTOCOL]
     if uncited:   # an uploaded card without a confirmed line for some notes (D5)
