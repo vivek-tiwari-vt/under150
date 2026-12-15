@@ -5,9 +5,9 @@ Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC. Built on Twilio C
 
 **What it is:** a practice line for new 911 call-takers. The trainee answers a call from a frightened AI caller and works it like a real one: get the address, ask the right questions, give instructions. Each caller holds back key facts (an apartment number, that the "breathing" is really gasping) and only says them when the trainee asks the right question. When the call ends, deterministic code, not the AI, scores the call and quotes the guideline line behind every comment.
 
-**Practice library: 16 synthetic calls across 6 call types.** Three of them are cardiac calls with a scripted curveball (simulator only, D22).
+**Practice library: 16 synthetic calls across 6 call types** (`ls data/scenarios/*.json | wc -l`). Three of them are cardiac calls with a scripted curveball (simulator only, D22).
 
-| Call type | Practice calls | What the trainee is practising |
+| Call type | Practice calls | What the trainee practices |
 |---|---|---|
 | Cardiac arrest (scored core) | Gasping father on a bed; caller alone on a speakerphone; neighbor who insists "he's breathing". Curveballs: a wife who won't calm down, a call that drops mid-question, a neighbor who takes the phone | Practice lines: recognition under 90 s and detection of all required instructions under 150 s (inspired by AHA T-CPR system goals) |
 | Choking | Coworker gone quiet at a diner; mother who coughs, then goes silent | Tell a mild obstruction from a severe one; re-check when things change |
@@ -61,7 +61,7 @@ Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account wi
 | `docs/HACKATHON_GUIDE.md` | Dates (Chicago + PT), credits step by step, costs, prizes and odds, judging, checklist, gotchas, corrected facts |
 | `docs/PRD.md`, `GLOSSARY.md`, `FEATURE_MAP.md` | Problem, evidence, US1 to US13, non-goals, metrics; terms to code names; features to scores |
 | `docs/ARCHITECTURE.md`, `API_CONTRACT.md` | Mermaid diagrams, components, failure modes, trust pyramid; every route and WebSocket frame |
-| `docs/ROADMAP.md`, `DECISIONS.md`, `EVALS.md`, `RISKS.md` | Phases with executable acceptance; D1 to D25 with measured numbers; release bar; risks |
+| `docs/ROADMAP.md`, `DECISIONS.md`, `EVALS.md`, `RISKS.md` | Phases with executable acceptance; D1 to D26 with measured numbers; release bar; risks |
 | `docs/SPONSOR_TECH.md` | Every Twilio fact marked verified, cited or unverified, with code snippets |
 | `docs/DEMO_SCRIPT.md`, `docs/presentation/` | Timed demo, 10-slide deck (built and validated), slides with notes, video shot list, write-up draft |
 | `data/` | `protocol_card.csv` (cardiac card, L1 to L12), `cards/` (5 scenario-pack cards: choking, stroke, overdose, structure fire, domestic violence, each line with its source), `qa_forms.csv` (APCO/NENA sample-form items and weights), 16 synthetic scenarios |
@@ -72,7 +72,7 @@ Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account wi
 | `scripts/rescore_evals.py` | Re-score audit over every scripted call, exits 1 on any difference |
 | `scripts/harness/run_harness.py` | Offline harness: 30 scripted calls (`evals/harness_scripts.jsonl`) through the simulator engine, writes `docs/HARNESS.md` |
 | `src/under150/` | `domain/` (pure: detector, clock, scenario state machine, session, debrief, citations, safety guards), `adapters/` (Twilio, LLM caller), `store/` (SQLite), `api/` (FastAPI routes, simulator). The ConversationRelay socket (`/ws/relay`) is built and tested offline; no live call yet |
-| `web/` | Landing page with Ring me, the practice call (simulator, and a real call from the browser with the Voice JavaScript SDK, not yet tried live), the report page, the drill page, the trainer view |
+| `web/` | Landing page with Ring me, the practice call (simulator, and a real call from the browser with the Voice JavaScript SDK, not yet tried live), the report page, the drill page, the card upload (with a fictional example card), the trainer view (with a preview for visitors without a code) |
 | `tests/` | One file per user story plus the safety, detector-pack, store and API tests |
 
 ## Eval numbers
@@ -80,14 +80,14 @@ Run them yourself; each line is the command and what it printed on Dec 15, 2026 
 
 | Command | Result |
 |---|---|
-| `uv run pytest -q` | 449 passed |
+| `uv run pytest -q` | 470 passed |
 | `uv run python scripts/run_evals.py --engine src` | **PASS**: 88 calls, 419 trainee turns, recall 0.998, precision 0.988, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
-| `uv run python scripts/harness/run_harness.py` (table in `docs/HARNESS.md`) | **PASS**, fitted (first blind run FAILED, D18): 30 scripted calls, 318 turns through the simulator engine, recall 1.0, precision 0.996, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s; cardiac recognition in 1:30 on 5 of 12 (good 4 of 4, slow 1 of 4, missed 0 of 4); median engine turn 0.5 ms. Typed scripts, not phone calls: no speech-to-text, LLM or voice |
+| `uv run python scripts/harness/run_harness.py` (table in `docs/HARNESS.md`) | **PASS**, fitted (first blind run FAILED, D18): 30 scripted calls, 318 turns through the simulator engine, recall 1.0, precision 0.977, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s; cardiac recognition in 1:30 on 5 of 12 (good 4 of 4, slow 1 of 4, missed 0 of 4); median engine turn 0.5 ms. Typed scripts, not phone calls: no speech-to-text, LLM or voice |
 | `uv run python scripts/rescore_evals.py` | 123 of 123 scripted calls (88 seed, 30 harness, 5 curveball) placed through the simulator re-score identically: same events, same rule ids, same clock |
 | `uv run python scripts/harness/run_harness.py --live --case s1-good` | Not run yet (TBD): one real call from a second Twilio number (`HARNESS_FROM_NUMBER`) to the line, then its report scored. `--dry-run` prints the plan without credentials; missing settings exit 2 |
-| `uv run python scripts/run_evals.py --engine spike` | **PASS** on the 16 cardiac calls the old bench strategies were built for (pack calls and calls with caller lines skipped) |
+| `uv run python scripts/run_evals.py --engine spike` | **PASS**: 17 calls, 147 turns, recall 0.978, precision 1.0 on the calls the old bench strategies were built for (61 pack calls and 10 calls with caller lines skipped) |
 
-The seed set is fitted: its blind-set turns were added after the rules were fixed against them, so 1.0 is a floor check, not proof. The honest numbers are the first runs on blind sets nobody tuned against, logged in `docs/DECISIONS.md` D17. On the last one the rules missed the bar, which is why pack checklists stay unscored. The harness scripts (set D, labels not adjudicated) failed their first run on one lost first-compression time and one wrong callback tick on an overdose call, and are fitted now (D18). The real test is 30 harness calls placed from a second phone (#19's phone part, not run: no Twilio keys yet).
+The seed set is fitted: its blind-set turns were added after the rules were fixed against them, so 1.0 is a floor check, not proof. The numbers that count are the first runs on blind sets nobody tuned against, logged in `docs/DECISIONS.md` D17. On the last one the rules missed the bar, which is why pack checklists stay unscored. The harness scripts (set D, labels not adjudicated) failed their first run on one lost first-compression time and one wrong callback tick on an overdose call, and are fitted now (D18). The real test is 30 harness calls placed from a second phone (#19's phone part, not run: no Twilio keys yet).
 
 **Not measured:** real ConversationRelay latency, STT accuracy on trainee speech, LLM time to first token.
 
