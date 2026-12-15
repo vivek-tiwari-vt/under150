@@ -365,13 +365,21 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
     return found
 
 
-def detect(text: str, t_ms: int, caller: str = "") -> list[ProtocolEvent]:
+WHERE_IS_HE = re.compile(r"\bwhere('s| is) (he|she)\b", re.I)
+
+
+def detect(text: str, t_ms: int, caller: str = "", call_type: str | None = None) -> list[ProtocolEvent]:
     """All protocol events in one trainee utterance, each with detector=RULE and the rule_id.
     `caller`: what the caller said just before, so an echo-back of it earns no ask or checklist credit.
-    The evidence is the trainee's original words, not the spelling-fixed text."""
+    `call_type`: on a cardiac call "where is he right now?" asks where the patient lies (asked_position,
+    unscored), not where a suspect is. The evidence is the trainee's original words, not the spelling-fixed text."""
     if not text.strip():
         return []
+    found = _match(_stt_fix(text), _stt_fix(caller))
+    if call_type == "cardiac_arrest" and found.get(E.ASKED_SUSPECT_LOCATION) and WHERE_IS_HE.search(text):
+        del found[E.ASKED_SUSPECT_LOCATION]
+        found[E.ASKED_POSITION] = "where_patient"
     return [
         ProtocolEvent(type=ev, t_ms=t_ms, utterance=text, detector=Detector.RULE, rule_id=rid)
-        for ev, rid in sorted(_match(_stt_fix(text), _stt_fix(caller)).items())
+        for ev, rid in sorted(found.items())
     ]

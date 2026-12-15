@@ -38,7 +38,9 @@ def main() -> int:
     if a.engine == "src":
         from under150.domain.detector import detect
 
-        spike_detector.STRATEGIES["src"] = lambda text, caller="": {e.type for e in detect(text, 0, caller)}
+        spike_detector.STRATEGIES["src"] = lambda text, caller="", ct=None: {
+            e.type for e in detect(text, 0, caller, ct)
+        }
         name = "src"
     else:
         name = "hybrid"

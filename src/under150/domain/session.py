@@ -10,7 +10,7 @@ Interface for the API / simulator:
 - accept_caller_line(line, t_ms) -> str: guard + store one caller line (a fallback replaces a bad one).
   Store the whole spoken turn as ONE line so on_interrupt's heard_text maps onto it.
 - on_interrupt(heard, t_ms), on_dtmf(digit, t_ms), tick(t_ms) for the max call length.
-- guard_log: list of {"t_ms", "reason" (medical_advice | role_claim | leak | jargon), "text"} for tmp/guard.log.
+- guard_log: list of {"t_ms", "reason" (medical_advice | role_claim | leak | jargon | repeat), "text"} for tmp/guard.log.
 - seed: set per call (the call id) so scripted lines vary between calls; rng() is seeded per turn.
 """
 
@@ -128,7 +128,7 @@ class CallSession:
                 return Action(kind="speak", say=lines[dead], system=True, panic=self.state.panic)
             opener = lines[dead]  # the line is back: this turn is heard, after the caller's hello
         speaker = self.state.speaker
-        found = detect(text, t_ms, self._last_caller_turn())
+        found = detect(text, t_ms, self._last_caller_turn(), self.scenario.call_type.value)
         self.events.extend(found)
         self.state, released = step(
             self.scenario,
@@ -136,6 +136,7 @@ class CallSession:
             [e.type for e in found],
             confident=not HEDGES.search(text),
             reassured=bool(REASSURE.search(text)),
+            t_ms=t_ms,
         )
         if self.state.speaker != speaker:
             opener = lines["handover"]

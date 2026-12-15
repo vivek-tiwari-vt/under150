@@ -210,6 +210,10 @@ class Fact(BaseModel):
     revealed_by: list[EventType] = Field(min_length=1)
     repeat_needed: bool = False
     after: list[str] = Field(default_factory=list, description="Fact ids that must be out on an EARLIER turn first")
+    # Time-driven: she says it herself on her first turn at or past this call time, unless a fact in
+    # volunteer_unless is out (a choke that is cleared does not get worse). Releases a fact, never an event.
+    volunteer_at_ms: int | None = Field(default=None, ge=0)
+    volunteer_unless: list[str] = Field(default_factory=list)
 
 
 class Patient(BaseModel):
