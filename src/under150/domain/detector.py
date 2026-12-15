@@ -35,7 +35,8 @@ R = {
     "recog": re.compile(r"\bnot (breathing normally|normal breathing)\b|\b(isn't|aren't|is not|are not|that's not|thats not|not) normal breathing\b"
                         r"|\bcardiac arrest\b|\bheart (has )?stopped\b|\btreat it as not breathing\b"
                         r"|\b(start|starting|begin|do|doing) (cpr|chest compressions|compressions)\b|\b(how to do|through|start) cpr\b"),
-    "floor": re.compile(r"\b(get|pull|put|move|lay|lower|drag|slide)\b.{0,30}\b(floor|ground)\b|\b(be|onto|to) (on )?the (floor|ground)\b|\b(need|want) (him|her|them) (down )?on the (floor|ground)\b"
+    "floor": re.compile(r"\b(get|pull|move|drag|slide|lift) (him|her|them) off the \w+\b.{0,40}\b(floor|ground)\b|"
+                        r"\b(get|pull|put|move|lay|lower|drag|slide)\b.{0,30}\b(floor|ground)\b|\b(be|onto|to) (on )?the (floor|ground)\b|\b(need|want) (him|her|them) (down )?on the (floor|ground)\b"
                        r"|\b(get|pull|put|lay|roll)\b.{0,15}\bflat on (his|her|their) back\b"),
     "hands": re.compile(r"\b(center|centre|middle) of (the |his |her |their )?chest\b|\bhands? on (his|her|their|the) chest\b|\bother hand on top\b"),
     "push": re.compile(r"\b(push|press|pump)(ing)?\b(\s+\w+){0,3}?\s+(hard|fast|down)\b|\bpush hard\b|\bkeep (pushing|pressing)\b"),
