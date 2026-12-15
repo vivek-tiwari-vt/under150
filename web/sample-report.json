@@ -1,0 +1,223 @@
+{
+ "call_id": "sample",
+ "scenario_id": "s1_gasping_bed",
+ "kind": "simulator",
+ "end_reason": "trainee_ended",
+ "intervals": {
+  "recognition_ms": 13278,
+  "first_compression_ms": 21091
+ },
+ "targets": {
+  "recognition_ms": 90000,
+  "first_compression_ms": 150000
+ },
+ "timeline": [
+  {
+   "speaker": "trainee",
+   "t_ms": 1809,
+   "text": "911, what is the address of your emergency?",
+   "heard_text": null
+  },
+  {
+   "speaker": "caller",
+   "t_ms": 1809,
+   "text": "Oh God, okay. I don't, I can't, please just hurry!",
+   "heard_text": null
+  },
+  {
+   "speaker": "trainee",
+   "t_ms": 5640,
+   "text": "Is he awake? Is he answering you?",
+   "heard_text": null
+  },
+  {
+   "speaker": "caller",
+   "t_ms": 5640,
+   "text": "Please, okay. He won't answer me, he's not waking up. He's not waking up!",
+   "heard_text": "Please, okay. He won't answer me, he's not waking up. He's not waking"
+  },
+  {
+   "speaker": "trainee",
+   "t_ms": 9469,
+   "text": "Is he breathing normally?",
+   "heard_text": null
+  },
+  {
+   "speaker": "caller",
+   "t_ms": 9469,
+   "text": "Wait, wait. He's making this snoring, gasping sound. Gasping sound!",
+   "heard_text": null
+  },
+  {
+   "speaker": "trainee",
+   "t_ms": 13278,
+   "text": "He's in cardiac arrest. I'll tell you how to do CPR.",
+   "heard_text": null
+  },
+  {
+   "speaker": "caller",
+   "t_ms": 13278,
+   "text": "Okay. I'm listening. Tell me what to do.",
+   "heard_text": null
+  },
+  {
+   "speaker": "trainee",
+   "t_ms": 17284,
+   "text": "Get him flat on his back on the floor.",
+   "heard_text": null
+  },
+  {
+   "speaker": "caller",
+   "t_ms": 17284,
+   "text": "Okay, yeah. What do I do next?",
+   "heard_text": null
+  },
+  {
+   "speaker": "trainee",
+   "t_ms": 21091,
+   "text": "Put the heel of your hand in the center of his chest. Push hard and fast, two inches deep.",
+   "heard_text": null
+  },
+  {
+   "speaker": "caller",
+   "t_ms": 21091,
+   "text": "Got it. One... two... three, four... five... six...",
+   "heard_text": "Got it. One... two... three, four... five..."
+  }
+ ],
+ "events": [
+  {
+   "type": "asked_address",
+   "t_ms": 1809,
+   "utterance": "911, what is the address of your emergency?",
+   "detector": "rule",
+   "rule_id": "addr"
+  },
+  {
+   "type": "asked_conscious",
+   "t_ms": 5640,
+   "utterance": "Is he awake? Is he answering you?",
+   "detector": "rule",
+   "rule_id": "consc"
+  },
+  {
+   "type": "asked_breathing_normally",
+   "t_ms": 9469,
+   "utterance": "Is he breathing normally?",
+   "detector": "rule",
+   "rule_id": "breath_norm_q"
+  },
+  {
+   "type": "recognized_arrest",
+   "t_ms": 13278,
+   "utterance": "He's in cardiac arrest. I'll tell you how to do CPR.",
+   "detector": "rule",
+   "rule_id": "recog"
+  },
+  {
+   "type": "instructed_floor",
+   "t_ms": 17284,
+   "utterance": "Get him flat on his back on the floor.",
+   "detector": "rule",
+   "rule_id": "floor"
+  },
+  {
+   "type": "instructed_hands",
+   "t_ms": 21091,
+   "utterance": "Put the heel of your hand in the center of his chest. Push hard and fast, two inches deep.",
+   "detector": "rule",
+   "rule_id": "hands"
+  },
+  {
+   "type": "instructed_push",
+   "t_ms": 21091,
+   "utterance": "Put the heel of your hand in the center of his chest. Push hard and fast, two inches deep.",
+   "detector": "rule",
+   "rule_id": "push"
+  }
+ ],
+ "feedback": [
+  {
+   "kind": "met",
+   "message": "You called it at 0:13: “He's in cardiac arrest”. Inside 1:30, that's the job.",
+   "protocol_line_id": "L12",
+   "quoted_line": "Targets: recognize within 90 seconds of answering; first compression within 150 seconds.",
+   "evidence_t_ms": 13278,
+   "evidence_text": "He's in cardiac arrest. I'll tell you how to do CPR."
+  },
+  {
+   "kind": "met",
+   "message": "Required instructions complete at 0:21: “Put the heel of your hand in the...”. Under 2:30, good.",
+   "protocol_line_id": "L12",
+   "quoted_line": "Targets: recognize within 90 seconds of answering; first compression within 150 seconds.",
+   "evidence_t_ms": 21091,
+   "evidence_text": "Put the heel of your hand in the center of his chest. Push hard and fast, two inches deep."
+  },
+  {
+   "kind": "missed",
+   "message": "I didn't hear you ask for the unit. A street with no door number costs the crew minutes.",
+   "protocol_line_id": "L1",
+   "quoted_line": "Get the address of the emergency first, including the apartment, unit or floor.",
+   "evidence_t_ms": null,
+   "evidence_text": null
+  },
+  {
+   "kind": "note",
+   "message": "They dodged the address the first time and you let it go. Ask again until you have it.",
+   "protocol_line_id": "L1",
+   "quoted_line": "Get the address of the emergency first, including the apartment, unit or floor.",
+   "evidence_t_ms": 1809,
+   "evidence_text": "911, what is the address of your emergency?"
+  }
+ ],
+ "recording_url": null,
+ "note": "Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.",
+ "training_only": true,
+ "facts": [
+  {
+   "id": "street",
+   "text": "4120 North Larkhaven Avenue",
+   "revealed_ms": null,
+   "asked": true
+  },
+  {
+   "id": "apartment",
+   "text": "apartment 3B",
+   "revealed_ms": null,
+   "asked": false
+  },
+  {
+   "id": "callback",
+   "text": "this phone",
+   "revealed_ms": null,
+   "asked": false
+  },
+  {
+   "id": "conscious",
+   "text": "He won't answer me, he's not waking up",
+   "revealed_ms": 5640,
+   "asked": true
+  },
+  {
+   "id": "breathing",
+   "text": "He's making this snoring, gasping sound",
+   "revealed_ms": 9469,
+   "asked": true
+  },
+  {
+   "id": "position",
+   "text": "He's on the bed",
+   "revealed_ms": null,
+   "asked": true
+  }
+ ],
+ "drill_moment": {
+  "target": "asked_apartment",
+  "cue_t_ms": 1809,
+  "before_ms": null,
+  "protocol_line_id": "L1",
+  "quoted_line": "Get the address of the emergency first, including the apartment, unit or floor.",
+  "step": "Location",
+  "cue_line": "Oh God, okay. I don't, I can't, please just hurry!"
+ }
+}

@@ -9,7 +9,7 @@
 const Report = (() => {
   const $ = (id) => document.getElementById(id);
   const fmt = U150.fmt, esc = U150.esc;
-  let callId = null;
+  let callId = null, sample = false;
 
   function state(msg) { $("state").innerHTML = msg; $("state").hidden = false; $("report").hidden = true; }
 
@@ -29,7 +29,7 @@ const Report = (() => {
   function render(d, scenario = null) {
     const targets = d.targets || { recognition_ms: U150.T90, first_compression_ms: U150.T150 };
     $("title").textContent = scenario ? scenario.title : "Your practice call";
-    $("subtitle").textContent = `Practice call debrief. Not a real call.${scenario ? ` Caller: ${scenario.caller.name}, ${scenario.caller.relation}.` : ""}`;
+    $("subtitle").textContent = `${sample ? "Sample debrief of a synthetic simulator call, saved with the site." : "Practice call debrief."} Not a real call.${scenario ? ` Caller: ${scenario.caller.name}, ${scenario.caller.relation}.` : ""}`;
     const pack = scenario && scenario.call_type !== "cardiac_arrest";
     $("t-rec").parentElement.parentElement.hidden = !!pack;
     if (!pack) {
@@ -100,16 +100,16 @@ const Report = (() => {
       <time class="${e.t_ms < U150.limitFor(e.type, scenario?.call_type) ? "on-time" : "late-time"}">${fmt(e.t_ms)}</time> <b>${esc(e.type.replace(/_/g, " "))}</b>
       <span class="dim" style="font-size:.85rem">(${esc(e.detector)}${e.rule_id ? `: ${esc(e.rule_id)}` : ""})</span>
       <p class="said">Heard in <q>${esc(e.utterance)}</q></p>
-      <details style="margin-top:.6rem"><summary class="btn" style="display:inline-flex">I disagree</summary>
+      ${sample ? "" : `<details style="margin-top:.6rem"><summary class="btn" style="display:inline-flex">I disagree</summary>
         <form class="contest" data-i="${i}" style="display:grid;gap:.5rem;margin-top:.6rem">
           <label for="why-${i}">What did the code get wrong?</label>
           <textarea id="why-${i}" rows="2" required></textarea>
           <button class="btn" type="submit">Send to the trainer</button>
           <p class="status" role="status"></p>
-        </form></details>
+        </form></details>`}
     </li>`).join("") || '<li class="empty">The rules didn&#39;t pick up any protocol steps on this call.</li>';
 
-    if (typeof U150Drill !== "undefined") U150Drill.offer(d);   // Drill the miss (web/drill.js)
+    if (!sample && typeof U150Drill !== "undefined") U150Drill.offer(d);   // Drill the miss (web/drill.js)
     $("state").hidden = true; $("report").hidden = false;
   }
 
@@ -135,7 +135,8 @@ const Report = (() => {
     if (!callId) return state('No call picked. Your debrief shows up here after a <a href="/practice.html">practice call</a>.');
     state("Loading your report…");
     let d;
-    try { d = await U150.getJSON(`/api/report/${encodeURIComponent(callId)}`); } catch (e) {
+    sample = callId === "sample";   // shortcut: a saved copy of one /api/report response; regenerate it if the report shape changes
+    try { d = await U150.getJSON(sample ? "/sample-report.json" : `/api/report/${encodeURIComponent(callId)}`); } catch (e) {
       return state(e.message === "404" ? 'No report with that link. Check the link, or take a <a href="/practice.html">new practice call</a>.'
         : 'Reports aren\'t available on this server yet. Take a <a href="/practice.html">practice call</a> in the meantime.');
     }

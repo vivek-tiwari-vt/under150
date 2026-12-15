@@ -382,3 +382,4 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
 .drill .status { min-height: 0; }   /* an empty live region should not leave a gap above the transcript */
 .drill-clock.untimed .mark.m90, .drill-clock.untimed .mark.m150 { background: var(--line); }   /* checklist steps have no line */
 .drill-clock.untimed .range-labels .l90, .drill-clock.untimed .range-labels .l150 { color: var(--muted); }
+.steps h3 a { display: inline-block; padding-block: 11px; margin-block: -11px; }   /* 44px tap target without moving the text */
