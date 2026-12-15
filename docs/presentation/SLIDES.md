@@ -12,7 +12,7 @@ A practice 911 line. The AI caller hides the truth until you ask the right quest
 
 ## 2. Two practice lines on one call clock (clock)
 
-Counted from the moment you answer. Grey is normal; colour only ever marks a line.
+Counted from the moment you answer. Gray is normal; color only ever marks a line.
 
 - Cardiac arrest calls are timed against both lines, inspired by AHA T-CPR system goals
 - The other call types end with a call-review checklist, shown as practice and not scored
@@ -24,8 +24,8 @@ Counted from the moment you answer. Grey is normal; colour only ever marks a lin
 
 - She panics, talks over you, and leaves out anything you don't ask for
 - She calls it breathing when it's gasping, and never offers the apartment number
-- New call-takers mostly meet this call live, with a trainer listening
-- Under150 is a line to practise on first
+- Many new call-takers meet this call first live, with a trainer listening
+- Under150 is a line to practice on first
 
 > Speaker notes: Evidence: r/911dispatchers threads on trainee fear, sign-off pressure and CPR calls, linked in docs/research/reddit-x-evidence.md. Read them before quoting. Tester quote: TBD.
 
@@ -83,7 +83,7 @@ _16 synthetic practice calls (ls data/scenarios/*.json | wc -l). Every caller an
 - ConversationRelay: speech in, speech out, over one WebSocket
 - Three ways in: dial the number, Ring me (an outbound call), or call from the browser with the Voice JavaScript SDK
 - The disclaimer plays before every scenario; star ends the call and plays the debrief
-- Status: built and tested offline. First live call: TBD
+- Works today: the browser simulator at /practice.html, the same engine without a phone. Phone paths built and tested offline; first live call: TBD
 
 > Speaker notes: Every Twilio fact is marked verified, cited or unverified in docs/SPONSOR_TECH.md. Steps for the first call: docs/FIRST_CALL.md.
 
@@ -127,7 +127,8 @@ _No Twilio keys yet. Fill these only from a real call's logs._
 ## 11. Take the call (closing)
 
 Open the practice page and pick a cardiac call.
-Phone number: TBD. Repo link: TBD.
+Phone number: TBD.
+github.com/vivek-tiwari-vt/under150
 
 [0:00 to 3:00 bar: 1:30 recognition line, 2:30 instructions line]
 
