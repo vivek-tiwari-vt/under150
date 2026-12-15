@@ -276,7 +276,7 @@ def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: boo
 
 def sms_scorecard(intervals: Intervals, feedback: list[FeedbackItem], report_url: str) -> str:
     """Only if A2P 10DLC (or toll-free verification) is approved (DECISIONS D7). Under 320 chars."""
-    head = (f"Under150 Training call. Recognition {fmt_mmss(intervals.recognition_ms)} (target 1:30), "
+    head = (f"Under150 Training call. Recognition {fmt_mmss(intervals.recognition_ms)} (practice target 1:30), "
             f"required instructions: {fmt_mmss(intervals.first_compression_ms)} (practice target 2:30).")
     tail = f" Report: {report_url} Not a certified protocol."
     miss = next((f.message for f in feedback if f.kind == "missed"), "")
