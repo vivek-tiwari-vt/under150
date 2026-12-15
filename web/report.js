@@ -39,7 +39,9 @@ const Report = (() => {
     if (!pack) {
       const r = d.intervals?.recognition_ms ?? null, c = d.intervals?.first_compression_ms ?? null;
       const both = r != null && r < targets.recognition_ms && c != null && c < targets.first_compression_ms;
-      $("result").textContent = `${both ? "Both practice lines met." : "Not both practice lines yet."} ${line(r, targets.recognition_ms, "Recognition")}; ${line(c, targets.first_compression_ms, "all required instructions")}. The notes below say what to tighten.`;
+      const n = (k) => (d.feedback || []).filter((f) => f.kind === k).length, miss = n("missed"), late = n("late");
+      const rest = miss || late ? `Still to tighten: ${[miss && `${miss} missed card line${miss > 1 ? "s" : ""}`, late && `${late} late`].filter(Boolean).join(" and ")}, below.` : "No missed card lines.";
+      $("result").textContent = `${both ? "Both practice lines met." : "Not both practice lines yet."} ${line(r, targets.recognition_ms, "Recognition")}; ${line(c, targets.first_compression_ms, "all required instructions")}. ${rest}`;
       $("result").hidden = false;
     }
     if (!pack) {
@@ -92,8 +94,16 @@ const Report = (() => {
     /* hidden facts revealed (optional field) */
     if (Array.isArray(d.facts) && d.facts.length) {
       $("facts-sec").hidden = false;
-      $("facts").innerHTML = d.facts.map((f) => `<li>${esc(f.text)}<br><span class="dim small">${
-        f.revealed_ms == null ? (f.asked ? "You asked, but the person on the line didn't give it" : "You never asked, so you never got it") : `You got this at ${fmt(f.revealed_ms)}`}</span></li>`).join("");
+      // What each fact answers, so "this phone" reads as the callback number. Unlisted ids show the words only.
+      const WHAT = { street: "Address", apartment: "Apartment or floor", unit: "Apartment or floor", callback: "Callback number",
+        complaint: "What happened", conscious: "Awake?", breathing: "How they're breathing", breathing_short: "First answer on breathing",
+        position: "Where the patient is", lkw: "Last known well", inside: "Anyone still inside", others: "Anyone else there",
+        weapon: "Weapons", suspect: "The other person", speech: "Speech", face: "Face", arm: "Arms" };
+      const got = new Set(d.facts.filter((f) => f.revealed_ms != null).map((f) => f.id));
+      const how = (f) => f.revealed_ms != null ? `You got this at ${fmt(f.revealed_ms)}`
+        : f.id === "breathing_short" && got.has("breathing") ? "Skipped: you asked how, so you got the real answer"
+        : f.asked ? "You asked, but the person on the line didn't give it" : "You never asked, so you never got it";
+      $("facts").innerHTML = d.facts.map((f) => `<li>${WHAT[f.id] ? `<span class="dim small">${WHAT[f.id]}</span><br>` : ""}${esc(f.text)}<br><span class="dim small">${how(f)}</span></li>`).join("");
     }
 
     if (pack) {
