@@ -108,3 +108,37 @@ def test_purge_script_uses_the_setting(tmp_path):
     assert out.returncode == 0, out.stderr
     assert "calls: 1" in out.stdout
     assert repo.get_call(repo.connect(path), old) is None
+
+
+def test_the_default_never_purges_a_call_from_dec_15_before_feb_20(monkeypatch):
+    """Judging runs Feb 4 to 16 and winners are named Feb 19: with the default setting, no start of the server
+    in that time may delete a call made on or after Dec 15, 2026 (the first live calls and the reports cited
+    when the live issues were closed). The purge keys on calls.started_at, UTC."""
+    from under150 import config
+
+    monkeypatch.delenv("RETENTION_DAYS", raising=False)
+    monkeypatch.setattr(config, "load_dotenv", lambda *a, **k: None)  # the default, not a local .env
+    days = config.load().retention_days
+    conn = repo.connect(":memory:")
+    cid = repo.create_call(conn, "s1_gasping_bed")
+    conn.execute("UPDATE calls SET started_at = '2026-12-15 00:00:00' WHERE id = ?", (cid,))
+    start, end = calendar.timegm((2026, 12, 15, 0, 0, 0)), calendar.timegm((2027, 2, 20, 0, 0, 0))
+    for now in range(start, end, 3600):  # a restart every hour of the window
+        repo.purge(conn, days, now)
+        assert repo.get_call(conn, cid) is not None, time.strftime("%Y-%m-%d %H:%M", time.gmtime(now))
+
+
+async def test_a_purged_report_is_a_clean_404_and_the_page_still_loads():
+    import httpx
+
+    conn = appmod.db()
+    cid = repo.create_call(conn, "s1_gasping_bed")
+    conn.execute("UPDATE calls SET started_at = '2026-01-01 00:00:00' WHERE id = ?", (cid,))
+    repo.purge(conn, 30, NOW)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=appmod.app), base_url="http://test") as c:
+        r = await c.get(f"/api/report/{cid}")
+        assert r.status_code == 404 and r.json() == {"error": "no such report"}
+        assert (await c.get(f"/api/report/{cid}/audio")).status_code == 404
+        assert (await c.post(f"/api/report/{cid}/contest", json={"event_index": 0, "note": "x"})).status_code == 404
+        assert (await c.post("/api/sim/start", json={"drill_of": cid})).status_code == 404
+        assert (await c.get(f"/report.html?id={cid}")).status_code == 200
