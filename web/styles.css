@@ -4,6 +4,7 @@
   --surface: #16191d;
   --raised: #1d2126;
   --line: #2b3038;
+  --field: #666e7a;   /* input edges: 3:1 on bg, surface and raised (WCAG 1.4.11); --line is too faint to find a field by */
   --text: #e6e8eb;
   --muted: #a0a7b1;
   --amber: #e8a33c;   /* 1:30 recognition line */
@@ -68,8 +69,9 @@ time, .clock, .num { font-variant-numeric: tabular-nums; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 label { display: block; font-size: .875rem; color: var(--muted); margin-bottom: 6px; }
 input, select, textarea { width: 100%; min-height: 44px; padding: 10px 12px; background: var(--bg); color: var(--text);
-  border: 1px solid var(--line); border-radius: var(--r-sm); font: 1rem var(--sans); }
-input:focus, select:focus, textarea:focus { border-color: var(--focus); outline: none; }
+  border: 1px solid var(--field); border-radius: var(--r-sm); font: 1rem var(--sans); }
+input:focus, select:focus, textarea:focus { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); outline: none; }   /* 2px ring: a 1px colour change alone is easy to miss against the 3:1 resting edge */
+::placeholder { color: var(--muted); opacity: 1; }   /* the browser default grey is 4.1:1 here; hints like the opening line must read at AA */
 textarea { resize: vertical; }
 input[type=file] { padding: 8px; }
 input[type=file]::file-selector-button { margin-right: 12px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: 600 .875rem var(--sans); cursor: pointer; }
@@ -369,7 +371,13 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
 #drill-offer .panel p:last-child { margin-bottom: 0; }
 .range.mini { display: inline-block; vertical-align: middle; width: 72px; height: 4px; margin-left: 8px; }
 .range.mini .mark { top: -4px; bottom: -4px; }
-#recent .tv-table td { white-space: nowrap; }   /* the table scrolls sideways on a phone instead of breaking dates */
+#recent .tv-table td { white-space: nowrap; }
+@media (max-width: 600px) {   /* seven columns don't fit a phone: each call becomes a block of label/value rows */
+  #recent thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #recent .tv-table tr { display: block; padding-block: 8px; border-bottom: 1px solid var(--line); }
+  #recent .tv-table td { display: flex; align-items: center; gap: 8px; padding: 2px 0; border: 0; }
+  #recent .tv-table td::before { content: attr(data-label); margin-right: auto; padding-right: 8px; color: var(--muted); font-size: .875rem; }
+}
 .drill .status { min-height: 0; }   /* an empty live region should not leave a gap above the transcript */
 .drill-clock.untimed .mark.m90, .drill-clock.untimed .mark.m150 { background: var(--line); }   /* checklist steps have no line */
 .drill-clock.untimed .range-labels .l90, .drill-clock.untimed .range-labels .l150 { color: var(--muted); }

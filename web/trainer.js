@@ -7,7 +7,7 @@
   const how = (q) => `<details class="tv-how"><summary>How this is counted</summary><pre class="tv-sql">${esc(q.sql || q.source)}${
     q.params && q.params.length ? `\n\nparams: ${esc(JSON.stringify(q.params))}` : ""}</pre></details>`;
   const table = (head, rows) => rows.length ? `<div class="tv-scroll"><table class="tv-table"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead>
-    <tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : "";
+    <tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td data-label="${head[i]}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : "";
   const share = (n, of) => `${n} of ${of}${of ? ` (${Math.round((100 * n) / of)}%)` : ""}`;
   // A time on the same 0:00 to 3:00 bar as the console and report; an unreached time is a dash, no bar.
   const t = (ms) => ms == null ? fmt(ms) : `<span class="num">${fmt(ms)}</span> <span class="range mini" aria-hidden="true"><span class="fill"
