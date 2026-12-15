@@ -46,6 +46,8 @@ Recognition must commit (D34): "this is cardiac arrest", "he's not breathing nor
 
 Floor (D34): "let's get him on the floor", "get him down on the floor" are `instructed_floor`. A first-person plan ("let me get him on the floor first", "I'll have you move him in a second") or a negated or deferred line is not: when it is unclear whether the caller was told to act now, it earns nothing.
 
+Instructions (D35): a polite request aimed at the caller is an instruction, the standard dispatcher form: "can you get him onto the floor?", "could you put your hands in the middle of his chest?", "would you push hard and fast for me?". A hedged instruction earns nothing, as hedged recognition earns nothing: "we should probably get him on the floor", "maybe put him on the floor", "could you maybe push down hard". A deferred one earns nothing until said plainly: "put him on the floor, hold on", "in a sec I'll have you push". Terse or merged forms count: "Push. Hard. Fast.", "Hard and fast. Go.", "pushhard and fast", "hands in the mittle of his chest".
+
 "Keep pushing" (and "keep pumping", "don't stop pushing") is `instructed_continue`, never `instructed_push`: the push needs "hard", "fast" or "down" in the line (D33).
 
 Opening complaint (every call type, on no card, never scored): `asked_what_happened` ("what's going on?", "tell me what happened") releases the caller's first complaint.

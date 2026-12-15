@@ -68,3 +68,21 @@ def test_hedged_recognition_plans_and_breathing_quality_d34():
     assert got("What does his breathing sound like?") == {E.ASKED_BREATHING_NORMALLY}
     assert got("Is he breathing?") == {E.ASKED_BREATHING}
     assert got("If he stops breathing, tell me.") == set()
+
+
+def test_polite_hedged_deferred_and_terse_instructions_d35():
+    """D35: a polite request instructs; a hedge or a hold anywhere in the sentence does not; terse and
+    misspelled orders do."""
+    from under150.domain.detector import detect
+    from under150.domain.models import EventType as E
+
+    def got(text):
+        return {e.type for e in detect(text, 0, "", "cardiac_arrest")}
+
+    assert E.INSTRUCTED_FLOOR in got("Can you get him onto the floor?")
+    assert E.INSTRUCTED_FLOOR not in got("We should probably get him on the floor.")
+    assert E.INSTRUCTED_PUSH not in got("We probably need to start compressions, push down hard.")
+    assert E.INSTRUCTED_FLOOR not in got("Put him on the floor, hold on, first what is the address?")
+    assert E.INSTRUCTED_PUSH in got("Push. Hard. Fast.")
+    assert E.INSTRUCTED_PUSH in got("pushhard and fast")
+    assert E.INSTRUCTED_HANDS in got("put your hans in the mittle of his chest")
