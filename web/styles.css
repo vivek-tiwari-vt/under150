@@ -70,7 +70,7 @@ time, .clock, .num { font-variant-numeric: tabular-nums; }
 label { display: block; font-size: .875rem; color: var(--muted); margin-bottom: 6px; }
 input, select, textarea { width: 100%; min-height: 44px; padding: 10px 12px; background: var(--bg); color: var(--text);
   border: 1px solid var(--field); border-radius: var(--r-sm); font: 1rem var(--sans); }
-input:focus, select:focus, textarea:focus { border-color: var(--focus); outline: none; }
+input:focus, select:focus, textarea:focus { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); outline: none; }   /* 2px ring: a 1px colour change alone is easy to miss against the 3:1 resting edge */
 ::placeholder { color: var(--muted); opacity: 1; }   /* the browser default grey is 4.1:1 here; hints like the opening line must read at AA */
 textarea { resize: vertical; }
 input[type=file] { padding: 8px; }
