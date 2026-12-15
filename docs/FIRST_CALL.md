@@ -22,7 +22,7 @@ ngrok stops when your laptop sleeps. For the judging weeks, run the same app on 
 1. Push the branch you want live to GitHub. In the Render Dashboard: New > Blueprint, pick the repo. Render reads `render.yaml` and shows one web service, `under150`, with a disk at `/var/data`.
 2. It asks for each `sync: false` value. Fill the Twilio values, `RING_ME_ACCESS_CODE`, the three browser-call values and the LLM values as in step 3. You don't know the host yet: if Render refuses an empty value, enter `https://placeholder.invalid` and `wss://placeholder.invalid/ws/relay` (not checked against the Dashboard). `SERVER_SALT` and `DATABASE_PATH` are set for you.
 3. Create it. When the deploy is live, copy the service URL (`https://under150-XXXX.onrender.com`). In the service's Environment tab set `PUBLIC_BASE_URL` to that URL and `PUBLIC_WS_URL` to `wss://under150-XXXX.onrender.com/ws/relay`, then save (Render redeploys).
-4. Check it: `curl https://HOST/healthz` prints `{"ok":true,...}`. Render polls `/healthz` too, but with a disk attached it stops the old version before starting the new one (no zero-downtime deploys), so a bad deploy takes the line down until you roll back in the Dashboard.
+4. Check it: run step 3b against `https://HOST` (the Render values, with your local `.env` holding the same `TWILIO_AUTH_TOKEN`). Render polls `/healthz` too, but with a disk attached it stops the old version before starting the new one (no zero-downtime deploys), so a bad deploy takes the line down until you roll back in the Dashboard.
 5. `HOST` in steps 4 to 8 is now that onrender.com host. The server reads its values from Render, not from `.env`; keep a local `.env` only for the harness in step 9.
 
 Good to know:
@@ -38,6 +38,12 @@ Good to know:
 - `RING_ME_ACCESS_CODE` (Ring me and the browser call both need it)
 - Browser call: `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID`
 - Optional: `LLM_BASE_URL`, `LLM_API_KEY`, `CALLER_MODEL_ID`. Without them the caller speaks scripted lines.
+
+### 3b. Smoke-test the deploy (no call, no Twilio spend)
+```bash
+uv run python scripts/smoke_live.py https://HOST
+```
+It reads `TWILIO_AUTH_TOKEN` from your environment or the local `.env` (never printed) and checks: `/healthz` is 200; an unsigned POST to `/twiml/voice` gets 403; a signed one returns TwiML with the disclaimer, `<Connect action>` and a `wss://HOST/ws/relay` ConversationRelay URL; an unsigned `/ws/relay` handshake is refused; `/`, `/trainer` and `/styles.css` come back gzipped with their cache headers; `/api/voice-token` and `/api/ring-me` refuse a missing access code. It prints one PASS or FAIL line per check and exits 1 on any FAIL. A FAIL on the signed check means the token or `PUBLIC_BASE_URL` on the server differs from yours. It leaves one unfinished call row of kind `harness` in the db and uses 2 of the 3 free wrong-code tries (a 429 there still passes).
 
 ## 4. Point the number at the app
 Phone Numbers > your number > Voice > "A call comes in": Webhook, `https://HOST/twiml/voice`, HTTP POST.
