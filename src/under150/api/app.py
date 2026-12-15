@@ -326,7 +326,7 @@ def scenarios() -> list[dict]:
         n = len(s.traps)
         out.append({"id": s.id, "title": s.title, "call_type": s.call_type.value,
                     "caller": {"name": s.caller.name, "relation": s.caller.relation}, "hidden_facts": len(s.facts),
-                    "teaser": f"{n} trap{'s' if n != 1 else ''} on this call. The caller won't hand you the facts."})
+                    "teaser": f"{n} trap{'s' if n != 1 else ''} on this call."})
     return out
 
 
