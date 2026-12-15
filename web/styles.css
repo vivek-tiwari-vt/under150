@@ -319,6 +319,7 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
   .steps { grid-template-columns: 1fr; gap: 20px; }
   .safety { grid-template-columns: 1fr 1fr; }
   .console { grid-template-columns: 1fr; }
+  .console [aria-labelledby="caller-h"] { order: 1; }   /* one column: the clock pins come right after the transcript */
   .topbar nav { gap: 16px; }
   section.block { padding-block: 48px; }
   .hero { padding-block: 32px 48px; }
