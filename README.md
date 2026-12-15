@@ -80,7 +80,7 @@ Run them yourself; each line is the command and what it printed on Dec 15, 2026 
 
 | Command | Result |
 |---|---|
-| `uv run pytest -q` | 470 passed |
+| `uv run pytest -q` | 473 passed |
 | `uv run python scripts/run_evals.py --engine src` | **PASS**: 88 calls, 419 trainee turns, recall 0.998, precision 0.988, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
 | `uv run python scripts/harness/run_harness.py` (table in `docs/HARNESS.md`) | **PASS**, fitted (first blind run FAILED, D18): 30 scripted calls, 318 turns through the simulator engine, recall 1.0, precision 0.977, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s; cardiac recognition in 1:30 on 5 of 12 (good 4 of 4, slow 1 of 4, missed 0 of 4); median engine turn 0.5 ms. Typed scripts, not phone calls: no speech-to-text, LLM or voice |
 | `uv run python scripts/rescore_evals.py` | 123 of 123 scripted calls (88 seed, 30 harness, 5 curveball) placed through the simulator re-score identically: same events, same rule ids, same clock |
