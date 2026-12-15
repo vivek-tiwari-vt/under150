@@ -1,84 +1,128 @@
-// Builds docs/presentation/deck.pptx from docs/presentation/deck.json.
-// Usage: node build_deck.js path/to/deck.json path/to/out.pptx
-// deck.json shape:
-// { "title": "...", "subtitle": "...", "theme": { "dark": "1B1F3B", "light": "F7F4EE", "accent": "E4572E", "accent2": "2E86AB", "muted": "6B7280" },
-//   "slides": [ { "kind": "title|section|bullets|stat|two-col|table|closing",
-//                 "title": "...", "bullets": ["..."], "left": ["..."], "right": ["..."],
-//                 "leftTitle": "...", "rightTitle": "...", "stats": [{"value":"95%","label":"..."}],
-//                 "table": [["h1","h2"],["a","b"]], "notes": "speaker notes" } ] }
+// Builds docs/presentation/deck.pptx from docs/presentation/deck.json, in the site's "quiet console" look
+// (docs/DESIGN.md): grey is normal, amber only marks the 1:30 line, red only the 2:30 line, green only "done before its line".
+// Usage: node build_deck.js deck.json deck.pptx            the whole deck
+//        node build_deck.js deck.json one.pptx --only 3    slide 3 alone (render.sh uses this for per-slide images)
+//        node build_deck.js deck.json --md SLIDES.md       the slides and notes as Markdown
+// deck.json: { "title", "footer", "slides": [ { "kind": "title|clock|bullets|two-col|table|closing", "title", "subtitle",
+//   "bullets": [], "leftTitle", "left": [], "rightTitle", "right": [], "table": [["head", ...], [...]], "caption",
+//   "bar": { "at": 150 }, "notes" } ] }.  A table cell "TBD" is drawn muted: nothing live is filled in by hand.
 const fs = require("fs");
 const path = require("path");
+
+const args = process.argv.slice(2);
+const spec = JSON.parse(fs.readFileSync(args[0], "utf8"));
+const slides = spec.slides || [];
+
+if (args[1] === "--md") {
+  const md = [`# ${spec.title}: slides`, "", "Generated from `deck.json` by `node build_deck.js deck.json --md SLIDES.md`. Edit `deck.json`, not this file.", ""];
+  slides.forEach((s, i) => {
+    md.push(`## ${i + 1}. ${s.title} (${s.kind})`, "");
+    if (s.subtitle) md.push(s.subtitle, "");
+    if (s.bar) md.push("[0:00 to 3:00 bar: 1:30 recognition line, 2:30 instructions line]", "");
+    if (s.leftTitle) md.push(`**${s.leftTitle}**`, ...s.left.map((b) => `- ${b}`), "", `**${s.rightTitle}**`, ...s.right.map((b) => `- ${b}`), "");
+    if (s.table) md.push(`| ${s.table[0].join(" | ")} |`, `|${s.table[0].map(() => "---").join("|")}|`, ...s.table.slice(1).map((r) => `| ${r.join(" | ")} |`), "");
+    if (s.bullets) md.push(...s.bullets.map((b) => `- ${b}`), "");
+    if (s.caption) md.push(`_${s.caption}_`, "");
+    if (s.notes) md.push(`> Speaker notes: ${s.notes}`, "");
+  });
+  fs.writeFileSync(args[2], md.join("\n"));
+  console.log("wrote " + args[2]);
+  process.exit(0);
+}
+
 let pptxgen;
 try { pptxgen = require("pptxgenjs"); } catch (e) {
   try { pptxgen = require(path.join(process.cwd(), "node_modules", "pptxgenjs")); }
   catch (e2) { console.error("pptxgenjs missing: run `npm install` in docs/presentation first"); process.exit(1); }
 }
 
-const [, , inPath, outPath] = process.argv;
-const spec = JSON.parse(fs.readFileSync(inPath, "utf8"));
-const T = Object.assign({ dark: "1B1F3B", light: "F7F4EE", accent: "E4572E", accent2: "2E86AB", muted: "6B7280", head: "Georgia", body: "Calibri" }, spec.theme || {});
+// Same values as web/styles.css :root.
+const C = { bg: "0F1114", surface: "16191D", raised: "1D2126", line: "2B3038", text: "E6E8EB", muted: "A0A7B1",
+  amber: "E8A33C", red: "F0635B", green: "46C688" };
+const FONT = "Helvetica Neue";   // the site uses system-ui; PowerPoint on Windows substitutes Arial
+const W = 13.333, H = 7.5, X = 0.75, CW = W - 2 * X;
 
 const pres = new pptxgen();
-pres.layout = "LAYOUT_WIDE"; // 13.33 x 7.5
+pres.layout = "LAYOUT_WIDE";
 pres.title = spec.title || "Deck";
-pres.theme = { headFontFace: T.head, bodyFontFace: T.body };
-const W = 13.33, H = 7.5;
+pres.theme = { headFontFace: FONT, bodyFontFace: FONT };
 
-function footer(slide, dark) {
-  slide.addText(spec.footer || spec.title || "", { x: 0.5, y: H - 0.45, w: 9, h: 0.3, fontSize: 10, color: dark ? "BBBBBB" : T.muted, isTextBox: true, margin: 0 });
-}
-function dot(slide, x, y, color) {
-  slide.addShape(pres.shapes.OVAL, { x, y, w: 0.22, h: 0.22, fill: { color }, line: { color } });
-}
-function titleText(slide, text, dark) {
-  dot(slide, 0.5, 0.62, T.accent);
-  slide.addText(text, { x: 0.85, y: 0.4, w: W - 1.4, h: 0.7, fontFace: T.head, fontSize: 30, bold: true, color: dark ? "FFFFFF" : T.dark, isTextBox: true, margin: 0 });
-}
-function bulletList(items, opts) {
-  return items.map((b, i) => ({ text: b, options: { bullet: true, breakLine: i < items.length - 1, paraSpaceAfter: 12 } }));
+const txt = (slide, text, o) => slide.addText(text, { fontFace: FONT, color: C.text, margin: 0, isTextBox: true, valign: "top", ...o });
+const rect = (slide, x, y, w, h, fill, line) => slide.addShape(pres.shapes.RECTANGLE, { x, y, w, h, fill: { color: fill }, line: line ? { color: line, width: 0.75 } : { type: "none" } });
+
+// The banner every page of the site carries.
+function chrome(slide, n) {
+  rect(slide, 0, 0, W, 0.42, C.surface);
+  rect(slide, 0, 0.42, W, 0.01, C.line);
+  slide.addText([{ text: "Training line. Not 911. ", options: { bold: true, color: C.text } },
+    { text: "If you have a real emergency, hang up and dial 911.", options: { color: C.muted } }],
+  { x: 0, y: 0.06, w: W, h: 0.3, fontFace: FONT, fontSize: 11, align: "center", margin: 0 });
+  txt(slide, spec.footer || "", { x: X, y: H - 0.5, w: 9, h: 0.25, fontSize: 10, color: C.muted });
+  txt(slide, String(n), { x: W - X - 0.6, y: H - 0.5, w: 0.6, h: 0.25, fontSize: 10, color: C.muted, align: "right" });
 }
 
-(spec.slides || []).forEach((s, idx) => {
+// The 0:00 to 3:00 call clock: grey track, amber mark at 1:30, red at 2:30, optional fill and dot up to `at` seconds.
+function bar(slide, y, { at = null, w = CW, captions = false } = {}) {
+  const k = (s) => X + (w * s) / 180;
+  rect(slide, X, y, w, 0.07, C.line);
+  if (at != null) {
+    rect(slide, X, y, k(at) - X, 0.07, C.muted);
+    slide.addShape(pres.shapes.OVAL, { x: k(at) - 0.09, y: y - 0.055, w: 0.18, h: 0.18, fill: { color: C.text }, line: { type: "none" } });
+  }
+  [[90, C.amber], [150, C.red]].forEach(([s, c]) => rect(slide, k(s) - 0.015, y - 0.16, 0.03, 0.39, c));
+  const lab = (s, label, color, align) => txt(slide, label, { x: align === "left" ? k(s) : align === "right" ? k(s) - 1 : k(s) - 0.5, y: y + 0.3,
+    w: 1, h: 0.3, fontSize: 13, color, align, bold: color !== C.muted });
+  lab(0, "0:00", C.muted, "left"); lab(90, "1:30", C.amber, "center"); lab(150, "2:30", C.red, "center"); lab(180, "3:00", C.muted, "right");
+  if (captions) {
+    txt(slide, "Recognition, stated or inferred", { x: k(90) - 1.6, y: y + 0.65, w: 3.2, h: 0.3, fontSize: 13, color: C.muted, align: "center" });
+    txt(slide, "Required instructions complete", { x: k(150) - 1.6, y: y + 0.65, w: 3.2, h: 0.3, fontSize: 13, color: C.muted, align: "center" });
+  }
+}
+
+const heading = (slide, t) => txt(slide, t, { x: X, y: 0.95, w: CW, h: 0.8, fontSize: 32, bold: true, valign: "bottom" });
+// Plain paragraphs, no bullet glyphs: pptxgenjs can't colour a bullet, and some renderers draw it black on the dark page.
+const list = (items, size, color = C.text) => items.map((b, i) => ({ text: b, options: { color, breakLine: i < items.length - 1,
+  paraSpaceAfter: size * 0.8 } }));
+
+function add(s, n) {
   const slide = pres.addSlide();
-  const dark = ["title", "section", "closing"].includes(s.kind);
-  slide.background = { color: dark ? T.dark : T.light };
+  slide.background = { color: C.bg };
+  chrome(slide, n);
   if (s.kind === "title" || s.kind === "closing") {
-    dot(slide, 0.8, 2.1, T.accent); dot(slide, 1.15, 2.1, T.accent2);
-    slide.addText(s.title || spec.title, { x: 0.8, y: 2.5, w: W - 1.6, h: 1.3, fontFace: T.head, fontSize: 48, bold: true, color: "FFFFFF", isTextBox: true, margin: 0 });
-    if (s.subtitle || spec.subtitle) slide.addText(s.subtitle || spec.subtitle, { x: 0.8, y: 3.9, w: W - 1.6, h: 0.9, fontSize: 22, color: "DDDDDD", isTextBox: true, margin: 0 });
-    if (s.bullets) slide.addText(bulletList(s.bullets), { x: 0.8, y: 4.9, w: W - 1.6, h: 1.8, fontSize: 18, color: "DDDDDD", isTextBox: true, margin: 0 });
-  } else if (s.kind === "section") {
-    slide.addText(s.title, { x: 0.8, y: 2.8, w: W - 1.6, h: 1.2, fontFace: T.head, fontSize: 40, bold: true, color: "FFFFFF", isTextBox: true, margin: 0 });
-    if (s.subtitle) slide.addText(s.subtitle, { x: 0.8, y: 4.0, w: W - 1.6, h: 0.8, fontSize: 20, color: T.accent, isTextBox: true, margin: 0 });
-  } else if (s.kind === "stat") {
-    titleText(slide, s.title, false);
-    const stats = s.stats || [];
-    const n = Math.max(stats.length, 1), gap = 0.3, cw = (W - 1.0 - gap * (n - 1)) / n;
-    stats.forEach((st, i) => {
-      const x = 0.5 + i * (cw + gap);
-      slide.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.6, w: cw, h: 3.2, fill: { color: "FFFFFF" }, line: { color: "E5E7EB" }, rectRadius: 0.15 });
-      slide.addText(st.value, { x: x + 0.2, y: 1.9, w: cw - 0.4, h: 1.4, fontFace: T.head, fontSize: 54, bold: true, color: i % 2 ? T.accent2 : T.accent, align: "center", isTextBox: true, margin: 0 });
-      slide.addText(st.label, { x: x + 0.2, y: 3.4, w: cw - 0.4, h: 1.2, fontSize: 16, color: T.dark, align: "center", isTextBox: true, margin: 0 });
-    });
-    if (s.bullets) slide.addText(bulletList(s.bullets), { x: 0.5, y: 5.1, w: W - 1, h: 1.7, fontSize: 16, color: T.dark, isTextBox: true, margin: 0 });
+    txt(slide, s.title, { x: X, y: 1.45, w: CW, h: 1.2, fontSize: 60, bold: true, valign: "bottom" });
+    if (s.subtitle) txt(slide, s.subtitle, { x: X, y: 2.8, w: CW * 0.8, h: 1.1, fontSize: 24, color: C.muted });
+    if (s.bar) bar(slide, 4.45, { at: s.bar.at });
+    if (s.bullets) txt(slide, list(s.bullets, 18), { x: X, y: 5.4, w: CW, h: 1.4, fontSize: 18, color: C.text });
+  } else if (s.kind === "clock") {
+    heading(slide, s.title);
+    if (s.subtitle) txt(slide, s.subtitle, { x: X, y: 1.85, w: CW, h: 0.5, fontSize: 18, color: C.muted });
+    bar(slide, 3.0, { at: s.bar && s.bar.at, captions: true });
+    if (s.bullets) txt(slide, list(s.bullets, 18), { x: X, y: 4.45, w: CW, h: 2.4, fontSize: 18 });
   } else if (s.kind === "two-col") {
-    titleText(slide, s.title, false);
-    [["leftTitle", "left", 0.5, T.accent], ["rightTitle", "right", W / 2 + 0.1, T.accent2]].forEach(([tk, lk, x, c]) => {
-      slide.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.5, w: W / 2 - 0.6, h: 5.3, fill: { color: "FFFFFF" }, line: { color: c, width: 1.5 }, rectRadius: 0.12 });
-      if (s[tk]) slide.addText(s[tk], { x: x + 0.3, y: 1.7, w: W / 2 - 1.2, h: 0.6, fontSize: 20, bold: true, color: c, isTextBox: true, margin: 0 });
-      slide.addText(bulletList(s[lk] || []), { x: x + 0.3, y: 2.4, w: W / 2 - 1.2, h: 4.2, fontSize: 19, color: T.dark, valign: "top", isTextBox: true, margin: 0 });
+    heading(slide, s.title);
+    const cw = (CW - 0.3) / 2;
+    [[s.leftTitle, s.left, X], [s.rightTitle, s.right, X + cw + 0.3]].forEach(([t, items, x]) => {
+      slide.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 2.0, w: cw, h: 4.7, fill: { color: C.surface }, line: { color: C.line, width: 0.75 }, rectRadius: 0.08 });
+      txt(slide, t, { x: x + 0.35, y: 2.25, w: cw - 0.7, h: 0.45, fontSize: 15, bold: true, color: C.muted });
+      txt(slide, list(items, 18), { x: x + 0.35, y: 2.85, w: cw - 0.7, h: 3.7, fontSize: 18 });
     });
   } else if (s.kind === "table") {
-    titleText(slide, s.title, false);
-    const rows = (s.table || []).map((r, ri) => r.map(c => ({ text: String(c), options: ri === 0 ? { bold: true, color: "FFFFFF", fill: { color: T.dark } } : { color: T.dark, fill: { color: ri % 2 ? "FFFFFF" : "F1EFEA" } } })));
-    if (rows.length) slide.addTable(rows, { x: 0.5, y: 1.5, w: W - 1, fontSize: 16, border: { type: "solid", color: "E5E7EB", pt: 0.5 }, autoPage: false });
+    heading(slide, s.title);
+    const rows = s.table.map((r, ri) => r.map((c, ci) => ({ text: String(c), options: {
+      bold: ri === 0 || (ci === 0 && s.boldFirstCol), color: ri === 0 || c === "TBD" ? C.muted : C.text,
+      fontSize: ri === 0 ? 13 : ci === 0 && s.monoFirstCol ? 12.5 : 15, fontFace: ci === 0 && s.monoFirstCol && ri ? "Menlo" : FONT,
+      border: [{ type: "none" }, { type: "none" }, { type: "solid", pt: 0.75, color: C.line }, { type: "none" }],
+      fill: { color: C.bg }, margin: [0.09, 0.12, 0.09, 0.12], valign: "middle" } })));
+    slide.addTable(rows, { x: X, y: 2.0, w: CW, colW: s.colW, autoPage: false });
+    if (s.caption) txt(slide, s.caption, { x: X, y: H - 1.25, w: CW, h: 0.6, fontSize: 13, color: C.muted, valign: "bottom" });
   } else {
-    titleText(slide, s.title, false);
-    slide.addText(bulletList(s.bullets || []), { x: 0.85, y: 1.5, w: W - 1.7, h: 5.3, fontSize: 24, color: T.dark, valign: "top", isTextBox: true, margin: 0 });
+    heading(slide, s.title);
+    txt(slide, list(s.bullets || [], 22), { x: X, y: 2.05, w: CW, h: 4.7, fontSize: 22 });
   }
-  footer(slide, dark);
-  slide.addText(String(idx + 1), { x: W - 1.0, y: H - 0.45, w: 0.5, h: 0.3, fontSize: 10, color: dark ? "BBBBBB" : T.muted, align: "right", isTextBox: true, margin: 0 });
   if (s.notes) slide.addNotes(s.notes);
-});
+}
 
-pres.writeFile({ fileName: outPath }).then(() => console.log("wrote " + outPath));
+const only = args.indexOf("--only");
+if (only > -1) { const n = +args[only + 1]; add(slides[n - 1], n); }
+else slides.forEach((s, i) => add(s, i + 1));
+pres.writeFile({ fileName: args[1] }).then(() => console.log("wrote " + args[1]));
