@@ -4,7 +4,7 @@
 //        node build_deck.js deck.json one.pptx --only 3    slide 3 alone (render.sh uses this for per-slide images)
 //        node build_deck.js deck.json --md SLIDES.md       the slides and notes as Markdown
 // deck.json: { "title", "footer", "slides": [ { "kind": "title|clock|bullets|two-col|table|screen|closing", "title", "subtitle",
-//   "images": [ { "src": "screens/x.png", "w": inches, "caption" } ]  (screen: real captures in a row, alt text in "notes"),
+//   "images": [ { "src": "screens/x.jpg", "w": inches, "caption" } ]  (screen: real captures in a row, alt text in "notes"),
 //   "bullets": [], "leftTitle", "left": [], "rightTitle", "right": [], "table": [["head", ...], [...]], "caption",
 //   "bar": { "at": 150 }, "notes" } ] }.  A table cell "TBD" is drawn muted: nothing live is filled in by hand.
 const fs = require("fs");
@@ -81,6 +81,16 @@ function bar(slide, y, { at = null, w = CW, captions = false } = {}) {
   }
 }
 
+// Pixel size of a PNG (bytes 16 and 20) or a JPEG (its start-of-frame marker), for the image's aspect ratio.
+function pixels(buf) {
+  if (buf.readUInt32BE(0) === 0x89504e47) return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+  for (let i = 2; i < buf.length; i += 2 + buf.readUInt16BE(i + 2)) {
+    const m = buf[i + 1];
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)];
+  }
+  throw new Error("not a PNG or JPEG");
+}
+
 const heading = (slide, t) => txt(slide, t, { x: X, y: 0.95, w: CW, h: 0.8, fontSize: 32, bold: true, valign: "bottom" });
 // Plain paragraphs, no bullet glyphs: pptxgenjs can't colour a bullet, and some renderers draw it black on the dark page.
 const list = (items, size, color = C.text) => items.map((b, i) => ({ text: b, options: { color, breakLine: i < items.length - 1,
@@ -123,8 +133,8 @@ function add(s, n) {
     const gap = 0.35, total = s.images.reduce((a, im) => a + im.w, 0) + gap * (s.images.length - 1);
     let x = X + (CW - total) / 2;
     s.images.forEach((im) => {
-      const file = path.join(__dirname, im.src), png = fs.readFileSync(file);   // PNG only: width and height sit at bytes 16 and 20
-      const h = (im.w * png.readUInt32BE(20)) / png.readUInt32BE(16);
+      const file = path.join(__dirname, im.src), [pw, ph] = pixels(fs.readFileSync(file));
+      const h = (im.w * ph) / pw;
       slide.addImage({ path: file, x, y: 2.05, w: im.w, h });
       slide.addShape(pres.shapes.RECTANGLE, { x, y: 2.05, w: im.w, h, fill: { type: "none" }, line: { color: C.line, width: 0.75 } });
       if (im.caption) txt(slide, im.caption, { x, y: 2.05 + h + 0.18, w: im.w, h: 0.9, fontSize: 15, color: C.muted });
@@ -140,4 +150,9 @@ function add(s, n) {
 const only = args.indexOf("--only");
 if (only > -1) { const n = +args[only + 1]; add(slides[n - 1], n); }
 else slides.forEach((s, i) => add(s, i + 1));
-pres.writeFile({ fileName: args[1] }).then(() => console.log("wrote " + args[1]));
+// pptxgenjs 3.12 stores every part uncompressed whatever its compression flag says: deflate the zip once more.
+const JSZip = require(require.resolve("jszip", { paths: [require.resolve("pptxgenjs", { paths: [process.cwd(), __dirname] })] }));
+pres.write({ outputType: "nodebuffer" })
+  .then((buf) => JSZip.loadAsync(buf))
+  .then((zip) => zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", compressionOptions: { level: 9 } }))
+  .then((buf) => { fs.writeFileSync(args[1], buf); console.log("wrote " + args[1]); });

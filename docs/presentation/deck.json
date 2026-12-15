@@ -59,12 +59,12 @@
       "title": "Every right question pins to the clock",
       "images": [
         {
-          "src": "screens/console-gray-pin.png",
+          "src": "screens/console-gray-pin.jpg",
           "w": 6.6,
           "caption": "Mid-call at 0:13. She dodged the address, so its pin is gray: asked, not given yet."
         },
         {
-          "src": "screens/clock-green-pin.png",
+          "src": "screens/clock-green-pin.jpg",
           "w": 4.6,
           "caption": "In the recorded call, a later ask gets the address and the same pin turns green."
         }
@@ -95,7 +95,7 @@
       "title": "How a call is scored",
       "images": [
         {
-          "src": "screens/scoring-flow.png",
+          "src": "screens/scoring-flow.jpg",
           "w": 11.8,
           "caption": "From the landing page. The dashed step is the only one a language model runs, and nothing it writes can earn a point."
         }
@@ -107,12 +107,12 @@
       "title": "The report shows the time and the card line behind it",
       "images": [
         {
-          "src": "screens/report-result.png",
+          "src": "screens/report-result.jpg",
           "w": 6.9,
           "caption": "Opens with a result line, then both times on the call clock."
         },
         {
-          "src": "screens/report-cited-line.png",
+          "src": "screens/report-cited-line.jpg",
           "w": 4.55,
           "caption": "Each note quotes the card line it is checked against and what you said, at the second you said it."
         }
