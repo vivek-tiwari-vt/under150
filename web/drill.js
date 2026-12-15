@@ -29,8 +29,8 @@ const U150Drill = (() => {
       box.innerHTML = `<section class="panel" aria-labelledby="drill-h"><h2 id="drill-h">Drill: before and after</h2>
         <p><b>First try:</b> ${x.before_ms == null ? "missed" : `${fmt(x.before_ms)}, ${secs(x.before_ms - cue)} after the cue`}.
         <b>This drill:</b> ${x.after_ms == null ? "not heard" : `${fmt(x.after_ms)}, ${secs(x.after_ms - cue)} after the cue`}.</p>
-        <p><a class="btn" href="/drill.html?of=${encodeURIComponent(x.parent_id)}">Retry it again</a>
-        <a href="/report.html?id=${encodeURIComponent(x.parent_id)}">Back to the full call</a></p></section>`;
+        <p class="actions"><a class="btn" href="/drill.html?of=${encodeURIComponent(x.parent_id)}">Try it again</a>
+        <a class="btn" href="/report.html?id=${encodeURIComponent(x.parent_id)}">Back to the full call</a></p></section>`;
       box.hidden = false;
       return;
     }
@@ -38,7 +38,8 @@ const U150Drill = (() => {
     if (!m) { box.hidden = true; return; }
     box.innerHTML = `<section class="panel" aria-labelledby="drill-h"><h2 id="drill-h">Retry this moment</h2>
       <p>${m.cue_line ? `The caller said <q>${esc(m.cue_line)}</q> at <time>${fmt(m.cue_t_ms)}</time>.` : "This one starts from the top of the call."}
-      ${m.before_ms == null ? "You never got to the next step." : `You got there at <time>${fmt(m.before_ms)}</time>.`}</p>
+      ${m.before_ms == null ? (m.protocol_line_id ? "You never got to this card line:" : "You never got to the next step.")
+        : `You got to ${m.protocol_line_id ? "this card line" : "it"} at <time>${fmt(m.before_ms)}</time>${m.protocol_line_id ? ":" : "."}`}</p>
       ${m.protocol_line_id ? `<p class="cite"><b>Protocol line ${esc(m.protocol_line_id)}</b> \u201c${esc(m.quoted_line)}\u201d</p>` : ""}
       <p><a class="btn" href="/drill.html?of=${encodeURIComponent(d.call_id)}">Retry this moment</a></p></section>`;
     box.hidden = false;
@@ -54,13 +55,16 @@ const U150Drill = (() => {
       p.innerHTML = `<span class="who">${esc(who)}</span>${esc(text)}`;
       log.append(p); log.scrollTop = log.scrollHeight;
     };
-    if (!of) { $("dsub").textContent = ""; status.textContent = "No call picked. Open a report and choose Retry this moment."; return; }
+    // No drill to run: drop the empty clock and transcript so the message and "Take a full call" are all that's left.
+    const fail = (msg) => { document.querySelector(".drill-clock").hidden = true; log.closest("section").hidden = true; status.textContent = msg; };
+    if (!of) return fail("No call picked. Open a report and choose Retry this moment.");
     let st;
     try { st = await post("/api/sim/start", { drill_of: of }); }
-    catch (e) { $("dsub").textContent = ""; status.textContent = `Can't start this drill: ${e.message}.`; return; }
+    catch (e) { return fail(`Can't start this drill: ${e.message}. Open a report and choose Retry this moment.`); }
     const m = st.drill, t0 = performance.now(), cue = m.cue_t_ms ?? 0;
     // Only the cardiac steps have a 1:30 or 2:30 line; other drills keep a grey clock.
     const timed = m.target === "recognized_arrest" || U150.COMPRESSION.has(m.target);
+    document.querySelector(".drill-clock").classList.toggle("untimed", !timed);
     const at = (ms) => `${(Math.min(ms, 180000) / 1800).toFixed(3)}%`;
     const tick = () => {
       const ms = cue + performance.now() - t0;
@@ -101,6 +105,7 @@ const U150Drill = (() => {
         const r = await post("/api/sim/end", { session_id: st.session_id, t_ms: Math.round(performance.now() - t0) });
         status.innerHTML = r.report_id ? `${esc(r.debrief)} <a href="/report.html?id=${encodeURIComponent(r.report_id)}">See the drill report</a>.`
           : "The drill stopped.";
+        (status.querySelector("a") || $("step")).focus();   // keyboard users land on the result, not the top of the page
       } catch (err) { status.textContent = `Couldn't end the drill: ${err.message}.`; }
     }
   }

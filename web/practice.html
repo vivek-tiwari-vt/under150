@@ -26,7 +26,7 @@
     <section class="screen picker" id="scr-pick" aria-labelledby="pick-title">
       <h1 id="pick-title">Pick a call</h1>
       <p class="lede">You're the call-taker. Type, or hold Space to talk. The caller answers what you ask and not much more. Turn your sound on: the line rings.</p>
-      <p class="small" id="card-note" hidden>This call is scored against your center's card.</p>
+      <p class="small" id="card-note" hidden>This call is scored against your center's card. Uploaded cards cover cardiac arrest calls, so only those are listed.</p>
       <div class="choose">
         <div>
           <ul class="pick-list" id="pick-list" aria-label="Scenarios"><li class="empty">Loading scenarios…</li></ul>
@@ -34,8 +34,8 @@
         </div>
         <div class="side">
           <form class="panel" id="browser-call" novalidate aria-labelledby="browser-title">
-            <h2 id="browser-title">Take a real call in your browser</h2>
-            <p class="dim small">A real phone line through Twilio, played in this tab: you talk, the caller hears you. Uses your microphone. The line picks the scenario. Get an access code from whoever is running your session.</p>
+            <h2 id="browser-title">Talk to the caller by voice</h2>
+            <p class="dim small">A voice call over Twilio, played in this tab: you talk, the caller hears you. Still a practice line. Uses your microphone. The line picks the scenario. Get an access code from whoever is running your session.</p>
             <label for="browser-code">Access code</label>
             <input id="browser-code" name="access_code" autocomplete="off" required>
             <p class="actions">

@@ -25,7 +25,7 @@ img, svg { display: block; max-width: 100%; }
 a { color: var(--text); text-underline-offset: 3px; text-decoration-color: var(--muted); }
 a:hover { text-decoration-color: var(--text); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
-h1[tabindex="-1"]:focus { outline: none; }   /* focus moves to each screen's heading for screen readers */
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }   /* focus moves to each screen's heading for screen readers */
 h1, h2, h3 { font-weight: 600; line-height: 1.15; letter-spacing: -.011em; margin: 0 0 12px; text-wrap: balance; }
 /* 1.25 scale from 16 px: 20, 25, 31.25, 39 */
 h1 { font-size: clamp(1.953rem, 4.6vw, 2.441rem); }
@@ -233,6 +233,9 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
   background: var(--surface); padding-right: 4px; line-height: 1.1rem; }   /* the line must not strike through its label */
 .track .tline.t90 { border-top: 2px solid var(--amber); } .track .tline.t90 span { color: var(--amber); }
 .track .tline.t150 { border-top: 2px solid var(--red); } .track .tline.t150 span { color: var(--red); }
+/* checklist calls have no 1:30 or 2:30 line: the marks go grey so nothing reads as a deadline */
+.track.untimed .tline.t90, .track.untimed .tline.t150 { border-top: 1px dashed var(--line); }
+.track.untimed .tline.t90 span, .track.untimed .tline.t150 span { color: var(--muted); }
 .track .now { position: absolute; left: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--text); top: 0; }
 .track .evt { position: absolute; left: 10px; max-width: calc(100% - 10px); font-size: .75rem; font-variant-numeric: tabular-nums;
   padding: 2px 8px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid; background: var(--bg); z-index: 1; }
@@ -368,3 +371,5 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
 .range.mini .mark { top: -4px; bottom: -4px; }
 #recent .tv-table td { white-space: nowrap; }   /* the table scrolls sideways on a phone instead of breaking dates */
 .drill .status { min-height: 0; }   /* an empty live region should not leave a gap above the transcript */
+.drill-clock.untimed .mark.m90, .drill-clock.untimed .mark.m150 { background: var(--line); }   /* checklist steps have no line */
+.drill-clock.untimed .range-labels .l90, .drill-clock.untimed .range-labels .l150 { color: var(--muted); }

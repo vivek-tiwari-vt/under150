@@ -53,9 +53,9 @@ document.getElementById("ring-form").addEventListener("submit", async (e) => {
     let body = {};
     try { body = await r.json(); } catch { /* non-JSON error page */ }
     if (r.ok && body.ok) say(body.message || "Calling you now. Answer and listen for the disclaimer.", "ok");
-    else if (body.error || typeof body.detail === "string") say(body.error || body.detail, "err");
     else if (r.status === 403) say("That access code didn't work. Check it with the person running your session.", "err");
     else if (r.status === 429) say("Too many calls with this code. Wait ten minutes and try again.", "err");
+    else if (body.error || typeof body.detail === "string") say(body.error || body.detail, "err");
     else say("Ring me isn't switched on for this server yet. Take a practice call in the browser instead.", "err");
   } catch {
     say("The server didn't answer. Check your connection, or take a practice call in the browser.", "err");

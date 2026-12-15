@@ -214,7 +214,10 @@ const Console = (() => {
     if (handlers.say) handlers.say({ text, t_ms });
     else if (!say.warned) { say.warned = true; addLine({ speaker: "system", text: "No caller engine on this build yet. Your words show here but nobody is scoring them." }); }
   }
-  $("talk").addEventListener("submit", (e) => { e.preventDefault(); say($("say").value); $("say").value = ""; });
+  $("talk").addEventListener("submit", (e) => {
+    e.preventDefault(); say($("say").value); $("say").value = "";
+    $("say").placeholder = "Your next line";   // the opening line hint only fits the first turn
+  });
   const mic = (on) => {
     if ($("mic").getAttribute("aria-pressed") === String(on)) return;
     $("mic").setAttribute("aria-pressed", on);
@@ -245,6 +248,9 @@ const Console = (() => {
       list.innerHTML = '<li class="empty">The scenario list did not load. Check that the server is running, then reload this page.</li>';
       return;
     }
+    const card = new URLSearchParams(location.search).get("card");
+    // An uploaded card maps the cardiac checks only (TOPIC_QUERIES), so its link offers cardiac calls only.
+    if (card) items = items.filter((s) => s.call_type === "cardiac_arrest");
     const esc = U150.esc, types = [...new Set(items.map((s) => s.call_type))];
     list.innerHTML = types.map((type) => {
       const t = U150.TYPES[type] || { label: type, kind: "" };
@@ -259,7 +265,7 @@ const Console = (() => {
     };
     list.addEventListener("click", (e) => { const b = e.target.closest(".pick"); if (b) pick(b.dataset.id); });
     if (wanted) pick(wanted);
-    $("card-note").hidden = !new URLSearchParams(location.search).get("card");
+    $("card-note").hidden = !card;
     $("pick-go").addEventListener("click", disclaimer);
   }
 
@@ -290,6 +296,7 @@ const Console = (() => {
     const s = Console.scenario;
     $("console-title").textContent = s.title;
     $("console-sub").textContent = `${U150.TYPES[s.call_type]?.label || ""}. ${U150.TYPES[s.call_type]?.kind || ""}`;
+    document.querySelector(".track").classList.toggle("untimed", U150.limitFor("", s.call_type) === Infinity);
     $("caller-name").textContent = s.caller.name;
     $("caller-rel").textContent = `Relation: ${s.caller.relation}`;
     setHiddenFacts(s.hidden_facts ?? 0);
