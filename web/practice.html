@@ -130,7 +130,7 @@
 
         <aside class="panel col" aria-labelledby="clock-h">
           <h2 id="clock-h">Clock</h2>
-          <div class="track" id="track" role="log" aria-live="polite" aria-label="Clock: steps pinned at the second you said them">
+          <div class="track" id="track" role="log" aria-live="polite" aria-label="Clock: steps pinned at the second you said them" aria-relevant="additions">
             <div class="tline" style="top:0"><span>0:00</span></div>
             <div class="tline t90" style="top:50%"><span>1:30</span></div>
             <div class="tline t150" style="top:83.333%"><span>2:30</span></div>
@@ -138,6 +138,7 @@
             <span class="now" id="now"></span>
           </div>
           <p class="hint" id="ev-empty" style="margin:0 0 16px">When you ask the right question or give the right instruction, it pins here at the second you said it.</p>
+          <p class="visually-hidden" id="pin-say" role="status"></p><!-- "Now given: address." once, when a dodged pin flips -->
           <h2 id="facts-h">Facts still hidden</h2>
           <ul class="locked" id="locked" aria-labelledby="facts-h"></ul>
         </aside>

@@ -15,6 +15,7 @@
  *                                line pass heard_text: the unheard rest of text shows struck through.
  *   Console.addEvent({type, t_ms, rule_id, answered?})   Pins a chip on the clock track: green before the line, amber after,
  *                                            grey "not given yet" when answered is false.
+ *   Console.updatePins([{type, t_ms}])      Flips those "not given yet" pins to done (the turn frame's pin_updates).
  *                                Compression events are measured against 150 s, all others against 90 s.
  *   Console.setPanic(n)          0..3 (Scenario.caller.start_panic scale).
  *   Console.setSpeaking(bool)    Animates the caller waveform.
@@ -143,18 +144,21 @@ const Console = (() => {
     }
   }
   // answered === false: the caller dodged what was asked (s1's first address ask). Not green, and the words say it.
+  // Built once. A flip only removes the "not given yet" span and swaps the class: a removal, which the clock
+  // log (additions only) keeps quiet, so the status line below announces it once.
   function paint(chip, pending) {
     const { t, type, rule } = chip.dataset, late = +t >= U150.limitFor(type, Console.scenario?.call_type);
-    const label = `${U150.fmt(+t)} ${type.replace(/_/g, " ")}${pending ? ", not given yet" : ""}`;
+    const label = `${U150.fmt(+t)} ${type.replace(/_/g, " ")}`;
     chip.className = `evt ${pending ? "pending" : late ? "late" : "ok"}`;
-    chip.textContent = label;
     chip.title = label + (rule ? ` (rule ${rule})` : "");
-    if (!pending) chip.insertAdjacentHTML("beforeend", `<span class="visually-hidden">, ${late ? "late" : "in time"}</span>`);   // the ✓ ! marks are CSS only; pending says it in words
+    if (!chip.firstChild) {
+      chip.textContent = label;
+      chip.insertAdjacentHTML("beforeend", pending ? '<span class="pend">, not given yet</span>'
+        : `<span class="visually-hidden">, ${late ? "late" : "in time"}</span>`);   // the ✓ ! marks are CSS only; pending says it in words
+    } else chip.querySelector(".pend")?.remove();
   }
   function addEvent({ type, t_ms, rule_id, answered }) {
     $("ev-empty")?.remove();
-    // A later ask that gets the answer settles the earlier dodged ones of the same kind.
-    if (answered === true) $("track").querySelectorAll(".evt.pending").forEach((c) => c.dataset.type === type && paint(c, false));
     const chip = document.createElement("span");
     Object.assign(chip.dataset, { t: t_ms, type, rule: rule_id || "" });
     paint(chip, answered === false);
@@ -162,6 +166,18 @@ const Console = (() => {
     layoutChips(); mini();
   }
 
+  // The engine's pin_updates: dodged pins whose fact came out this turn, whatever brought it out.
+  // The chip changes quietly (the clock log announces additions only); one status line says what came out.
+  function updatePins(list) {
+    const done = [];
+    for (const u of list) {
+      const chip = [...$("track").querySelectorAll(".evt.pending")].find((c) => c.dataset.type === u.type && +c.dataset.t === u.t_ms);
+      if (chip) { paint(chip, false); done.push(u.type.replace(/^asked_/, "").replace(/_/g, " ")); }
+    }
+    if (!done.length) return;
+    $("pin-say").textContent = `Now given: ${[...new Set(done)].join(", ")}. Its pin is done.`;
+    mini();
+  }
   function setPanic(n) {
     const lvl = Math.max(0, Math.min(3, n | 0));
     $("panic").dataset.level = String(lvl);
@@ -173,7 +189,7 @@ const Console = (() => {
   function mini() {
     const pin = $("track").querySelector(".evt:last-of-type"), left = $("locked").querySelectorAll("li:not(.open):not(.none)").length;
     $("mini-caller").textContent = `${speaking ? `${Console.scenario?.caller.name || "Caller"} is talking` : "Caller is quiet"}, ${$("panic-label").textContent.toLowerCase()}.`;
-    $("mini-pin").textContent = pin ? `Last pin: ${pin.firstChild.textContent}${pin.classList.contains("late") ? " (late)" : ""}.` : "No pins yet.";
+    $("mini-pin").textContent = pin ? `Last pin: ${pin.firstChild.textContent}${pin.classList.contains("late") ? " (late)" : pin.classList.contains("pending") ? ", not given yet" : ""}.` : "No pins yet.";
     const open = [...new Set([...$("track").querySelectorAll(".evt.pending")].map((c) => c.dataset.type.replace(/^asked_/, "").replace(/_/g, " ")))];
     $("mini-facts").textContent = `${open.length ? `Asked, not given yet: ${open.join(", ")}. ` : ""}Facts hidden: ${left}.`;
     // A longer strip can push the input partly off the bottom; bring it back, but not if the trainee scrolled away.
@@ -365,7 +381,7 @@ const Console = (() => {
 
   const api = {
     onSay: (fn) => (handlers.say = fn), onEnd: (fn) => (handlers.end = fn), onMic: (fn) => (handlers.mic = fn),
-    onAnswer: (fn) => (handlers.answer = fn), say, addLine, addEvent, setPanic, setSpeaking, revealFact, speak, hush, end, now, scenario: null,
+    onAnswer: (fn) => (handlers.answer = fn), say, addLine, addEvent, updatePins, setPanic, setSpeaking, revealFact, speak, hush, end, now, scenario: null,
   };
   boot();   // script sits at the end of <body>, so the DOM is ready
   drawWave(0);
