@@ -301,3 +301,74 @@ async def test_the_compression_count_carries_on_across_turns():
     assert nums[0][0] == 1, said
     flat = [n for turn in nums for n in turn]
     assert flat == list(range(1, len(flat) + 1)), said
+
+
+# First-time-judge QA, Dec 15 (engine repros R1-R3): debrief copy and the live pin match what happened.
+R1 = [
+    "911, what's going on?",
+    "Where are you? What's the address?",
+    "Is he awake? Is he breathing?",
+    "Help is coming. I need you to start CPR. Push hard on the middle of his chest.",
+    "Pull him down onto the floor, push down hard, count out loud with me.",
+]
+R2_S3 = [
+    "911, what's the address?",
+    "Is there an apartment number? And what happened?",
+    "Is he awake? How is he breathing?",
+    "That's not normal breathing. Help is on the way. Get him flat on the floor, hands in the middle of his chest, "
+    "push hard and fast. Count with me.",
+]
+
+
+async def _report(c, scenario, lines):
+    sid = (await _start(c, scenario))["session_id"]
+    turns = []
+    for i, text in enumerate(lines):
+        r = await _turn(c, sid, text, 2000 + 3000 * i)
+        assert r.status_code == 200
+        turns.append(r.json())
+    end = (await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 30_000})).json()
+    rep = (await c.get(f"/api/report/{end['report_id']}")).json()
+    return turns, rep["feedback"], end["debrief"]
+
+
+async def test_the_apartment_miss_says_what_happened_when_the_street_never_came():
+    async with _client() as c:
+        _, feedback, spoken = await _report(c, "s1_gasping_bed", R1)
+    apt = [f for f in feedback if f["kind"] == "missed" and "apartment" in f["message"]]
+    assert apt, feedback
+    msg = apt[0]["message"]
+    assert "apartment or unit number" in msg and "never got the street" in msg
+    assert "door number" not in msg and "the unit." not in msg
+    assert "door number" not in spoken
+
+
+async def test_the_apartment_miss_after_a_given_street_asks_plainly_for_the_number():
+    lines = ["What's the address?", "What's the address? I need it.", "Is he awake? Is he breathing normally?"]
+    async with _client() as c:
+        _, feedback, _ = await _report(c, "s1_gasping_bed", lines)
+    msg = next(f["message"] for f in feedback if f["kind"] == "missed" and "apartment" in f["message"])
+    assert "apartment or unit number" in msg and "never got the street" not in msg and "the unit." not in msg
+
+
+async def test_the_clock_notes_quote_the_words_that_earned_them():
+    async with _client() as c:
+        _, s1, _ = await _report(c, "s1_gasping_bed", R1)
+        _, s3, _ = await _report(c, "s3_says_breathing", R2_S3)
+    rec1 = next(f["message"] for f in s1 if f["message"].startswith(("You called it", "Recognition inferred")))
+    assert "start CPR" in rec1 and "Help is coming" not in rec1, rec1
+    done3 = next(f["message"] for f in s3 if f["message"].startswith("Required instructions complete"))
+    assert "not normal breathing" not in done3, done3
+    quoted = done3.split("“")[1].split("”")[0].rstrip(".")
+    assert quoted.lower() in R2_S3[3].lower() and len(quoted.split()) <= 8, quoted
+
+
+async def test_a_dodged_address_pin_reads_as_not_yet_given():
+    async with _client() as c:
+        sid = (await _start(c, "s1_gasping_bed"))["session_id"]
+        first = (await _turn(c, sid, "What's the address?", 2000)).json()
+        again = (await _turn(c, sid, "What's the address? I need it.", 5000)).json()
+        awake = (await _turn(c, sid, "Is he awake?", 8000)).json()
+    assert first["events"][0]["type"] == "asked_address" and first["events"][0]["answered"] is False
+    assert again["events"][0]["answered"] is True
+    assert awake["events"][0]["answered"] is True
