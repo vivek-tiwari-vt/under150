@@ -113,16 +113,21 @@ def upto(transcript: list[Utterance], cue_t_ms: int | None) -> list[Utterance]:
     return out
 
 
+def _after_cue(ms: int) -> str:
+    s = ms // 1000
+    return "under a second after the cue" if s == 0 else f"{s} second{'' if s == 1 else 's'} after the cue"
+
+
 def drill_feedback(s: Scenario, m: Moment, drill_events: list[ProtocolEvent],
                    card: dict[str, ProtocolLine]) -> list[FeedbackItem | str]:
     """One cited item: the step done in the drill (with seconds from the cue, before and after) or missed again."""
     start = m.cue_t_ms or 0
     hit = _first([e for e in drill_events if e.t_ms > (-1 if m.cue_t_ms is None else m.cue_t_ms)], achieves(m.target))
     first = ("missed it" if m.before_ms is None
-             else f"{fmt_mmss(m.before_ms)}, {(m.before_ms - start) // 1000} seconds after the cue")
+             else f"{fmt_mmss(m.before_ms)}, {_after_cue(m.before_ms - start)}")
     if hit is None:
         msg = f"In the drill it still wasn't heard (first try: {first}). " + MISSED_SAY.get(m.target, "")
         return [_item(card, m.target.value, "missed", msg.strip())]
-    msg = (f"In the drill: {fmt_mmss(hit.t_ms)}, {(hit.t_ms - start) // 1000} seconds after the cue. "
+    msg = (f"In the drill: {fmt_mmss(hit.t_ms)}, {_after_cue(hit.t_ms - start)}. "
            f"First try: {first}.")
     return [_item(card, m.target.value, "met", msg, hit)]

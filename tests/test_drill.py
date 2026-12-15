@@ -1,4 +1,5 @@
 """Drill the miss: restart a finished call at the moment before its first missed or late step (pure rules)."""
+import pytest
 from under150.domain.clock import compute_intervals
 from under150.domain.drill import Moment, drill_feedback, pick_moment, replay, upto
 from under150.domain.models import Detector, EventType as E, ProtocolEvent, Speaker
@@ -75,3 +76,12 @@ def test_drill_feedback_cites_the_line_and_shows_before_and_after():
     assert "4 seconds after" in hit.message and "80 seconds" in hit.message
     [miss] = drill_feedback(s, m, [_ev("asked_address", 40_000)], card)
     assert miss.kind == "missed" and miss.protocol_line_id == "L5"
+
+
+@pytest.mark.parametrize("after_ms, said", [(1_000, "1 second after"), (1_999, "1 second after"),
+                                            (500, "under a second after"), (2_000, "2 seconds after")])
+def test_drill_seconds_read_as_plain_english(after_ms, said):
+    m = Moment(target=E.RECOGNIZED_ARREST, cue_t_ms=30_000, before_ms=31_000)
+    [hit] = drill_feedback(load_scenario("s1_gasping_bed"), m, [_ev("recognized_arrest", 30_000 + after_ms)], load_card())
+    assert said in hit.message and "1 seconds" not in hit.message and "0 seconds" not in hit.message
+    assert "First try: 0:31, 1 second after the cue." in hit.message
