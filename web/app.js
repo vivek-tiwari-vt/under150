@@ -31,7 +31,7 @@
   }
   const esc = U150.esc, types = [...new Set(items.map((s) => s.call_type))];
   // Ring me offers only what the phone line can run; the rest are named so nobody hunts for them.
-  const phone = items.filter((s) => U150.phoneOk(s)), sim = items.filter((s) => !U150.phoneOk(s));
+  const phone = items.filter((s) => s.phone), sim = items.filter((s) => !s.phone);
   document.getElementById("ring-scn").insertAdjacentHTML("beforeend", phone.map((s) => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join(""));
   const note = document.getElementById("ring-sim");
   note.textContent = sim.length ? `Simulator only, not on the phone: ${sim.map((s) => s.title).join("; ")}.` : "";

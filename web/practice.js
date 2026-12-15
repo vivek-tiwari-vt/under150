@@ -176,6 +176,9 @@ const Console = (() => {
     $("mini-pin").textContent = pin ? `Last pin: ${pin.firstChild.textContent}${pin.classList.contains("late") ? " (late)" : ""}.` : "No pins yet.";
     const open = [...new Set([...$("track").querySelectorAll(".evt.pending")].map((c) => c.dataset.type.replace(/^asked_/, "").replace(/_/g, " ")))];
     $("mini-facts").textContent = `${open.length ? `Asked, not given yet: ${open.join(", ")}. ` : ""}Facts hidden: ${left}.`;
+    // A longer strip can push the input partly off the bottom; bring it back, but not if the trainee scrolled away.
+    const r = $("talk").getBoundingClientRect();
+    if (getComputedStyle($("mini")).display !== "none" && r.top < innerHeight && r.bottom > innerHeight) $("talk").scrollIntoView({ block: "end" });
   }
   function setSpeaking(on) {
     speaking = !!on;
@@ -298,7 +301,7 @@ const Console = (() => {
       $("pick-go").disabled = !Console.scenario;
       const s = Console.scenario;   // the voice call below plays the same scenario when the phone line can run it
       $("browser-scn").textContent = !s ? "Pick a scenario on the left, or the line picks one."
-        : U150.phoneOk(s) ? `The voice call plays “${s.title}”.`
+        : s.phone ? `The voice call plays “${s.title}”.`
         : `“${s.title}” runs in this simulator only, so a voice call plays one the line picks.`;
     };
     list.addEventListener("click", (e) => { const b = e.target.closest(".pick"); if (b) pick(b.dataset.id); });

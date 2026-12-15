@@ -226,7 +226,7 @@ pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .
 .calltime .small { color: var(--muted); }
 .bigclock { font-size: clamp(2.4rem, 6vw, 3.2rem); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .console { display: grid; grid-template-columns: 250px minmax(0, 1fr) 290px; gap: 16px; align-items: start; }
-.mini { display: none; margin: 0 0 8px; font-size: .85rem; color: var(--muted); }
+.mini { display: none; margin: 8px 0 0; font-size: .85rem; color: var(--muted); }
 .col { padding: 16px; }
 .col h2 { font-size: .875rem; font-weight: 600; color: var(--muted); margin-bottom: 12px; letter-spacing: 0; }
 .caller-name { font-size: 1.4rem; font-weight: 600; margin: 0; }

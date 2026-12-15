@@ -32,7 +32,7 @@
       await loadSdk().catch(() => { throw "sdk"; });
       device = new Twilio.Device(body.token, { closeProtection: true });
       const s = typeof Console !== "undefined" ? Console.scenario : null;   // the scenario picked on this page
-      call = await device.connect(s && U150.phoneOk(s) ? { params: { scenario_id: s.id } } : {});
+      call = await device.connect(s && s.phone ? { params: { scenario_id: s.id } } : {});
       starred = false; hang.textContent = "End call *";
       say("Connecting. You'll hear the disclaimer first.", "ok");
       hang.hidden = false;
