@@ -39,14 +39,14 @@ Cardiac arrest calls are scored against the two AHA times. The other call types 
 ## Screens
 Captured from synthetic simulator calls on a local server.
 
-![A typed practice cardiac call in the simulator, from the first line to the report: the call clock runs, each right question pins to the clock, then the report shows both times and the debrief](docs/media/practice-call.webp)
+![A typed practice cardiac call in the simulator, from the first line to the report: the call clock runs and each right question pins to it. The caller dodges the first address ask, so it pins gray as not given yet, and turns green when a later ask gets the address. The report then opens with its result line, both times and the debrief](docs/media/practice-call.webp)
 
 | | |
 |---|---|
-| ![Landing page: the 0:00 to 3:00 call clock with the 1:30 and 2:30 practice lines, and Take a practice call](docs/media/landing.webp) | ![The practice console mid-call: caller card, transcript, and the clock with asked address, conscious, breathing and recognized arrest pinned at their seconds](docs/media/console.webp) |
-| ![Report: recognition at 0:13 and required instructions at 0:21, each on the call clock, with a Retry this moment offer for the missed apartment line](docs/media/report.webp) | ![Report debrief: each note quotes the protocol card line it is checked against and what the trainee said, next to the facts the caller held back](docs/media/report-citations.webp) |
+| ![Landing page: the 0:00 to 3:00 call clock with the 1:30 and 2:30 practice lines, and Take a practice call](docs/media/landing.webp) | ![The practice console mid-call: caller card, transcript, and the clock with the dodged address ask pinned gray as not given yet, and conscious and breathing pinned green at their seconds](docs/media/console.webp) |
+| ![Report: a result line (both practice lines met, one missed card line), recognition at 0:17 and required instructions at 0:24 on the call clock, and a Retry this moment offer for the missed apartment line](docs/media/report.webp) | ![Report debrief: each note quotes the protocol card line it is checked against and what the trainee said, next to the facts the caller held back](docs/media/report-citations.webp) |
 | ![Drill one moment: the call picks up where the apartment number was missed, and the trainee asks for it 3 seconds after the cue](docs/media/drill.webp) | ![Trainer view: cardiac simulator calls on time against 1:30 and 2:30, and the most missed card lines](docs/media/trainer.webp) |
-| ![Card upload: a fictional center card mapped line by line to the checks the rules listen for](docs/media/card-map.webp) | <img src="docs/media/landing-phone.webp" width="180" alt="Landing page on a phone at 375 px"> <img src="docs/media/console-phone.webp" width="180" alt="Practice console on a phone at 375 px, mid-call"> |
+| ![Card upload: a fictional center card mapped line by line to the checks the rules listen for](docs/media/card-map.webp) | <img src="docs/media/landing-phone.webp" width="180" alt="Landing page on a phone at 375 px"> <img src="docs/media/console-phone.webp" width="180" alt="Practice console on a phone at 375 px, mid-call, with the status strip above the input: last pin, and the address asked but not given yet"> |
 
 ## Start in 3 commands
 ```bash
