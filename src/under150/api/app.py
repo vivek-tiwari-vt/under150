@@ -63,7 +63,36 @@ async def _lifespan(_app: FastAPI):
     await aclose_clients()
 
 
-app = FastAPI(title="Under150 training line", lifespan=_lifespan)
+# No API explorer on a public line: it would hand anyone a form for every route.
+app = FastAPI(title="Under150 training line", lifespan=_lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+SECURITY_HEADERS = [
+    (b"x-content-type-options", b"nosniff"),
+    (b"referrer-policy", b"no-referrer"),  # report ids ride in page URLs
+    (b"x-frame-options", b"DENY"),
+    # Framing and plugins only: script/style/connect sources wait until the browser call is tested live (DECISIONS).
+    (b"content-security-policy", b"frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"),
+]
+
+
+class _SecurityHeaders:
+    """Plain ASGI, not BaseHTTPMiddleware, so streamed sim turns and recordings keep their disconnect handling."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def with_headers(message) -> None:
+            if message["type"] == "http.response.start":
+                message["headers"] = [*message.get("headers", []), *SECURITY_HEADERS]
+            await send(message)
+
+        await self.app(scope, receive, with_headers)
+
+
+app.add_middleware(_SecurityHeaders)
 WEB = Path(__file__).resolve().parents[3] / "web"
 CALL_KINDS = frozenset({"dial_in", "ring_me", "harness", "browser"})
 _rotation = itertools.count()
@@ -638,6 +667,13 @@ def _pin_updates(ses: CallSession, prev_revealed: set[str], before: int) -> list
     return out
 
 
+def _heard_prefix(ses: CallSession, heard: str) -> bool:
+    """The page's heard_text must be the start of the caller's last line, as ConversationRelay's is. Other text
+    would put words in the caller's side of the LLM history and the detector's echo check; it is dropped."""
+    last = next((u.text for u in reversed(ses.transcript) if u.speaker is Speaker.CALLER), "")
+    return " ".join(last.split()).startswith(" ".join(heard.split()))
+
+
 async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None):
     """One trainee turn: a "turn" frame (events, clock, facts released) at once, then each "say" chunk
     of the caller's reply (filler first), then "done". If the browser drops the stream (the trainee cut
@@ -646,7 +682,7 @@ async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None
         call.cut_in.clear()
         ses = call.session
         t_ms = call.last_t_ms = max(t_ms, call.last_t_ms + 1)  # one turn, one moment: reveal_times groups by t_ms
-        if heard is not None:
+        if heard is not None and _heard_prefix(ses, heard):
             ses.on_interrupt(heard, t_ms)  # the last caller line: the trainee heard only this part
         before, prev_revealed = len(ses.events), set(ses.state.revealed)
         a = ses.on_prompt(text, t_ms)
@@ -728,7 +764,7 @@ async def sim_end(payload: dict):
             return _bad("no such practice call", 404)
         ses = call.session
         t = max((t_ms if _ms(t_ms) else 0) + call.t_offset, call.last_t_ms)
-        if isinstance(heard, str) and len(heard) <= MAX_HEARD_CHARS and not ses.ended:
+        if isinstance(heard, str) and len(heard) <= MAX_HEARD_CHARS and not ses.ended and _heard_prefix(ses, heard):
             ses.on_interrupt(heard, t)
         ses.tick(t)  # past 6 minutes the call ended on max_duration
         ses.on_dtmf("*", t)  # otherwise the trainee hung up (star or the End button)
