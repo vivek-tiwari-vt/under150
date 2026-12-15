@@ -26,7 +26,7 @@ def test_lists_every_scenario_without_fact_text():
     for sid in ids:
         for fact in load_scenario(sid).facts:
             assert fact.text.lower() not in raw, (sid, fact.id)
-    assert all(set(c) == {"id", "title", "call_type", "caller", "teaser", "hidden_facts"} for c in body)
+    assert all(set(c) == {"id", "title", "call_type", "caller", "teaser", "hidden_facts", "phone"} for c in body)
     assert all(set(c["caller"]) == {"name", "relation"} for c in body)
 
 

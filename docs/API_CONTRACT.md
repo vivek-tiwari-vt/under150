@@ -46,6 +46,10 @@ Never sent: `sendDigits`.
 
 ## Our routes
 
+### `GET /api/scenarios`
+- 200 `[{ "id", "title", "call_type", "caller": {"name", "relation"}, "hidden_facts": int, "teaser", "phone": bool }]`, one card per file in `data/scenarios/`. Never fact text.
+- `phone`: Ring me, the browser call and `PHONE_ROTATION` can run it. It is the same set `/twiml/voice` checks (`PHONE_IDS`: every scenario without a curveball, D22, D29); `tests/test_phone_scenarios.py` holds the two together.
+
 ### `POST /api/ring-me`
 - Body `{ "to": "+13125550100", "access_code": "...", "scenario_id": "st1_woke_up_this_way" }` (`scenario_id` optional; a known phone scenario is added to the call URL as `&scenario=`, anything else is logged and left out)
 - 200 `{ "ok": true, "call_sid_suffix": "a1b2" }` | 400 `{ "error": "refused: emergency or short code" }` | 403 wrong code | 429 rate limited (3 per 10 min per code).

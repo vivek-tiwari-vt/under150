@@ -94,3 +94,14 @@ async def test_ring_me_passes_a_known_scenario_into_the_call_url(monkeypatch):
         "https://line.example/twiml/voice?kind=ring_me&scenario=od1_roommate_gurgling",
         "https://line.example/twiml/voice?kind=ring_me",
     ]
+
+
+async def test_the_library_phone_flag_and_the_twiml_check_agree(env):
+    """web/common.js used to copy the simulator-only list; it reads `phone` now. Both come from one source."""
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        cards = (await c.get("/api/scenarios")).json()
+    assert {type(x.get("phone")) for x in cards} == {bool}
+    for card in cards:
+        ran = _sid(await _voice(f"?kind=ring_me&scenario={card['id']}")) == card["id"]
+        assert ran is card["phone"], card["id"]
+    assert {x["id"] for x in cards if not x["phone"]} == {"s4_hard_to_calm", "s5_dropped_call", "s6_bystander"}

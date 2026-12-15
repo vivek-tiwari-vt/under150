@@ -415,6 +415,7 @@ def scenarios() -> list[dict]:
                 "caller": {"name": s.caller.name, "relation": s.caller.relation},
                 "hidden_facts": len(s.facts),
                 "teaser": f"{n} trap{'s' if n != 1 else ''} on this call.",
+                "phone": s.id in PHONE_IDS,  # the set /twiml/voice accepts (curveballs: simulator only, D22, D29)
             }
         )
     return out
