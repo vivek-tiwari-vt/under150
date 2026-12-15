@@ -14,6 +14,7 @@ const Report = (() => {
   function state(msg) { $("state").innerHTML = msg; $("state").hidden = false; $("report").hidden = true; }
 
   // "18 seconds" under a minute, "1:05" above: how a trainer says it out loud.
+  const whole = (ms) => Math.floor(ms / 1000) * 1000;   // the second the clock showed, as the spoken debrief counts it
   const span = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? `${s} second${s === 1 ? "" : "s"}` : fmt(ms); };
   function time(el, ms, target, what, never) {
     el.querySelector(".v").textContent = fmt(ms);
@@ -23,7 +24,7 @@ const Report = (() => {
     el.querySelector(".dot").hidden = ms == null;   // never reached: an empty bar, not a full one
     el.querySelector(".dot").style.setProperty("--k", k); el.querySelector(".fill").style.setProperty("--k", k);
     el.querySelector(".verdict").textContent = ms == null ? never :
-      ms < target ? `${what} at ${fmt(ms)}. ${span(target - ms)} to spare.` : `${what} at ${fmt(ms)}. ${span(ms - target)} past the line.`;
+      ms < target ? `${what} at ${fmt(ms)}. ${span(target - whole(ms))} to spare.` : `${what} at ${fmt(ms)}. ${span(whole(ms) - target)} past the line.`;
   }
 
   function render(d, scenario = null) {
@@ -33,6 +34,14 @@ const Report = (() => {
     $("subtitle").textContent = `${sample ? "Sample debrief of a synthetic simulator call, saved with the site." : "Practice call debrief."} Not a real call.${scenario ? ` Caller: ${scenario.caller.name}, ${scenario.caller.relation}.` : ""}`;
     const pack = scenario && scenario.call_type !== "cardiac_arrest";
     $("t-rec").parentElement.parentElement.hidden = !!pack;
+    // One line on top that answers "how did I do?" before any detail.
+    const line = (ms, target, what) => ms == null ? `${what} never reached` : ms < target ? `${what} at ${fmt(ms)}, inside ${fmt(target)}` : `${what} at ${fmt(ms)}, past ${fmt(target)}`;
+    if (!pack) {
+      const r = d.intervals?.recognition_ms ?? null, c = d.intervals?.first_compression_ms ?? null;
+      const both = r != null && r < targets.recognition_ms && c != null && c < targets.first_compression_ms;
+      $("result").textContent = `${both ? "Both practice lines met." : "Not both practice lines yet."} ${line(r, targets.recognition_ms, "Recognition")}; ${line(c, targets.first_compression_ms, "all required instructions")}. The notes below say what to tighten.`;
+      $("result").hidden = false;
+    }
     if (!pack) {
       time($("t-rec"), d.intervals?.recognition_ms ?? null, targets.recognition_ms, "Recognition", "Recognition not reached.");
       time($("t-comp"), d.intervals?.first_compression_ms ?? null, targets.first_compression_ms, "Required instructions complete", "Required instructions not completed.");
@@ -91,6 +100,8 @@ const Report = (() => {
       const items = (d.feedback || []).filter((f) => f.kind !== "note");
       const done = items.filter((f) => f.kind !== "missed").length;
       $("ck-sec").hidden = false;
+      $("result").textContent = `Checklist call, not timed. You covered ${done} of ${items.length} lines on the card. The notes below say what you missed.`;
+      $("result").hidden = false;
       $("ck-score").textContent = `Practice review, not scored. You covered ${done} of ${items.length} lines on the card. ` +
         "The rules listen for set phrasings: if you said a step another way, check it against the transcript.";
       $("checklist").innerHTML = items.map((f) => `<li><span class="${f.kind === "missed" ? "x" : "y"}" aria-hidden="true">${f.kind === "missed" ? "✗" : "✓"}</span>

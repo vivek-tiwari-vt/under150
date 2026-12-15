@@ -447,3 +447,5 @@ pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .
   .range .dot { background: #000; border-color: #fff; }
   .foot { margin-top: 14px; padding-block: 8px 0; }
 }
+
+#result { font-size: 1.1rem; font-weight: 600; margin: 16px 0 20px; max-width: 68ch; }

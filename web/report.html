@@ -31,13 +31,13 @@
   <main id="main" class="wrap stage">
     <h1 id="title">Your practice call</h1>
     <p class="dim" id="subtitle">Practice call debrief. Not a real call.</p>
+    <p class="lede" id="result" hidden></p>
 
     <div id="state" class="empty" role="status" hidden></div>
 
     <div id="report" hidden>
       <p class="actions no-print"><button type="button" class="btn" id="copy-link">Copy link</button> <span class="status" id="copy-status" role="status"></span></p>
       <p class="print-only dim" id="print-url"></p>
-      <div id="drill-offer" hidden style="margin-bottom:2rem"></div><!-- Drill the miss: filled by drill.js -->
       <section aria-label="Your two times">
         <div class="times">
           <div class="panel time" id="t-rec">
@@ -53,6 +53,7 @@
         </div>
         <p class="dim">These times are from the simulation clock. It does not measure physical compressions.</p>
       </section>
+      <div id="drill-offer" hidden style="margin-top:2rem"></div><!-- Drill the miss: filled by drill.js -->
 
       <section class="panel scrub" aria-labelledby="replay-h">
         <h2 id="replay-h">Replay the call</h2>
@@ -66,12 +67,12 @@
       <div class="report-grid">
         <section aria-labelledby="fb-h">
           <h2 id="fb-h">Debrief</h2>
-          <p class="dim">Each note gives the card line it's checked against and what you actually said.</p>
+          <p class="dim">A card is the script a dispatch center works from. Each note names the card line it's checked against (L1 is line 1) and quotes what you said.</p>
           <ul class="feedback" id="feedback"></ul>
         </section>
         <div>
           <section aria-labelledby="facts-h" id="facts-sec" hidden>
-            <h2 id="facts-h">What the caller didn't volunteer</h2>
+            <h2 id="facts-h">Facts the caller held back until asked</h2>
             <ul class="facts" id="facts"></ul>
           </section>
           <section aria-labelledby="ck-h" id="ck-sec" hidden>
