@@ -230,6 +230,30 @@ async def healthz():
     return {"ok": True, "training_only": True, "note": NOT_A_PROTOCOL}
 
 
+def _phone_id(raw: str | None, where: str) -> str | None:
+    """A scenario id from Twilio's request, if the phone line can run it (curveballs are simulator only, D22).
+    Anything else is logged and dropped: the caller still gets a call from the rotation, never an error."""
+    if not raw:
+        return None
+    if raw in PHONE_IDS:
+        return raw
+    log.warning("unknown scenario %r on a %s call: using the rotation", raw[:60], where)
+    return None
+
+
+def _phone_rotation(settings: config.Settings) -> tuple[str, ...]:
+    """PHONE_ROTATION's known ids, in order; the default three when it is empty or names none."""
+    ids = [i.strip() for i in settings.phone_rotation.split(",") if i.strip()]
+    known = tuple(i for i in ids if _phone_id(i, "PHONE_ROTATION"))
+    return known or DEFAULT_ROTATION
+
+
+def _caller_voice(s: Scenario, settings: config.Settings) -> str | None:
+    """The scenario's configured voice (`voice_env`), else the first voice, else the provider default."""
+    by_env = {"CALLER_VOICE_ID": settings.caller_voice_id, "CALLER_VOICE_ID_2": settings.caller_voice_id_2}
+    return by_env[s.caller.voice_env] or settings.caller_voice_id or None
+
+
 @app.post("/twiml/voice")
 async def twiml_voice(request: Request) -> Response:
     """Twilio Voice URL. Validate X-Twilio-Signature, pick a scenario (memory or rotation),
@@ -252,9 +276,13 @@ async def twiml_voice(request: Request) -> Response:
     phone = "" if kind == "browser" else form.get("To" if kind == "ring_me" else "From", "")
     tid = trainee_id(settings.server_salt, phone) if settings.server_salt and phone else None
     conn = db()
-    weakest = repo.weakest_cue(conn, tid) if tid else None
-    traps = {sid: load_scenario(sid).traps for sid in DEFAULT_ROTATION} if weakest else None
-    scenario_id = pick_scenario(next(_rotation), weakest_trap=weakest, traps_by_scenario=traps)
+    # Ring me names one in its URL; a browser call in its device.connect params (sent as POST fields).
+    scenario_id = _phone_id(request.query_params.get("scenario") or form.get("scenario_id"), kind)
+    if scenario_id is None:
+        rotation = _phone_rotation(settings)
+        weakest = repo.weakest_cue(conn, tid) if tid else None
+        traps = {sid: load_scenario(sid).traps for sid in rotation} if weakest else None
+        scenario_id = pick_scenario(next(_rotation), rotation, weakest_trap=weakest, traps_by_scenario=traps)
     repo.create_call(conn, scenario_id, kind, tid, form.get("CallSid") or None)
     params = {"scenario_id": scenario_id, "call_kind": kind}
     base = settings.public_base_url.rstrip("/")
@@ -263,7 +291,7 @@ async def twiml_voice(request: Request) -> Response:
             _ws_url(settings),
             f"{base}/twiml/after",
             params,
-            voice=settings.caller_voice_id or None,
+            voice=_caller_voice(load_scenario(scenario_id), settings),
             tts_provider=settings.tts_provider,
             transcription_provider=settings.transcription_provider,
         )
@@ -385,7 +413,7 @@ def scenarios() -> list[dict]:
 
 @app.post("/api/ring-me")
 async def ring_me(payload: dict, request: Request) -> dict:
-    """{to, access_code} -> places an outbound call. Access code + allowlist + rate limit."""
+    """{to, access_code, scenario_id?} -> places an outbound call. Access code + allowlist + rate limit."""
     settings = config.load()
     code = str(payload.get("access_code", ""))
     if refused := _gate(settings, request, code):
@@ -396,9 +424,14 @@ async def ring_me(payload: dict, request: Request) -> dict:
         return JSONResponse({"error": str(e)}, status_code=400)
     if _rate_limited(code, now := _now()):
         return JSONResponse({"error": "rate limited: 3 calls per 10 minutes"}, status_code=429)
+    url = f"{settings.public_base_url.rstrip('/')}/twiml/voice?kind=ring_me"
+    if picked := _phone_id(
+        payload.get("scenario_id") if isinstance(payload.get("scenario_id"), str) else None, "ring_me"
+    ):
+        url += f"&scenario={picked}"  # a known id: letters, digits and underscores only
     voice = TwilioVoice(settings.twilio_account_sid, settings.twilio_auth_token, settings.twilio_phone_number)
     try:
-        sid = await voice.ring(to, f"{settings.public_base_url.rstrip('/')}/twiml/voice?kind=ring_me")
+        sid = await voice.ring(to, url)
     except Exception:  # noqa: BLE001  never echo Twilio's error body to the page
         log.exception("ring me failed")
         repo.drop_hit(db(), _key(code), now)  # a call that was never placed does not use up a slot
