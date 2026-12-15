@@ -254,8 +254,8 @@ const Console = (() => {
     const esc = U150.esc, types = [...new Set(items.map((s) => s.call_type))];
     list.innerHTML = types.map((type) => {
       const t = U150.TYPES[type] || { label: type, kind: "" };
-      return `<li class="group-h">${esc(t.label)} <span>${esc(t.kind)}</span></li>` + items.filter((s) => s.call_type === type).map((s) =>
-        `<li><button class="pick" aria-pressed="false" data-id="${esc(s.id)}"><h3>${esc(s.title)}</h3>
+      return `<li class="group-h"><h2>${esc(t.label)} <span>${esc(t.kind)}</span></h2></li>` + items.filter((s) => s.call_type === type).map((s) =>
+        `<li><button class="pick" aria-pressed="false" data-id="${esc(s.id)}"><span class="pick-t">${esc(s.title)}</span>
         <p class="who">Caller: ${esc(s.caller.name)}, ${esc(s.caller.relation)}</p></button></li>`).join("");
     }).join("");
     const pick = (id) => {
