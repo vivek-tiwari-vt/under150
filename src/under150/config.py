@@ -17,7 +17,6 @@ class Settings:
     llm_base_url: str
     llm_api_key: str
     caller_model_id: str
-    detector_model_id: str
     caller_voice_id: str
     caller_voice_id_2: str
     tts_provider: str
@@ -46,7 +45,6 @@ def load() -> Settings:
         llm_base_url=g("LLM_BASE_URL"),
         llm_api_key=g("LLM_API_KEY"),
         caller_model_id=g("CALLER_MODEL_ID"),
-        detector_model_id=g("DETECTOR_MODEL_ID"),
         caller_voice_id=g("CALLER_VOICE_ID"),
         caller_voice_id_2=g("CALLER_VOICE_ID_2"),
         tts_provider=g("TTS_PROVIDER", "ElevenLabs"),
