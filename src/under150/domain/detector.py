@@ -45,7 +45,7 @@ R = {
     # an ask for the unit, not the word: "stay in your apartment" is not one
     "apt": re.compile(
         r"\b(what|which)('s| is)?( the| your)? (apartment|unit)\b|\b(apartment|unit) (number|or)\b|\bhouse or\b"
-        r"|\bis (it|that|this) an? apartment\b"
+        r"|\bis (it|that|this) an? apartment\b|\bincluding the (apartment|unit)\b"
     ),
     "cb": re.compile(
         r"\bcalling from\b|\bcall ?back\b|\bphone number\b|\breach you\b|\bnumber (to|i can) (call|reach)\b|\bget your number\b"
@@ -53,12 +53,12 @@ R = {
         r"|\bwhat number (are you on|can i|should (we|i)|do (we|i))\b|\bnumber,? phone\b|\bphone,? you got a number\b|\byou got a number\b"
     ),
     "consc": re.compile(
-        r"\b(awake|conscious|responsive|answering you)\b|\b(will|does|can|is) (he|she|they) answer(ing)? (you|me)\b"
+        r"\b(awake|conscious|responsive|answering you)\b|\b(will|does|can|is) (he|she|they) answer(ing)?\b"
     ),
     "breath_norm_q": re.compile(
         r"\bbreath\w*\b.*\bnormal\w*\b|\bnormal\w*\b.*\bbreath\w*\b|\bhow('s| is) (he|she|they) breathing\b"
         r"|\b(snoring|gasping|gurgling)\b|\bdescribe (the |his |her |their )?breathing\b|^is it normal\b"
-        r"|\bhow('s| is)? (he|she|they) (is |are )?breath(ing|e|es)?\b|\bwhat kind of breathing\b"
+        r"|\bhow('s| is)? (he|she|they) (is |are )?breath(ing|e|es)?\b|\bwhat kind of breathing\b|\bbreathing how\b"
         r"|\bbreath(ing|e|es)?\b.{0,25}\b(sound|sounds|look|looks)\b|\b(sound|look)s? (of|like)\b.{0,20}\bbreath|\bwhen (he|she|they) breathes?\b"
     ),
     "breath_q": re.compile(r"\bbreath(ing|e)\b|\bgetting (any )?air\b"),
@@ -74,10 +74,12 @@ R = {
         r"|^flat on (his|her|their) back$|\bonto the (pavement|ground|floor)\b|^down on the (floor|ground)\b"
     ),
     "hands": re.compile(
-        r"\b(center|centre|middle) of (the |his |her |their )?chest\b|\bhands? on (his|her|their|the) chest\b|\bother hand on top\b"
+        r"\b(center|centre|middle) of (the |his |her |their )?chest\b|\bhands? on (his |her |their |the )?chest\b|\bother hand on top\b"
         r"|\b(center|centre|middle) chest\b|\bchest (center|centre|middle)\b|\bheel of (your |the |one )?hand\b.{0,30}\bchest\b|\bchest\b.{0,30}\bheel of (your |the |one )?hand\b"
     ),
-    "push": re.compile(r"\b(push|press|pump)(ing)?\b(\s+\w+){0,3}?\s+(hard|fast|down)(er)?\b|\bpush hard\b"),
+    "push": re.compile(
+        r"\b(push|press|pump)(ing)?\b(\s+\w+){0,3}?\s+(hard|fast|down)(er)?\b|\bpush hard\b|^hard and fast\b"
+    ),
     "count": re.compile(r"\bcount\b|\bone two three\b"),
     "cont": re.compile(
         r"\b(don'?t|do not|no) stop\b|\bkeep (going|it up|push|pushing|pressing|pumping|doing (compressions|cpr))\b"
@@ -89,7 +91,7 @@ FLOOR_TERSE = re.compile(r"^((him|her|them) )?on (the )?floor\b|^floor$")
 # Where / on what the patient lies (asked_position, cardiac only): asked as a question, never scored.
 POSITION_Q = re.compile(
     r"\b(lying|laying) (on|down)\b|\bwhere('s| is) (he|she) (lying|laying)\b|\bsurface\b|\bwhat('s| is) (he|she) on\b"
-    r"|^(is|are) (he|she) (on|in|up on) (the |a |his |her )?(bed|floor|ground|couch|sofa|chair|recliner)\b"
+    r"|^on the (bed|floor|ground|couch)$|^(is|are) (he|she) (on|in|up on) (the |a |his |her )?(bed|floor|ground|couch|sofa|chair|recliner)\b"
 )
 # Scenario-pack rules (issue #15). Each is grounded in a line of data/cards/<call_type>.csv.
 SUBJ = r"(he|she|they|the (patient|person|man|woman))"
@@ -238,7 +240,12 @@ NEG_START = re.compile(r"^(don'?t|do not|never|not yet)\b")
 # "if he stops breathing we start CPR", "we'll get her on the floor in a minute": not done now, so no credit
 NOT_NOW = re.compile(
     r"^(if|unless|in case)\b|\bin a (minute|sec|second|moment|bit)\b|\blater\b|\b(is|are) next\b|\byet\b|\bwhen to\b"
-    r"|\bnever mind\b"
+    r"|\bnever mind\b|\bafter (i|we) (get|have)\b"
+)
+# A hedge or a hold anywhere in the sentence: the instruction was not given plainly (D35)
+INSTR_HEDGE = re.compile(r"\b(maybe|probably|perhaps|might want to|i think we should|we should)\b")
+DEFER = re.compile(
+    r"\bhold on\b|^\s*wait\b|\bin a (minute|sec|second|moment|bit)\b|\bjust a (sec|second)\b|\bafter (i|we) (get|have)\b"
 )
 ECHO_FILLER = re.compile(
     r"^((okay|ok|so|alright|all right|right|got it|i understand|i see|you said|understood|yeah|yes|good|oh|um+|uh+|and|well|now)\b ?)+"
@@ -279,6 +286,29 @@ STT_SPLITS = [  # transcriber spellings fuzzy matching misses (D33)
     (re.compile(r"\bfone\b", re.I), "phone"),
     (re.compile(r"\b(numbr|nmber|numba)\b", re.I), "number"),
     (re.compile(r"\btelephone\b", re.I), "phone"),
+    (re.compile(r"\bflore?\b", re.I), "floor"),
+    (re.compile(r"\bhans\b", re.I), "hands"),
+    (re.compile(r"\bmittle\b", re.I), "middle"),
+    (re.compile(r"\bsenter\b", re.I), "center"),
+    (re.compile(r"\bheal of\b", re.I), "heel of"),
+    (re.compile(r"\bpusch(ing)?\b", re.I), "push\\1"),
+    (re.compile(r"\bpushin\b", re.I), "pushing"),
+    (re.compile(r"\bhart\b", re.I), "hard"),
+    (re.compile(r"\bfasst\b", re.I), "fast"),
+    (re.compile(r"\bpushhard\b", re.I), "push hard"),
+    (re.compile(r"\bhardandfast\b", re.I), "hard and fast"),
+    (re.compile(r"\b(adres|adress)\b", re.I), "address"),
+    (re.compile(r"\bbak\b", re.I), "back"),
+    (re.compile(r"\bur\b", re.I), "your"),
+    (re.compile(r"\bwat\b", re.I), "what"),
+    (re.compile(r"\bhapened\b", re.I), "happened"),
+    (re.compile(r"\btel\b", re.I), "tell"),
+    (re.compile(r"\bdscribe\b", re.I), "describe"),
+    # "Push. Hard. Fast." / "Hands. Middle. Chest.": one order said a word at a time
+    (
+        re.compile(r"\b(push|hands|hard|fast|middle|center|chest)[.!]\s+(?=(hard|fast|chest|middle|center)\b)", re.I),
+        "\\1 ",
+    ),
 ]
 
 
@@ -334,6 +364,12 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
     found: dict[E, str] = {}
     yes_no_breath = False  # "is he breathing" asked on its own, next to "is it normal" (D33)
     said = {_stem(w) for c, _, _ in _clauses(caller) for w in c.split() if w not in STOP}
+    held = {
+        p
+        for sent in re.findall(r"[^.?!]+[.?!]?", text.lower())
+        if INSTR_HEDGE.search(sent) or DEFER.search(sent)
+        for p, _, _ in _clauses(sent)
+    }
     for c, ends_q, cond in _clauses(text):
         body = ECHO_FILLER.sub("", c)  # "so is anyone inside" is still a question
         starts_q = bool(QUESTION_START.match(body))
@@ -344,10 +380,11 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
         status, neg = bool(STATUS.match(body)), bool(NEG_START.match(body))
         about = bool(ASK_ABOUT.match(body))  # "should I have him smile?" asks the caller nothing
         not_now = cond or bool(NOT_NOW.search(body)) or about
+        held_here = c in held
         hit = lambda k: R[k].search(c)  # noqa: E731
         if hit("addr") and not echo and not not_now and not re.search(r"\b(after|before) the address\b", c):
             found.setdefault(E.ASKED_ADDRESS, "addr")
-        if hit("apt") and not echo and not not_now:
+        if (hit("apt") or (ends_q and body in ("apartment", "unit"))) and not echo and not not_now:
             found.setdefault(E.ASKED_APARTMENT, "apt")
         m = hit("cb")
         where_from = m and m.group(0) == "calling from" and (hit("apt") or hit("addr") or "where" in c)
@@ -383,6 +420,7 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
             and not status
             and not escaping
             and not plan
+            and not held_here
             and "until" not in c[: m.start()]
             and not _negated_before(c, m.start())
         ):
@@ -391,12 +429,20 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
             m = hit(key)
             if key == "push" and P["abd"].search(c):  # "push hard in and up" is a choking thrust, not CPR
                 continue
-            if m and not starts_q and not not_now and not echo and not status and not _negated_before(c, m.start()):
+            if (
+                m
+                and not starts_q
+                and not not_now
+                and not held_here
+                and not echo
+                and not status
+                and not _negated_before(c, m.start())
+            ):
                 found.setdefault(ev, key)
-        if hit("count") and not starts_q:
+        if hit("count") and not starts_q and not not_now and not held_here:
             found.setdefault(E.INSTRUCTED_COUNT, "count")
         m = hit("cont")
-        if m and not starts_q and not not_now and not echo and not _negated_before(c, m.start()):
+        if m and not starts_q and not not_now and not held_here and not echo and not _negated_before(c, m.start()):
             found.setdefault(E.INSTRUCTED_CONTINUE, "cont")
         if q_like and not about and POSITION_Q.search(body):
             found.setdefault(E.ASKED_POSITION, "pos")
