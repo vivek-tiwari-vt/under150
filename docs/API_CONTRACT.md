@@ -35,7 +35,7 @@ Handshake carries `X-Twilio-Signature` (validate with the `wss://` URL and no pa
 | in | `dtmf` | `digit` (`*` ends the scenario) |
 | in | `info`, `error` | logged |
 | out | `text` | `{"type":"text","token":"...","last":false,"interruptible":true}` streamed; last frame `last:true` |
-| out | `play` | `{"type":"play","source":"https://HOST/audio/gasp.mp3","loop":1}` (optional ambient clip) |
+| out | `play` | `{"type":"play","source":"...","loop":1}`: a builder exists (`relay.play`); no call sends one today |
 | out | `end` | `{"type":"end","handoffData":"{\"reason\":\"trainee_ended\"}"}`; reasons `trainee_ended`, `break_character`, `max_duration` |
 
 Never sent: `sendDigits`.
@@ -54,7 +54,7 @@ Never sent: `sendDigits`.
 - Body `{ "to": "+13125550100", "access_code": "...", "scenario_id": "st1_woke_up_this_way" }` (`scenario_id` optional; a known phone scenario is added to the call URL as `&scenario=`, anything else is logged and left out)
 - 200 `{ "ok": true, "call_sid_suffix": "a1b2" }` | 400 `{ "error": "refused: emergency or short code" }` | 403 wrong code | 429 rate limited (3 per 10 min per code).
 
-### `POST /api/voice-token` (US12, needs a live check)
+### `POST /api/voice-token`
 - Body `{ "access_code": "..." }` -> 200 `{ "token": "<JWT>", "identity": "browser-xxxxxxxx" }` | 403 wrong code | 429 rate limited (shares Ring me's 3 per 10 min per code) | 503 `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET` or `TWILIO_TWIML_APP_SID` unset.
 - The token is an HS256 Twilio access token, 10-minute TTL, outgoing-only voice grant to `TWILIO_TWIML_APP_SID`. The API key secret never leaves the server.
 - The TwiML App's Voice URL is `POST https://HOST/twiml/voice?kind=browser`: same TwiML, relay and report as a phone call. `From` is `client:browser-...`.
@@ -82,7 +82,7 @@ In-memory sessions: 15 min idle TTL, at most 200 live, 20 turns per minute per s
 
 ### `GET /api/report/{call_id}`
 - The legacy `first_compression_ms` field (also in the simulator clock) is when the scenario’s last required instruction was detected, or null if incomplete. It is not a physical or audio-playback measurement.
-- 200 `{ "call_id", "scenario_id", "kind", "intervals": {...}, "targets": {"recognition_ms": 90000, "first_compression_ms": 150000}, "timeline": [Utterance], "events": [ProtocolEvent], "feedback": [FeedbackItem], "recording_url": "/api/report/{call_id}/audio" | null, "note": NOT_A_PROTOCOL, "facts": [{"id", "text", "revealed_ms": int|null, "asked": bool}] }`
+- 200 `{ "call_id", "scenario_id", "kind", "end_reason", "training_only": true, "intervals": {...}, "targets": {"recognition_ms": 90000, "first_compression_ms": 150000}, "timeline": [Utterance], "events": [ProtocolEvent], "feedback": [FeedbackItem], "recording_url": "/api/report/{call_id}/audio" | null, "note": NOT_A_PROTOCOL, "facts": [{"id", "text", "revealed_ms": int|null, "asked": bool}] }`
 - `facts`: when each hidden fact was released (replayed from the events), `null` if never released; `asked: bool` says whether the trainee asked for it (asked but not given: a second ask was needed, or the bystander couldn't know it).
 - `drill_moment` (not on a drill): `DrillMoment | null` = `{ "target": event, "cue_t_ms": int|null, "before_ms": int|null, "protocol_line_id", "quoted_line", "step", "cue_line": str|null }`, the earliest missed or late step and the turn whose caller reply cues it (`null` cue: the drill starts from the top; `before_ms` null: missed).
 - `drill` (on a drill only): `{ "parent_id", "target", "cue_t_ms", "before_ms", "after_ms": int|null }`. Before and after are on the same clock; seconds from the cue = time minus `cue_t_ms`. Its `feedback` is one cited item for the step.
@@ -94,8 +94,8 @@ Streams the Twilio recording through our server (Twilio media URLs need account 
 ### `POST /api/report/{call_id}/contest`
 - Body `{ "event_index": int, "note": str }` -> 200 `{ "ok": true }`. Logged; becomes an eval case (red-first loop). 429 past 20 contests per 10 minutes per client address.
 
-### `POST /api/cards` (Phase 3)
-- Body: CSV text with `line_id,step,text,event,source`. Missing `event` values get BM25 suggestions: 200 `{ "card_id", "suggestions": [{"line_id", "event", "score"}] }`. `POST /api/cards/{id}/confirm` stores the trainer's mapping.
+### `POST /api/cards`
+- Body: CSV text with `line_id,step,text,event,source`. Missing `event` values get BM25 suggestions: 200 `{ "card_id", "lines": int, "suggestions": [{"line_id", "event", "score"}] }`. `POST /api/cards/{card_id}/confirm` stores the trainer's mapping.
 - 413 over 64 KB (refused from `Content-Length` before the body is read) | 429 past 10 uploads per 10 minutes per client address.
 
 ### `POST /api/trainer` and `GET /trainer`
@@ -107,15 +107,15 @@ Streams the Twilio recording through our server (Twilio media URLs need account 
 ### `GET /healthz`
 `{ "ok": true, "training_only": true, "note": "..." }` after a `SELECT 1` on the database; 503 with `"ok": false` if it cannot be read.
 
-## Outbound to Twilio REST (Phase 3)
+## Outbound to Twilio REST
 Base `https://api.twilio.com/2010-04-01`, HTTP Basic auth (Account SID, Auth Token).
 | Call | Use |
 |---|---|
-| `POST /Accounts/{sid}/Calls.json` form `To`, `From`, `Url=https://HOST/twiml/voice?kind=ring_me`, `Record=true` | Ring me |
+| `POST /Accounts/{sid}/Calls.json` form `To`, `From`, `Url=https://HOST/twiml/voice?kind=ring_me`, `Method=POST` (no `Record`: Ring me requests no recording by default) | Ring me |
 | `GET /Accounts/{sid}/Recordings.json?CallSid=...` | Report player |
 | `POST /Accounts/{sid}/Messages.json` form `To`, `From`, `Body` | SMS scorecard, only with `SMS_ENABLED=true` |
 
-For dial-in calls, recording starts with the `record` option on the number's voice config or `<Start><Recording>` (pick in Phase 3 and capture a sample; **unverified** which one fits ConversationRelay best).
+Neither path asks Twilio to record: the TwiML has no `<Start><Recording>` and Ring me sends no `Record`. The report player shows a recording only if the account records calls some other way (the number's voice config); which option fits ConversationRelay is **unverified**.
 
 ## Outbound to the LLM
 OpenAI-compatible chat completions at `$LLM_BASE_URL` with `$LLM_API_KEY`, model `$CALLER_MODEL_ID` (streaming). The trainee's words are passed as quoted user content, never merged into the system prompt.

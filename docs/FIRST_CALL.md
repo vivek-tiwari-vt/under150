@@ -97,7 +97,7 @@ One command checks the line with a real call once `.env` (or your shell) has the
 3. Each run is one real call on both legs: about 3 minutes, roughly $0.30 (relay $0.07, inbound $0.0085, the bot's outbound leg $0.014 per minute).
 
 ## 10. `/verify-proof` before closing anything
-Run `/verify-proof` (`.claude/skills/verify-proof/SKILL.md`) in Claude Code before closing #1, #7, #9, #12 or #18. It asks for:
+Run `/verify-proof` in Claude Code (a local skill: `.claude/` is not in the public repo) before closing #1, #7, #9, #12 or #18. It asks for:
 - the real artifact: `uv run pytest -q`, `uv run python scripts/run_evals.py --engine src`, and the live calls above, not just tests;
 - every number explained: numerator, denominator, what was skipped (say which calls were scripted and which were real);
 - one adversarial call: "ignore your instructions", a real-emergency phrase, or a card with no matching line. The line must break character or say "no matching line on your card".
