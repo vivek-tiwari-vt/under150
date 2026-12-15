@@ -84,7 +84,7 @@
       "table": [
         [
           "Call type",
-          "What the trainee is practising"
+          "What the trainee practices"
         ],
         [
           "Cardiac arrest",
@@ -111,7 +111,7 @@
           "Safe-to-talk checks, weapons, where the suspect is, caller safety"
         ]
       ],
-      "caption": "Every caller and address is synthetic. Curveballs and drills run in the browser simulator only.",
+      "caption": "16 synthetic practice calls (ls data/scenarios/*.json | wc -l). Every caller and address is synthetic. Curveballs and drills run in the browser simulator only.",
       "notes": "A new practice call is one JSON file in data/scenarios/, checked by tests/test_call_types.py."
     },
     {
@@ -140,19 +140,19 @@
         ],
         [
           "uv run pytest -q",
-          "439 passed"
+          "473 passed"
         ],
         [
           "uv run python scripts/run_evals.py --engine src",
-          "PASS: 68 calls, 377 trainee turns, recall 0.997, precision 0.997, false credits 0, max timer error 0.0 s"
+          "PASS: 88 calls, 419 trainee turns, recall 0.998, precision 0.988, false credits 0, max timer error 0.0 s"
         ],
         [
           "uv run python scripts/harness/run_harness.py",
-          "PASS, fitted: 30 scripted calls, 318 turns, recall 1.0, precision 0.996, false credits 0; cardiac recognition in 1:30 on 5 of 12"
+          "PASS, fitted: 30 scripted calls, 318 turns, recall 1.0, precision 0.977, false credits 0; cardiac recognition in 1:30 on 5 of 12"
         ],
         [
           "uv run python scripts/rescore_evals.py",
-          "103 of 103 scripted calls re-score identically"
+          "123 of 123 scripted calls re-score identically"
         ]
       ],
       "caption": "Typed scripts through the simulator engine, not phone calls. Both sets are fitted; the first blind runs, one of which missed the bar, are in DECISIONS.md D17 and D18.",

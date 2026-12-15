@@ -65,7 +65,7 @@ Counted from the moment you answer. Grey is normal; colour only ever marks a lin
 
 ## 6. Practice library: six call types (table)
 
-| Call type | What the trainee is practising |
+| Call type | What the trainee practices |
 |---|---|
 | Cardiac arrest | Recognition by 1:30, required instructions by 2:30. Curveballs: a caller who won't calm down, a dropped call, a bystander who takes the phone |
 | Choking | Tell a mild obstruction from a severe one; re-check when things change |
@@ -74,7 +74,7 @@ Counted from the moment you answer. Grey is normal; colour only ever marks a lin
 | Structure fire | Get people out, keep them out, close doors, stay on the line |
 | Domestic violence | Safe-to-talk checks, weapons, where the suspect is, caller safety |
 
-_Every caller and address is synthetic. Curveballs and drills run in the browser simulator only._
+_16 synthetic practice calls (ls data/scenarios/*.json | wc -l). Every caller and address is synthetic. Curveballs and drills run in the browser simulator only._
 
 > Speaker notes: A new practice call is one JSON file in data/scenarios/, checked by tests/test_call_types.py.
 
@@ -91,10 +91,10 @@ _Every caller and address is synthetic. Curveballs and drills run in the browser
 
 | Command | What it printed on Dec 15, 2026 (UTC) |
 |---|---|
-| uv run pytest -q | 439 passed |
-| uv run python scripts/run_evals.py --engine src | PASS: 68 calls, 377 trainee turns, recall 0.997, precision 0.997, false credits 0, max timer error 0.0 s |
-| uv run python scripts/harness/run_harness.py | PASS, fitted: 30 scripted calls, 318 turns, recall 1.0, precision 0.996, false credits 0; cardiac recognition in 1:30 on 5 of 12 |
-| uv run python scripts/rescore_evals.py | 103 of 103 scripted calls re-score identically |
+| uv run pytest -q | 473 passed |
+| uv run python scripts/run_evals.py --engine src | PASS: 88 calls, 419 trainee turns, recall 0.998, precision 0.988, false credits 0, max timer error 0.0 s |
+| uv run python scripts/harness/run_harness.py | PASS, fitted: 30 scripted calls, 318 turns, recall 1.0, precision 0.977, false credits 0; cardiac recognition in 1:30 on 5 of 12 |
+| uv run python scripts/rescore_evals.py | 123 of 123 scripted calls re-score identically |
 
 _Typed scripts through the simulator engine, not phone calls. Both sets are fitted; the first blind runs, one of which missed the bar, are in DECISIONS.md D17 and D18._
 
