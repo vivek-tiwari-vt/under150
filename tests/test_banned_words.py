@@ -5,16 +5,15 @@ from pathlib import Path
 from under150.domain import safety
 
 ROOT = Path(__file__).resolve().parents[1]
+PAGES = ("index.html", "practice.html", "report.html", "cards.html", "drill.html", "trainer.html")
 BANNED = [r"\bcertified\b(?! protocol)", r"\bcertif(y|ies|ication)\b", r"\bAHA[- ]approved\b", r"\bendorsed\b",
           r"\bguarantee", r"\bAI-powered\b", r"\bseamless", r"\brevolutionary\b", r"\blifesaving\b"]
 
 
 def _copy_strings():
     yield from (safety.DISCLAIMER, safety.BREAK_CHARACTER, safety.NOT_A_PROTOCOL)
-    for f in ("index.html", "practice.html", "report.html"):
-        p = ROOT / "web" / f
-        if p.exists():
-            yield p.read_text()
+    for f in PAGES:
+        yield (ROOT / "web" / f).read_text()   # a missing page fails here, not silently
 
 
 def test_no_banned_words():
@@ -33,6 +32,6 @@ def test_not_a_protocol_line_fits_every_call_type():
 
 
 def test_web_pages_use_the_fixed_debrief_copy():
-    for f in ("index.html", "practice.html", "report.html"):
+    for f in PAGES:
         text = (ROOT / "web" / f).read_text()
         assert "T-CPR outline" not in text and safety.NOT_A_PROTOCOL in text, f
