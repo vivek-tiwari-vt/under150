@@ -30,6 +30,12 @@
     return;
   }
   const esc = U150.esc, types = [...new Set(items.map((s) => s.call_type))];
+  // Ring me offers only what the phone line can run; the rest are named so nobody hunts for them.
+  const phone = items.filter((s) => U150.phoneOk(s)), sim = items.filter((s) => !U150.phoneOk(s));
+  document.getElementById("ring-scn").insertAdjacentHTML("beforeend", phone.map((s) => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join(""));
+  const note = document.getElementById("ring-sim");
+  note.textContent = sim.length ? `Simulator only, not on the phone: ${sim.map((s) => s.title).join("; ")}.` : "";
+  note.hidden = !sim.length;
   box.innerHTML = types.map((type) => {
     const t = U150.TYPES[type] || { label: type, kind: "" }, rows = items.filter((s) => s.call_type === type);
     return `<div class="group"><h3 class="group-h">${esc(t.label)} <span>${esc(t.kind)}. ${rows.length} call${rows.length === 1 ? "" : "s"}</span></h3>
@@ -40,16 +46,16 @@
   }).join("");
 })();
 
-/* ---- Ring me: POST /api/ring-me {to, access_code}; show the server's message ---- */
+/* ---- Ring me: POST /api/ring-me {to, access_code, scenario_id?}; show the server's message ---- */
 document.getElementById("ring-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const form = e.currentTarget, status = document.getElementById("ring-status"), btn = form.querySelector("button");
-  const to = form.to.value.trim(), access_code = form.access_code.value.trim();
+  const to = form.to.value.trim(), access_code = form.access_code.value.trim(), scenario_id = form.scenario_id.value;
   const say = (msg, cls) => { status.textContent = msg; status.className = `status ${cls}`; };
   if (!to || !access_code) return say("Enter your number with country code and the access code.", "err");
   btn.disabled = true; say("Placing the call…", "");
   try {
-    const r = await fetch("/api/ring-me", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to, access_code }) });
+    const r = await fetch("/api/ring-me", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to, access_code, ...(scenario_id && { scenario_id }) }) });
     let body = {};
     try { body = await r.json(); } catch { /* non-JSON error page */ }
     if (r.ok && body.ok) say(body.message || "Calling you now. Answer and listen for the disclaimer.", "ok");

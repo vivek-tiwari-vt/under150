@@ -42,7 +42,7 @@
         <div class="side">
           <form class="panel" id="browser-call" novalidate aria-labelledby="browser-title">
             <h2 id="browser-title">Talk to the caller by voice</h2>
-            <p class="dim small">A voice call over Twilio, played in this tab: you talk, the caller hears you. Still a practice line. Uses your microphone. The line picks the scenario. Get an access code from whoever is running your session.</p>
+            <p class="dim small">A voice call over Twilio, played in this tab: you talk, the caller hears you. Still a practice line. Uses your microphone. <span id="browser-scn">Pick a scenario on the left, or the line picks one.</span> Get an access code from whoever is running your session.</p>
             <label for="browser-code">Access code</label>
             <input id="browser-code" name="access_code" autocomplete="off" required>
             <p class="actions">
@@ -64,6 +64,7 @@
       <div class="panel notice">
         <h1 id="disc-title">Before the line rings</h1>
         <blockquote id="disclaimer-text">Training line. This is not 9 1 1 and no help will be sent. This call is recorded for your training feedback. If you have a real emergency, hang up now and dial 9 1 1. Press star at any time to end the scenario.</blockquote>
+        <p class="dim small">In this simulator, the End call button or the <kbd>*</kbd> key does the same.</p>
         <p class="dim">Content note: <span id="disc-note">a frightened caller describing an emergency</span>. Every person and address is made up.</p>
         <button class="btn primary" id="disc-ok" disabled>Got it, put the call through <span class="countdown" id="disc-count"></span></button>
       </div>
@@ -109,6 +110,8 @@
 
         <div class="panel col mid">
           <h2>Transcript</h2>
+          <!-- Phones only: the caller and clock panels sit below the transcript, so their latest state is mirrored here. -->
+          <p class="mini" id="mini" aria-hidden="true"><span id="mini-caller">Caller is quiet.</span> <span id="mini-pin">No pins yet.</span> <span id="mini-facts"></span></p>
           <div class="transcript" id="transcript" role="log" aria-live="polite" aria-label="Call transcript">
             <p class="line system" id="tx-empty">Pick up and start talking. Everything you and the caller say shows here.</p>
           </div>

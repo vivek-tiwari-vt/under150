@@ -150,7 +150,7 @@ const Console = (() => {
     chip.title = chip.textContent + (rule_id ? ` (rule ${rule_id})` : "");
     chip.insertAdjacentHTML("beforeend", `<span class="visually-hidden">, ${chip.classList.contains("ok") ? "in time" : "late"}</span>`);   // the ✓ and ! marks are CSS only
     $("track").append(chip);
-    layoutChips();
+    layoutChips(); mini();
   }
 
   function setPanic(n) {
@@ -158,10 +158,19 @@ const Console = (() => {
     $("panic").dataset.level = String(lvl);
     $("panic").setAttribute("aria-valuenow", lvl);
     $("panic-label").textContent = `Panic: ${PANIC[lvl]}`;
+    mini();
+  }
+  // The phone strip above the transcript: caller state, the newest clock pin, facts left.
+  function mini() {
+    const pin = $("track").querySelector(".evt:last-of-type"), left = $("locked").querySelectorAll("li:not(.open):not(.none)").length;
+    $("mini-caller").textContent = `${speaking ? `${Console.scenario?.caller.name || "Caller"} is talking` : "Caller is quiet"}, ${$("panic-label").textContent.toLowerCase()}.`;
+    $("mini-pin").textContent = pin ? `Last pin: ${pin.firstChild.textContent}${pin.classList.contains("ok") ? "" : " (late)"}.` : "No pins yet.";
+    $("mini-facts").textContent = `Facts hidden: ${left}.`;
   }
   function setSpeaking(on) {
     speaking = !!on;
     $("speaking").textContent = speaking ? `${Console.scenario?.caller.name || "Caller"} is talking.` : "Caller is quiet.";
+    mini();
   }
   let utter = null, heard = 0;
   function speak(text, panic = 0) {
@@ -186,12 +195,14 @@ const Console = (() => {
   function hush() { if (utter) { utter.cut = true; speechSynthesis.cancel(); } }
   function setHiddenFacts(n) {
     $("locked").innerHTML = Array.from({ length: n }, () => `<li>${U150.lockIcon}Hidden</li>`).join("") ||
-      '<li style="grid-column:1/-1">No hidden facts in this call.</li>';
+      '<li class="none" style="grid-column:1/-1">No hidden facts in this call.</li>';
+    mini();
   }
   function revealFact({ id, label }) {
     const li = $("locked").querySelector("li:not(.open)");
     if (!li) return;
     li.className = "open"; li.dataset.id = id; li.textContent = label;
+    mini();
   }
   function end({ reason = "trainee_ended", report_id = null, message = null } = {}) {
     if (ended) return;
@@ -275,6 +286,10 @@ const Console = (() => {
       radios.forEach((b) => b.setAttribute("aria-checked", b.dataset.id === id));
       rove(radios.find((b) => b.dataset.id === id) || radios[0]);
       $("pick-go").disabled = !Console.scenario;
+      const s = Console.scenario;   // the voice call below plays the same scenario when the phone line can run it
+      $("browser-scn").textContent = !s ? "Pick a scenario on the left, or the line picks one."
+        : U150.phoneOk(s) ? `The voice call plays “${s.title}”.`
+        : `“${s.title}” runs in this simulator only, so a voice call plays one the line picks.`;
     };
     list.addEventListener("click", (e) => { const b = e.target.closest(".pick"); if (b) pick(b.dataset.id); });
     list.addEventListener("keydown", (e) => {
