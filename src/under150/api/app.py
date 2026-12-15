@@ -676,7 +676,7 @@ _now = time.monotonic   # tests move the clock
 
 def _trainer_wait(key: str, now: float) -> float:
     """Seconds this client must still wait before its next try."""
-    q = _ring_log[key]
+    q = _ring_log.get(key) or deque()   # .get: a right first try leaves nothing behind
     while q and now - q[0] >= RING_WINDOW_S:
         q.popleft()
     if len(q) < TRAINER_FREE_TRIES:
