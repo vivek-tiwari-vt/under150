@@ -707,12 +707,20 @@ async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None
             first["drill_done"] = any(e.type in achieves(call.drill["moment"].target) for e in ses.events[before:])
         yield first
         said: list[str] = []
+        n = len(ses.transcript)
         if a.kind == "speak":
             async with contextlib.aclosing(caller_reply(ses, a, t_ms, config.load())) as reply:
                 async for chunk in sim.until(reply, call.cut_in):
                     said.append(chunk)
                     yield {"type": "say", "text": chunk}
-        yield {"type": "done", "caller": " ".join(said)}
+        stored = " ".join(u.text for u in ses.transcript[n:] if u.speaker is Speaker.CALLER) or None
+        # replaced: the final whole-turn guard stored a fallback in place of what was streamed (fixed copy only now)
+        yield {
+            "type": "done",
+            "caller": " ".join(said),
+            "stored": stored,
+            "replaced": bool(stored) and stored != " ".join(said),
+        }
 
 
 @app.post("/api/sim/turn")

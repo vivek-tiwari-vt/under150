@@ -434,3 +434,37 @@ async def test_heard_text_sent_with_end_must_also_be_what_the_caller_said():
         rep = (await c.get(f"/api/report/{sid}")).json()
     caller = [u for u in rep["timeline"] if u["speaker"] == "caller"]
     assert caller[0]["text"] == first and caller[0]["heard_text"] is None
+
+
+async def test_the_done_frame_carries_the_stored_line_and_it_is_what_was_spoken(monkeypatch):
+    """The filler "Please, okay." plus an LLM sentence "He just collapsed." spells s1's hidden complaint ("he just
+    collapsed, please") though the sentence alone does not. The leak must be caught before it is spoken, so the
+    line the page voiced, the line stored and the done frame all agree, and a heard_text prefix of it is kept."""
+    from under150.adapters.llm import caller
+
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setenv("CALLER_MODEL_ID", "test-model")
+    monkeypatch.setattr(caller, "filler", lambda panic, rng: "Please, okay.")
+
+    async def tokens(settings, msgs):
+        yield "He just collapsed. "
+
+    monkeypatch.setattr(caller, "caller_tokens", tokens)
+    async with _client() as c:
+        sid = (await _start(c))["session_id"]
+        async with c.stream(
+            "POST",
+            "/api/sim/turn",
+            json={"session_id": sid, "text": "What's the address?", "t_ms": 2000},
+            headers={"Accept": "application/x-ndjson"},
+        ) as r:
+            frames = [json.loads(x) for x in (await r.aread()).decode().splitlines() if x.strip()]
+        spoken = " ".join(f["text"] for f in frames if f["type"] == "say")
+        done = frames[-1]
+        await _turn(c, sid, "Ma'am, stay with me.", 4000, heard_text=spoken.split()[0])
+        await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 6000})
+        rep = (await c.get(f"/api/report/{sid}")).json()
+    caller_lines = [u for u in rep["timeline"] if u["speaker"] == "caller"]
+    assert "collapsed" not in spoken.lower()  # caught before it was voiced
+    assert done["type"] == "done" and done["stored"] == spoken == caller_lines[0]["text"] and done["replaced"] is False
+    assert caller_lines[0]["heard_text"] == spoken.split()[0]
