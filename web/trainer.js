@@ -38,7 +38,7 @@
   $("gate").onsubmit = async (e) => {
     e.preventDefault();
     const st = $("gate-status");
-    st.textContent = "Loading…";
+    st.textContent = "Loading…"; st.className = "status";   // a retry after a wrong code is not red
     try {
       const r = await fetch("/api/trainer", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ access_code: $("code").value }) });
