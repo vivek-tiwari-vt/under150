@@ -31,6 +31,13 @@
       ]
     },
     {
+      "id": "unit",
+      "text": "It's a house, there's no unit",
+      "revealed_by": [
+        "asked_apartment"
+      ]
+    },
+    {
       "id": "callback",
       "text": "my cell, the one I'm on",
       "revealed_by": [

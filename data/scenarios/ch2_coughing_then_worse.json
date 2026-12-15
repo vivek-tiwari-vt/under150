@@ -50,7 +50,11 @@
       "revealed_by": [
         "asked_can_speak"
       ],
-      "repeat_needed": true
+      "repeat_needed": true,
+      "volunteer_at_ms": 40000,
+      "volunteer_unless": [
+        "cleared"
+      ]
     },
     {
       "id": "doing_blows",

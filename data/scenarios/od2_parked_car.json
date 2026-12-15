@@ -45,6 +45,13 @@
       ]
     },
     {
+      "id": "took",
+      "text": "There's a needle on the seat next to him, I think he used",
+      "revealed_by": [
+        "asked_substance"
+      ]
+    },
+    {
       "id": "conscious",
       "text": "He's not answering, he's slumped over the wheel",
       "revealed_by": [

@@ -243,7 +243,12 @@ def truth_events(turns: list[dict]) -> list[ProtocolEvent]:
 def evaluate(name: str, cases: list[dict] | None = None) -> dict:
     detect = STRATEGIES[name]
     # only the src detector takes the caller's previous line (a turn's optional "caller" field)
-    run = (lambda t: detect(t["text"], t.get("caller", ""))) if name == "src" else (lambda t: detect(t["text"]))
+    # and the call type ("where is he right now?" is a position question on a cardiac call)
+    run = (
+        (lambda t, ct: detect(t["text"], t.get("caller", ""), ct))
+        if name == "src"
+        else (lambda t, ct: detect(t["text"]))
+    )
     cases = cases or load_cases()
     tp = fp = fn = false_credits = pack_false_credits = off_card = 0
     timer_errors: list[float] = []
@@ -256,7 +261,7 @@ def evaluate(name: str, cases: list[dict] | None = None) -> dict:
         on_card = {ln.event for ln in load_card(card_path(sc.call_type.value)).values()}
         for t in c["turns"]:
             t0 = time.perf_counter()
-            got = run(t)
+            got = run(t, sc.call_type.value)
             timings.append((time.perf_counter() - t0) * 1e6)
             want = {EventType(e) for e in t["events"]}
             tp += len(got & want)
@@ -273,7 +278,7 @@ def evaluate(name: str, cases: list[dict] | None = None) -> dict:
             if fc and len(fp_examples) < 6:
                 fp_examples.append(f"{c['id']}@{t['t_s']}s {sorted(fc)}: {t['text'][:60]}")
         truth = compute_intervals(truth_events(c["turns"]), req)
-        got_iv = compute_intervals(events_from(c["turns"], run), req)
+        got_iv = compute_intervals(events_from(c["turns"], lambda t: run(t, sc.call_type.value)), req)
         for a, b in (
             (truth.recognition_ms, got_iv.recognition_ms),
             (truth.first_compression_ms, got_iv.first_compression_ms),

@@ -26,7 +26,12 @@ def initial_state(s: Scenario) -> CallerState:
 
 
 def step(
-    s: Scenario, state: CallerState, events: list[EventType], confident: bool = True, reassured: bool = False
+    s: Scenario,
+    state: CallerState,
+    events: list[EventType],
+    confident: bool = True,
+    reassured: bool = False,
+    t_ms: int | None = None,
 ) -> tuple[CallerState, list[Fact]]:
     """Apply one trainee turn. Returns the new state and the facts released THIS turn.
     Rules: a fact is released only by one of its revealed_by events; `repeat_needed` facts need the
@@ -57,6 +62,18 @@ def step(
             continue
         st.asks[f.id] = st.asks.get(f.id, 0) + 1
         if st.asks[f.id] >= (2 if f.repeat_needed else 1):
+            st.revealed.add(f.id)
+            released.append(f)
+    for f in s.facts:  # time-driven facts (`volunteer_at_ms`): she says them unasked
+        if (
+            f.volunteer_at_ms is not None
+            and t_ms is not None
+            and t_ms >= f.volunteer_at_ms
+            and f.id not in st.revealed
+            and not set(f.volunteer_unless) & st.revealed
+            and set(f.after) <= state.revealed
+            and (st.speaker == "caller" or f.id in cb.bystander_knows)
+        ):
             st.revealed.add(f.id)
             released.append(f)
     hard = cb is not None and cb.kind == "hard_to_calm"

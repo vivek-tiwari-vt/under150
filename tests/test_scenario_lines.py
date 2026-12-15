@@ -244,3 +244,68 @@ def test_stay_on_the_line_gets_an_acknowledgement_not_im_doing_it():
                 )
                 low = line.lower()
                 assert "here" in low and "doing it" not in low and "trying" not in low, (sid, panic, line)
+
+
+@pytest.mark.parametrize(
+    ("sid", "line", "says"),
+    [
+        ("dv2_neighbor_through_wall", "Is anyone hurt?", "crying"),
+        ("od2_parked_car", "Did he take anything?", "needle"),
+        ("st1_woke_up_this_way", "What unit?", "house"),
+    ],
+)
+def test_a_direct_question_gets_a_real_answer(sid, line, says):
+    """These got a plea: no fact answered them."""
+    sess = _session(sid)
+    a = sess.on_prompt(line, 2000)
+    assert any(says in f.lower() for f in a.released_facts), (sid, a.released_facts)
+
+
+def test_where_is_he_right_now_is_a_position_question_on_a_cardiac_call():
+    from under150.domain.detector import detect
+
+    got = {e.type.value for e in detect("Where is he right now?", 0, "", "cardiac_arrest")}
+    assert got == {"asked_position"}
+    got = {e.type.value for e in detect("Where is he right now?", 0, "", "domestic_violence")}
+    assert got == {"asked_suspect_location"}
+    sess = _session("s1_gasping_bed")
+    a = sess.on_prompt("Where is he right now?", 2000)
+    assert any("bed" in f.lower() for f in a.released_facts)
+
+
+def _events(sess):
+    return [(e.type, e.t_ms) for e in sess.events]
+
+
+def test_ch2_choking_gets_worse_on_its_own_when_nobody_handles_it():
+    """She only got worse if the trainee asked again. Now she says so herself once enough time passes."""
+    sess = _session("ch2_coughing_then_worse")
+    worse_at = next(f.volunteer_at_ms for f in sess.scenario.facts if f.id == "worse")
+    assert worse_at
+    sess.on_prompt("What's the address?", 2000)
+    early = sess.on_prompt("Okay.", worse_at - 1000)
+    assert not any("can't cough" in f for f in early.released_facts)
+    late = sess.on_prompt("Okay, I'm here.", worse_at + 1000)
+    assert any("can't cough" in f for f in late.released_facts)
+    late2 = sess.on_prompt("Okay.", worse_at + 8000)
+    assert not any("can't cough" in f for f in late2.released_facts)
+
+
+def test_ch2_does_not_get_worse_once_it_is_out():
+    sess = _session("ch2_coughing_then_worse")
+    worse_at = next(f.volunteer_at_ms for f in sess.scenario.facts if f.id == "worse")
+    for i, t in enumerate(
+        ["Give her five back blows.", "Now five abdominal thrusts.", "Keep alternating back blows and thrusts."]
+    ):
+        sess.on_prompt(t, 2000 + 5000 * i)
+    assert "cleared" in sess.state.revealed
+    a = sess.on_prompt("Okay.", worse_at + 1000)
+    assert not a.released_facts
+
+
+def test_the_volunteered_fact_changes_no_event():
+    """Scoring is events only: a fact she volunteers adds none."""
+    sess = _session("ch2_coughing_then_worse")
+    worse_at = next(f.volunteer_at_ms for f in sess.scenario.facts if f.id == "worse")
+    sess.on_prompt("Okay, I'm here.", worse_at + 1000)
+    assert _events(sess) == []

@@ -38,6 +38,13 @@
       ]
     },
     {
+      "id": "injuries",
+      "text": "I don't know, I can't see, she was crying and then it went quiet",
+      "revealed_by": [
+        "asked_injuries"
+      ]
+    },
+    {
       "id": "knock",
       "text": "Should I go over there and knock?",
       "revealed_by": [

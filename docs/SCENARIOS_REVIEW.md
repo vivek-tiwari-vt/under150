@@ -30,11 +30,10 @@
 | dv1, st1 never calmed under good questioning; fi1, fi2, od2 fell from panic 3 to 0 in three commands | Calm, specific questions and reassurance ("help is on the way, you're doing great") calm too, at half a command's weight; fire and overdose callers (fi1, fi2, od1, od2) take twice as long, set by `calm_needs` in their scenario files (D28). Scoring untouched: 126 rescored calls identical | `tests/test_scenario_lines.py`, red first |
 | The same plea came back to back ("Are they coming? Please, are they coming?" four turns running) | A scripted line never repeats a line from her previous turn | `tests/test_scenario_lines.py`, red first |
 | Web sweep: "Okay, stay on the line with me." got "I'm doing it" with nothing to do | A stay-on-the-line instruction alone gets "Okay. Okay, I'm here." and similar | `tests/test_scenario_lines.py`, red first |
+| ch2's choking got worse only if the trainee asked again | A fact can be time-driven (`volunteer_at_ms` in scenario data): at 40 s ch2's son says "Now she can't cough, she's just pointing at her throat" unasked, unless the obstruction is already out. It releases a fact, never an event, so scoring is unchanged | `tests/test_scenario_lines.py`, red first |
+| dv2 "Is anyone hurt?", od2 "Did he take anything?", st1 "What unit?" got a plea | Each has a fact now: "she was crying and then it went quiet", "There's a needle on the seat next to him", "It's a house, there's no unit" | Same file, red first |
+| On a cardiac call "Where is he right now?" fired the DV suspect question and released nothing | On a cardiac call it is a position question (`asked_position`, unscored) and gets "He's on the bed"; on a violence call it is still the suspect question. Eval rows for both; numbers in DECISIONS D2 | Same file, red first |
 
 ## Not fixed (listed for after the freeze)
 
-| Scenario | What a trainer hears | Why it is not fixed here |
-|---|---|---|
-| ch2 | Back blows ordered while she is still coughing and talking get "I'm hitting her back" and later "It's out" | The obstruction is never reached if nobody re-asks; needs a timed release |
-| dv2 "Is anyone hurt?", od2 "Did he take anything?", st1 "What unit?" | A plea instead of an answer | No fact for it; each is a data addition |
-| Cardiac calls | "Where is he right now?" fires `asked_suspect_location` (a DV event) and releases no position | Detector change, seed row and spike rerun |
+None open from the review.
