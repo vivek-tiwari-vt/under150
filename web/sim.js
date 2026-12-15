@@ -48,6 +48,7 @@
 
   function onTurn(f) {
     f.events.forEach((e) => C.addEvent(e));
+    C.updatePins(f.pin_updates || []);
     if (f.caller_name && C.scenario && f.caller_name !== C.scenario.caller.name) {   // curveball: someone else took the phone
       const was = C.scenario.caller.name;
       C.scenario.caller.name = f.caller_name;
