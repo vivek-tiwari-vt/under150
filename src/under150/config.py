@@ -31,7 +31,9 @@ class Settings:
     twilio_api_key_sid: str = ""  # browser call (US12): an API key signs the access token
     twilio_api_key_secret: str = ""
     twilio_twiml_app_sid: str = ""  # TwiML App whose Voice URL is /twiml/voice?kind=browser
-    retention_days: int = 60  # calls older than this are purged at startup (DECISIONS D27); 0 keeps everything
+    retention_days: int = (
+        0  # 0 keeps everything (the default through judging, D27); N purges calls older than N days at startup
+    )
 
 
 def load() -> Settings:
@@ -60,5 +62,5 @@ def load() -> Settings:
         twilio_api_key_sid=g("TWILIO_API_KEY_SID"),
         twilio_api_key_secret=g("TWILIO_API_KEY_SECRET"),
         twilio_twiml_app_sid=g("TWILIO_TWIML_APP_SID"),
-        retention_days=int(g("RETENTION_DAYS", "60") or 0),
+        retention_days=int(g("RETENTION_DAYS", "0") or 0),
     )
