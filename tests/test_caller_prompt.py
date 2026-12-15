@@ -258,3 +258,44 @@ def test_pack_callers_plead_in_their_own_way():
 
     calm = {scripted_line([], 1, False, Random(i), call_type="structure_fire") for i in SEEDS}
     assert calm <= set(_NOTHING_NEW[1])  # a calm caller sounds the same on any call type
+
+
+# LLM caller parity with the scripted caller (Dec 15): fake LLM, no spend.
+
+
+def test_prompt_carries_panic_calming_last_line_and_stay_on_the_line(s1):
+    sess = _session(s1, panic=2)
+    a = sess.on_prompt("What's the address?", 1_000)
+    sess.accept_caller_line("Okay. Please, are they coming?", 2_000)
+    sess.state.calm_streak = 1
+    p = caller.system_prompt(sess)
+    assert "Panic level:" in p
+    assert "calm" in p.lower() and "questions" in p.lower() and "reassur" in p.lower()
+    assert "starting to steady" in p
+    assert 'Your last line was: "Okay. Please, are they coming?"' in p
+    assert "stay on the line" in p.lower() and "you are here" in p.lower()
+    assert a
+
+
+async def test_an_llm_line_that_repeats_the_last_one_is_swapped_and_logged(s1, tmp_path):
+    sess = _session(s1, panic=3)
+    a = sess.on_prompt("Hello?", 1_000)
+    first = await _run(sess, a, _settings("k"), _tokens("Please, you have to hurry!"))
+    assert first[-1] == "Please, you have to hurry!"
+    a = sess.on_prompt("Okay.", 8_000)
+    log = tmp_path / "guard.log"
+    second = await _run(sess, a, _settings("k"), _tokens("please, you have to HURRY!!"), guard_log=log)
+    norm = caller._norm("Please, you have to hurry!")
+    assert all(caller._norm(x) != norm for x in second[1:]), second
+    assert [g["reason"] for g in sess.guard_log] == ["repeat"]
+    assert '"reason": "repeat"' in log.read_text()
+
+
+async def test_saying_a_known_fact_again_is_not_a_repeat_swap(s1):
+    sess = _session(s1, panic=1)
+    a = sess.on_prompt("What apartment?", 1_000)
+    fact = a.released_facts[0].rstrip(".")
+    await _run(sess, a, _settings("k"), _tokens(fact + "."))
+    a = sess.on_prompt("What apartment was that again?", 8_000)
+    out = await _run(sess, a, _settings("k"), _tokens(fact + "."))
+    assert out[-1] == fact + "." and not sess.guard_log

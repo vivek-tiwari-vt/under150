@@ -10,7 +10,7 @@ Interface for the API / simulator:
 - accept_caller_line(line, t_ms) -> str: guard + store one caller line (a fallback replaces a bad one).
   Store the whole spoken turn as ONE line so on_interrupt's heard_text maps onto it.
 - on_interrupt(heard, t_ms), on_dtmf(digit, t_ms), tick(t_ms) for the max call length.
-- guard_log: list of {"t_ms", "reason" (medical_advice | role_claim | leak | jargon), "text"} for tmp/guard.log.
+- guard_log: list of {"t_ms", "reason" (medical_advice | role_claim | leak | jargon | repeat), "text"} for tmp/guard.log.
 - seed: set per call (the call id) so scripted lines vary between calls; rng() is seeded per turn.
 """
 

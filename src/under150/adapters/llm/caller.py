@@ -20,7 +20,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
 from openai import AsyncOpenAI
@@ -65,7 +65,15 @@ def system_prompt(session: CallSession, new_facts: list[str] = ()) -> str:
         who + ". This is a fictional practice call for an emergency call-taker in training.",
         "Sound like a real scared relative on a call, not an actor: short, urgent, messy, a few words at a time.",
         f"Panic level: {_PANIC_WORD[st.panic]}. {_PANIC_STYLE[st.panic]}",
-        "You calm down only when the call-taker gives a clear, confident command. Hesitant words make you more scared.",
+        "You calm a little when the call-taker asks calm, specific questions or reassures you that help is coming; "
+        "clear, confident commands calm you most. Hesitant words make you more scared.",
+        *(["The call-taker's calm, clear words are starting to steady you."] if st.calm_streak else []),
+        "If the call-taker only asks you to stay on the line, say you are here; don't claim to be doing anything.",
+        *(
+            [f"Your last line was: {json.dumps(last)}. Never say it again word for word."]
+            if (last := _last_caller_line(session))
+            else []
+        ),
         "You know only these things. Say them in your own words, the way they are written:"
         if known
         else "Nobody has asked you anything useful yet. You only know something is badly wrong.",
@@ -167,13 +175,30 @@ async def caller_reply(
     rng, panic = session.rng(), action.panic or 0
     said: list[str] = [action.opener or filler(panic, rng)]  # a handover or "line's back" opens the turn
     live = tokens is not None or bool(settings.llm_api_key and settings.caller_model_id)
+    last = _last_caller_line(session)
+
+    def scripted() -> str:
+        return scripted_line(
+            action.released_facts,
+            panic,
+            action.compressing,
+            rng,
+            session.state.compress_turns >= TIRED_AFTER,
+            action.commanded,
+            session.scenario.call_type.value,
+            action.instructed,
+            count_start(session.state.compress_turns),
+            action.holding,
+            last,
+        )
+
     outcome = "llm" if live else "scripted"
     try:
         yield said[0]
         if live:
             it = tokens if tokens is not None else caller_tokens(settings, messages(session, action.released_facts))
             try:
-                async for sent in _guarded(session, it, t_ms):
+                async for sent in _guarded(session, it, t_ms, last, scripted):
                     said.append(sent)
                     yield sent
             except Exception as e:  # noqa: BLE001 - timeout, SDK or odd provider chunk: keep the call going
@@ -181,22 +206,7 @@ async def caller_reply(
                 log.warning("caller llm failed: %s", outcome)
         if len(said) == 1:  # nothing from the LLM: the scripted line keeps the call going
             outcome = "scripted" if outcome == "llm" else outcome
-            tired = session.state.compress_turns >= TIRED_AFTER
-            said.append(
-                scripted_line(
-                    action.released_facts,
-                    panic,
-                    action.compressing,
-                    rng,
-                    tired,
-                    action.commanded,
-                    session.scenario.call_type.value,
-                    action.instructed,
-                    count_start(session.state.compress_turns),
-                    action.holding,
-                    _last_caller_line(session),
-                )
-            )
+            said.append(scripted())
             yield said[-1]
     finally:  # also on an early close (interrupt): store what was sent, write the guard log
         session.accept_caller_line(" ".join(said), t_ms)
@@ -215,9 +225,25 @@ def _last_caller_line(session: CallSession) -> str:
     return next((u.text for u in reversed(session.transcript) if u.speaker is Speaker.CALLER), "")
 
 
-async def _guarded(session: CallSession, it: AsyncIterator[str], t_ms: int) -> AsyncIterator[str]:
+def _norm(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9']+", text.lower()))
+
+
+def _repeats(session: CallSession, sent: str, last: str) -> bool:
+    """A sentence of two words or more that she said, normalized, in her previous turn, and that is not a
+    known fact said again (an address asked twice is answered twice)."""
+    n = _norm(sent)
+    if len(n.split()) < 2 or n not in {_norm(x) for x in _SENTENCE_END.split(last)}:
+        return False
+    return not any(_norm(f) in n for f in session.known_facts())
+
+
+async def _guarded(
+    session: CallSession, it: AsyncIterator[str], t_ms: int, last: str = "", scripted: Callable[[], str] | None = None
+) -> AsyncIterator[str]:
     """Whole sentences that passed the guards (checked on the turn so far). A hit yields the fallback
-    line and stops. Raises TimeoutError past TURN_TIMEOUT_S."""
+    line and stops. A sentence repeating her last turn is swapped for the scripted line (logged as
+    "repeat") and stops. Raises TimeoutError past TURN_TIMEOUT_S."""
     deadline, buf, said = time.perf_counter() + TURN_TIMEOUT_S, "", []
     try:
         while True:
@@ -231,6 +257,10 @@ async def _guarded(session: CallSession, it: AsyncIterator[str], t_ms: int) -> A
             for sent in (x.strip() for x in ready if x.strip()):
                 if session.guard(" ".join([*said, sent]), t_ms):
                     yield session.fallback_line()
+                    return
+                if scripted and _repeats(session, sent, last):
+                    session.guard_log.append({"t_ms": t_ms, "reason": "repeat", "text": sent})
+                    yield scripted()
                     return
                 said.append(sent)
                 yield sent
