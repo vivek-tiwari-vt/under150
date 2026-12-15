@@ -55,10 +55,12 @@ const U150Drill = (() => {
       p.innerHTML = `<span class="who">${esc(who)}</span>${esc(text)}`;
       log.append(p); log.scrollTop = log.scrollHeight;
     };
-    if (!of) { $("dsub").textContent = ""; status.textContent = "No call picked. Open a report and choose Retry this moment."; return; }
+    // No drill to run: drop the empty clock and transcript so the message and "Take a full call" are all that's left.
+    const fail = (msg) => { document.querySelector(".drill-clock").hidden = true; log.closest("section").hidden = true; status.textContent = msg; };
+    if (!of) return fail("No call picked. Open a report and choose Retry this moment.");
     let st;
     try { st = await post("/api/sim/start", { drill_of: of }); }
-    catch (e) { $("dsub").textContent = ""; status.textContent = `Can't start this drill: ${e.message}.`; return; }
+    catch (e) { return fail(`Can't start this drill: ${e.message}. Open a report and choose Retry this moment.`); }
     const m = st.drill, t0 = performance.now(), cue = m.cue_t_ms ?? 0;
     // Only the cardiac steps have a 1:30 or 2:30 line; other drills keep a grey clock.
     const timed = m.target === "recognized_arrest" || U150.COMPRESSION.has(m.target);
