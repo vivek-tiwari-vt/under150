@@ -38,7 +38,8 @@ const U150Drill = (() => {
     if (!m) { box.hidden = true; return; }
     box.innerHTML = `<section class="panel" aria-labelledby="drill-h"><h2 id="drill-h">Retry this moment</h2>
       <p>${m.cue_line ? `The caller said <q>${esc(m.cue_line)}</q> at <time>${fmt(m.cue_t_ms)}</time>.` : "This one starts from the top of the call."}
-      ${m.before_ms == null ? "You never got to the next step." : `You got there at <time>${fmt(m.before_ms)}</time>.`}</p>
+      ${m.before_ms == null ? (m.protocol_line_id ? "You never got to this card line:" : "You never got to the next step.")
+        : `You got to ${m.protocol_line_id ? "this card line" : "it"} at <time>${fmt(m.before_ms)}</time>${m.protocol_line_id ? ":" : "."}`}</p>
       ${m.protocol_line_id ? `<p class="cite"><b>Protocol line ${esc(m.protocol_line_id)}</b> \u201c${esc(m.quoted_line)}\u201d</p>` : ""}
       <p><a class="btn" href="/drill.html?of=${encodeURIComponent(d.call_id)}">Retry this moment</a></p></section>`;
     box.hidden = false;
