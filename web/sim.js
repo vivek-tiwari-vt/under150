@@ -48,6 +48,7 @@
 
   function onTurn(f) {
     f.events.forEach((e) => C.addEvent(e));
+    if (f.caller_name && C.scenario) C.scenario.caller.name = f.caller_name;   // curveball: a neighbor took the phone
     C.setPanic(f.panic);
     f.released.forEach((x) => C.revealFact(x));
     countHidden();
@@ -68,10 +69,10 @@
     reply = me;
     me.done = (async () => {
       const chunks = [], voiced = [];
-      let panic = 0, at = null, el = null, voice = Promise.resolve();
+      let panic = 0, at = null, el = null, voice = Promise.resolve(), who = "caller";
       // The caller's line shows as it arrives and is redrawn in place (struck out where cut off).
       const draw = (heard_text = null) => {
-        const p = C.addLine({ speaker: "caller", text: chunks.join(" "), t_ms: at, heard_text });
+        const p = C.addLine({ speaker: who, text: chunks.join(" "), t_ms: at, heard_text });
         if (el) el.replaceWith(p);
         el = p;
       };
@@ -84,6 +85,7 @@
           if (f.type === "turn") {
             onTurn(f);
             panic = f.panic;
+            if (f.system_line) who = "system";   // curveball: the line dropped
             if (f.ended) return finish(f.end);
           } else if (f.type === "say") {
             chunks.push(f.text);

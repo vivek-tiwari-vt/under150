@@ -22,6 +22,8 @@ class SimCall:
     session: CallSession
     call_id: str                                   # the report id once the call is stored
     card_id: str | None = None                     # an uploaded card to score against (D5), else the default
+    drill: dict | None = None                      # Drill the miss: {parent_id, moment}; the clock runs from the cue
+    t_offset: int = 0                              # added to the browser clock (a drill starts at the cue time)
     last_seen: float = field(default_factory=time.monotonic)
     last_t_ms: int = -1                            # the browser clock may not run backwards
     turns: deque[float] = field(default_factory=deque)

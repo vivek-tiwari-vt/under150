@@ -71,6 +71,13 @@ CREATE TABLE IF NOT EXISTS contests (
   note TEXT NOT NULL,
   at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS drills (
+  call_id TEXT PRIMARY KEY REFERENCES calls(id),
+  parent_id TEXT NOT NULL REFERENCES calls(id),
+  target TEXT NOT NULL,
+  cue_t_ms INTEGER,
+  before_ms INTEGER
+);
 CREATE TABLE IF NOT EXISTS protocol_cards (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -163,13 +170,27 @@ def load_events(conn: sqlite3.Connection, call_id: str) -> list[ProtocolEvent]:
                           rule_id=r["rule_id"]) for r in rows]
 
 
+def load_utterances(conn: sqlite3.Connection, call_id: str) -> list[Utterance]:
+    return [Utterance(speaker=r["speaker"], t_ms=r["t_ms"], text=r["text"], heard_text=r["heard_text"])
+            for r in conn.execute("SELECT * FROM utterances WHERE call_id = ? ORDER BY t_ms, id", (call_id,))]
+
+
+def save_drill(conn: sqlite3.Connection, call_id: str, parent_id: str, target: str, cue_t_ms: int | None,
+               before_ms: int | None) -> None:
+    conn.execute("INSERT INTO drills(call_id, parent_id, target, cue_t_ms, before_ms) VALUES (?,?,?,?,?)",
+                 (call_id, parent_id, target, cue_t_ms, before_ms))
+
+
+def get_drill(conn: sqlite3.Connection, call_id: str) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM drills WHERE call_id = ?", (call_id,)).fetchone()
+
+
 def load_report(conn: sqlite3.Connection, call_id: str) -> dict | None:
     """The report payload in docs/API_CONTRACT.md. No phone numbers, no Twilio ids."""
     call = get_call(conn, call_id)
     if call is None:
         return None
-    timeline = [Utterance(speaker=r["speaker"], t_ms=r["t_ms"], text=r["text"], heard_text=r["heard_text"])
-                for r in conn.execute("SELECT * FROM utterances WHERE call_id = ? ORDER BY t_ms, id", (call_id,))]
+    timeline = load_utterances(conn, call_id)
     feedback = [FeedbackItem(kind=r["kind"], message=r["message"] or "", protocol_line_id=r["protocol_line_id"],
                              quoted_line=r["quoted_line"], evidence_t_ms=r["evidence_t_ms"],
                              evidence_text=r["evidence_text"])
@@ -258,3 +279,41 @@ def confirmed_lines(conn: sqlite3.Connection, card_id: str) -> dict[str, str]:
     """{line_id: event} for confirmed lines only."""
     return {r["line_id"]: r["event"] for r in conn.execute(
         "SELECT line_id, event FROM protocol_lines WHERE card_id = ? AND event IS NOT NULL", (card_id,))}
+
+
+# Trainer view. Each statistic is one query, returned next to its rows so the page can show it.
+# Scored = ended, not failed, not silent, not a safety exit; drills restart mid-call, so they never count.
+_SCORED = ("c.end_reason IS NOT NULL AND c.end_reason NOT IN ('failed', 'no_speech', 'break_character') "
+           "AND c.kind != 'drill'")
+RATES_SQL = ("SELECT c.kind, COUNT(*) AS calls,\n"
+             "  SUM(c.recognition_ms IS NOT NULL AND c.recognition_ms < 90000) AS recognized_by_90s,\n"
+             "  SUM(c.first_compression_ms IS NOT NULL AND c.first_compression_ms < 150000) AS compressions_by_150s\n"
+             f"FROM calls c\nWHERE {_SCORED}\n  AND c.scenario_id IN ({{ids}})\nGROUP BY c.kind ORDER BY c.kind")
+MISSED_SQL = ("SELECT f.protocol_line_id, f.quoted_line, COUNT(*) AS times\n"
+              "FROM feedback f JOIN calls c ON c.id = f.call_id\n"
+              f"WHERE f.kind = 'missed' AND {_SCORED}\n"
+              "GROUP BY f.protocol_line_id, f.quoted_line ORDER BY times DESC, f.protocol_line_id LIMIT 5")
+RECENT_SQL = ("SELECT c.id, c.trainee_id, c.scenario_id, c.kind, c.recognition_ms, c.first_compression_ms,\n"
+              "  c.end_reason, c.started_at\nFROM calls c\n"
+              "WHERE c.end_reason IS NOT NULL AND c.end_reason != 'break_character'\n"
+              "ORDER BY c.started_at DESC, c.rowid DESC LIMIT 20")
+TRAINEES_SQL = ("SELECT c.trainee_id FROM calls c WHERE c.trainee_id IS NOT NULL\n"
+                "GROUP BY c.trainee_id ORDER BY MAX(c.started_at) DESC, MAX(c.rowid) DESC LIMIT 20")
+
+
+def trainer_view(conn: sqlite3.Connection, cardiac_ids: list[str]) -> dict:
+    """Recent calls, the 90 s / 150 s shares per call kind (cardiac only), the most missed card lines, and
+    each trainee's weakest trap. Every number is read from the store; each comes with the query behind it."""
+    def run(sql: str, params: list) -> dict:
+        return {"sql": sql, "params": params, "rows": [dict(r) for r in conn.execute(sql, params)]}
+
+    rates_sql = RATES_SQL.replace("{ids}", ", ".join("?" * len(cardiac_ids)))
+    trainees = [r["trainee_id"] for r in conn.execute(TRAINEES_SQL)]
+    return {
+        "rates": run(rates_sql, list(cardiac_ids)),
+        "missed_lines": run(MISSED_SQL, []),
+        "recent": run(RECENT_SQL, []),
+        "weakest": {"source": f"store/repo.py weakest_cue(trainee_id): the trap missed most in the last "
+                              f"{MEMORY_WINDOW} scored calls, ties to the most recent. Trainees: {TRAINEES_SQL}",
+                    "rows": [{"trainee_id": t, "weakest_trap": weakest_cue(conn, t)} for t in trainees]},
+    }

@@ -12,7 +12,7 @@ def test_lists_every_scenario_without_fact_text():
     assert r.status_code == 200
     body = r.json()
     ids = sorted(f.stem for f in SCENARIOS.glob("*.json"))
-    assert sorted(c["id"] for c in body) == ids and len(ids) == 13
+    assert sorted(c["id"] for c in body) == ids and len(ids) == 16
     assert {c["call_type"] for c in body} == {"cardiac_arrest", "choking", "stroke", "overdose",
                                               "structure_fire", "domestic_violence"}
     raw = json.dumps(body).lower()

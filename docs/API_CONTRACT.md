@@ -63,6 +63,7 @@ In-memory sessions: 15 min idle TTL, at most 200 live, 20 turns per minute per s
 `POST /api/sim/start`
 - Body `{ "scenario_id": str, "card_id": str? }` (`card_id`: an uploaded card; the call is scored against its confirmed lines only, 400 if unknown) -> 200 `{ "session_id", "badge": "Simulator, not a phone call", "scenario_id", "panic", "caller": {"name", "relation"}, "hidden_facts": int }` | 400 unknown scenario | 503 too many live calls.
 - `session_id` is a random 16-character token and becomes the report id. The trainee speaks first: no scenario has the caller open the call.
+- Drill the miss: body `{ "drill_of": call_id }` instead -> the same fields plus `"drill": DrillMoment` (below). The stored call is replayed through a fresh session up to the cue turn; the trainee speaks next. The server adds `cue_t_ms` to every `t_ms` the browser sends, so the drill runs on the first call's clock. 404 when the call is unknown, unscored (`failed`, `no_speech`), a `break_character` end, a drill itself, or has nothing missed or late. Turn frames of a drill carry `"drill_done": bool` (the step was heard this turn). Curveball scenarios (`s4`-`s6`, simulator only) add to turn frames: `"caller_name": str` once someone else holds the phone (the bystander), and `"system_line": true` when the `say` frames are a system line (the call dropped), not the caller. The call is stored with `kind: "drill"` and scored on its one step.
 
 `POST /api/sim/turn`
 - Body `{ "session_id": str, "text": str (1-500 chars), "t_ms": int, "heard_text": str? }`. `heard_text`: what the trainee heard of the last caller line before cutting in. A `session_id` with no `/start` is created when the body also names a `scenario_id`.
@@ -75,8 +76,10 @@ In-memory sessions: 15 min idle TTL, at most 200 live, 20 turns per minute per s
 
 ### `GET /api/report/{call_id}`
 - The legacy `first_compression_ms` field (also in the simulator clock) is when the scenario’s last required instruction was detected, or null if incomplete. It is not a physical or audio-playback measurement.
-- 200 `{ "call_id", "scenario_id", "kind", "intervals": {...}, "targets": {"recognition_ms": 90000, "first_compression_ms": 150000}, "timeline": [Utterance], "events": [ProtocolEvent], "feedback": [FeedbackItem], "recording_url": "/api/report/{call_id}/audio" | null, "note": NOT_A_PROTOCOL, "facts": [{"id", "text", "revealed_ms": int|null}] }`
-- `facts`: when each hidden fact was released (replayed from the events), `null` if the trainee never asked.
+- 200 `{ "call_id", "scenario_id", "kind", "intervals": {...}, "targets": {"recognition_ms": 90000, "first_compression_ms": 150000}, "timeline": [Utterance], "events": [ProtocolEvent], "feedback": [FeedbackItem], "recording_url": "/api/report/{call_id}/audio" | null, "note": NOT_A_PROTOCOL, "facts": [{"id", "text", "revealed_ms": int|null, "asked": bool}] }`
+- `facts`: when each hidden fact was released (replayed from the events), `null` if never released; `asked: bool` says whether the trainee asked for it (asked but not given: a second ask was needed, or the bystander couldn't know it).
+- `drill_moment` (not on a drill): `DrillMoment | null` = `{ "target": event, "cue_t_ms": int|null, "before_ms": int|null, "protocol_line_id", "quoted_line", "step", "cue_line": str|null }`, the earliest missed or late step and the turn whose caller reply cues it (`null` cue: the drill starts from the top; `before_ms` null: missed).
+- `drill` (on a drill only): `{ "parent_id", "target", "cue_t_ms", "before_ms", "after_ms": int|null }`. Before and after are on the same clock; seconds from the cue = time minus `cue_t_ms`. Its `feedback` is one cited item for the step.
 - `call_id` is a random 16-character token; the report URL is the only key. No phone numbers in the payload.
 
 ### `GET /api/report/{call_id}/audio`
@@ -88,6 +91,12 @@ Streams the Twilio recording through our server (Twilio media URLs need account 
 ### `POST /api/cards` (Phase 3)
 - Body: CSV text with `line_id,step,text,event,source`. Missing `event` values get BM25 suggestions: 200 `{ "card_id", "suggestions": [{"line_id", "event", "score"}] }`. `POST /api/cards/{id}/confirm` stores the trainer's mapping.
 - 413 over 64 KB (refused from `Content-Length` before the body is read) | 429 past 10 uploads per 10 minutes per client address.
+
+### `POST /api/trainer` and `GET /trainer`
+- Body `{ "access_code": str }` (the Ring me code: the view lists call ids, and a call id is the only key to a report) -> 200 `{ "rates", "missed_lines", "recent": {"sql", "params", "rows": [...]}, "weakest": {"source", "rows": [{"trainee_id", "weakest_trap"|null}]} }`. Each block carries the exact query behind its rows (`store/repo.py`).
+- `rates`: per call kind, cardiac scenarios only, scored calls only (ended, not `failed`/`no_speech`/`break_character`), drills left out: `calls`, `recognized_by_90s`, `compressions_by_150s`. `missed_lines`: top 5 missed card lines with their quoted text. `recent`: last 20 calls without safety exits. `weakest`: `weakest_cue` per hashed trainee id (phone calls only).
+- 403 wrong code | 429 after 10 wrong codes in 10 minutes from one client (then even the right code waits).
+- `GET /trainer` serves `web/trainer.html`.
 
 ### `GET /healthz`
 `{ "ok": true, "training_only": true, "note": "..." }`

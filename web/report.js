@@ -83,7 +83,7 @@ const Report = (() => {
     if (Array.isArray(d.facts) && d.facts.length) {
       $("facts-sec").hidden = false;
       $("facts").innerHTML = d.facts.map((f) => `<li>${esc(f.text)}<br><span class="dim small">${
-        f.revealed_ms == null ? "You never asked, so you never got it" : `You got this at ${fmt(f.revealed_ms)}`}</span></li>`).join("");
+        f.revealed_ms == null ? (f.asked ? "You asked, but the person on the line didn't give it" : "You never asked, so you never got it") : `You got this at ${fmt(f.revealed_ms)}`}</span></li>`).join("");
     }
 
     if (pack) {
@@ -109,6 +109,7 @@ const Report = (() => {
         </form></details>
     </li>`).join("") || '<li class="empty">The rules didn&#39;t pick up any protocol steps on this call.</li>';
 
+    if (typeof U150Drill !== "undefined") U150Drill.offer(d);   // Drill the miss (web/drill.js)
     $("state").hidden = true; $("report").hidden = false;
   }
 
