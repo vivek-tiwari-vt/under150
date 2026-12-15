@@ -3,7 +3,8 @@
 // Usage: node build_deck.js deck.json deck.pptx            the whole deck
 //        node build_deck.js deck.json one.pptx --only 3    slide 3 alone (render.sh uses this for per-slide images)
 //        node build_deck.js deck.json --md SLIDES.md       the slides and notes as Markdown
-// deck.json: { "title", "footer", "slides": [ { "kind": "title|clock|bullets|two-col|table|closing", "title", "subtitle",
+// deck.json: { "title", "footer", "slides": [ { "kind": "title|clock|bullets|two-col|table|screen|closing", "title", "subtitle",
+//   "images": [ { "src": "screens/x.png", "w": inches, "caption" } ]  (screen: real captures in a row, alt text in "notes"),
 //   "bullets": [], "leftTitle", "left": [], "rightTitle", "right": [], "table": [["head", ...], [...]], "caption",
 //   "bar": { "at": 150 }, "notes" } ] }.  A table cell "TBD" is drawn muted: nothing live is filled in by hand.
 const fs = require("fs");
@@ -22,6 +23,7 @@ if (args[1] === "--md") {
     if (s.leftTitle) md.push(`**${s.leftTitle}**`, ...s.left.map((b) => `- ${b}`), "", `**${s.rightTitle}**`, ...s.right.map((b) => `- ${b}`), "");
     if (s.table) md.push(`| ${s.table[0].join(" | ")} |`, `|${s.table[0].map(() => "---").join("|")}|`, ...s.table.slice(1).map((r) => `| ${r.join(" | ")} |`), "");
     if (s.bullets) md.push(...s.bullets.map((b) => `- ${b}`), "");
+    if (s.images) md.push(...s.images.map((im) => `![${im.caption}](${im.src})`), "");
     if (s.caption) md.push(`_${s.caption}_`, "");
     if (s.notes) md.push(`> Speaker notes: ${s.notes}`, "");
   });
@@ -115,6 +117,19 @@ function add(s, n) {
       fill: { color: C.bg }, margin: [0.09, 0.12, 0.09, 0.12], valign: "middle" } })));
     slide.addTable(rows, { x: X, y: 2.0, w: CW, colW: s.colW, autoPage: false });
     if (s.caption) txt(slide, s.caption, { x: X, y: H - 1.25, w: CW, h: 0.6, fontSize: 13, color: C.muted, valign: "bottom" });
+  } else if (s.kind === "screen") {
+    // Images sit in one row under the heading, scaled to their given widths, each with a caption under it.
+    heading(slide, s.title);
+    const gap = 0.35, total = s.images.reduce((a, im) => a + im.w, 0) + gap * (s.images.length - 1);
+    let x = X + (CW - total) / 2;
+    s.images.forEach((im) => {
+      const file = path.join(__dirname, im.src), png = fs.readFileSync(file);   // PNG only: width and height sit at bytes 16 and 20
+      const h = (im.w * png.readUInt32BE(20)) / png.readUInt32BE(16);
+      slide.addImage({ path: file, x, y: 2.05, w: im.w, h });
+      slide.addShape(pres.shapes.RECTANGLE, { x, y: 2.05, w: im.w, h, fill: { type: "none" }, line: { color: C.line, width: 0.75 } });
+      if (im.caption) txt(slide, im.caption, { x, y: 2.05 + h + 0.18, w: im.w, h: 0.9, fontSize: 15, color: C.muted });
+      x += im.w + gap;
+    });
   } else {
     heading(slide, s.title);
     txt(slide, list(s.bullets || [], 22), { x: X, y: 2.05, w: CW, h: 4.7, fontSize: 22 });
