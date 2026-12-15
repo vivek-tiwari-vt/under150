@@ -248,6 +248,9 @@ const Console = (() => {
       list.innerHTML = '<li class="empty">The scenario list did not load. Check that the server is running, then reload this page.</li>';
       return;
     }
+    const card = new URLSearchParams(location.search).get("card");
+    // An uploaded card maps the cardiac checks only (TOPIC_QUERIES), so its link offers cardiac calls only.
+    if (card) items = items.filter((s) => s.call_type === "cardiac_arrest");
     const esc = U150.esc, types = [...new Set(items.map((s) => s.call_type))];
     list.innerHTML = types.map((type) => {
       const t = U150.TYPES[type] || { label: type, kind: "" };
@@ -262,7 +265,7 @@ const Console = (() => {
     };
     list.addEventListener("click", (e) => { const b = e.target.closest(".pick"); if (b) pick(b.dataset.id); });
     if (wanted) pick(wanted);
-    $("card-note").hidden = !new URLSearchParams(location.search).get("card");
+    $("card-note").hidden = !card;
     $("pick-go").addEventListener("click", disclaimer);
   }
 
