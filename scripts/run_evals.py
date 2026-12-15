@@ -54,6 +54,10 @@ def main() -> int:
         skipped, cases = len(cases) - len(kept), kept
         kept = [c for c in cases if not any("caller" in t for t in c["turns"])]
         echo_skipped, cases = len(cases) - len(kept), kept
+        # nor the D33 phrasing set (STT spellings, terse and run-on turns): written for the src rules, the frozen
+        # bench strategies were never meant to read it
+        kept = [c for c in cases if not c["id"].startswith("trainB-")]
+        train_skipped, cases = len(cases) - len(kept), kept
         # nor the opening complaint (asked_what_happened, Dec 15): off every card and never scored
         cases = [{**c, "turns": [dict(t) for t in c["turns"]]} for c in cases]
         for t in (t for c in cases for t in c["turns"]):
@@ -65,6 +69,7 @@ def main() -> int:
     res["calls"], res["pack_calls_skipped"], res["caller_line_calls_skipped"] = len(cases), skipped, echo_skipped
     if a.engine == "spike":
         res["complaint_labels_skipped"] = complaint_labels
+        res["d33_training_calls_skipped"] = train_skipped
     print(json.dumps(res, indent=2))
     ok = (
         res["false_credits"] == BAR["false_credits"]

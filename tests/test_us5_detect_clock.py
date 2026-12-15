@@ -32,3 +32,19 @@ def test_a_question_about_the_patients_phone_is_not_a_callback_ask():
     assert "asked_callback" not in types("Does he have a phone number?")
     assert "asked_callback" not in types("What's her phone number?")
     assert "asked_callback" in types("What's your phone number?") and "asked_callback" in types("And your number?")
+
+
+def test_keep_pushing_continues_and_never_credits_a_push_instruction():
+    """D33: "keep pushing" presumes compressions already started, so it is instructed_continue. Credit for
+    instructed_push needs the push itself in the line (hard, fast, down): a false push credit moves the clock."""
+    from under150.domain.detector import detect
+    from under150.domain.models import EventType as E
+
+    def got(text):
+        return {e.type for e in detect(text, 0, "", "cardiac_arrest")}
+
+    assert got("Keep pushing.") == {E.INSTRUCTED_CONTINUE}
+    assert got("keep pushing dont stop") == {E.INSTRUCTED_CONTINUE}
+    assert got("Keep pushing hard and fast.") == {E.INSTRUCTED_PUSH, E.INSTRUCTED_CONTINUE}
+    assert got("Don't push yet, I'll tell you when.") == set()
+    assert got("If he stops breathing, keep pushing.") == set()

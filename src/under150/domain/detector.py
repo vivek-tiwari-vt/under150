@@ -73,15 +73,22 @@ R = {
     ),
     "hands": re.compile(
         r"\b(center|centre|middle) of (the |his |her |their )?chest\b|\bhands? on (his|her|their|the) chest\b|\bother hand on top\b"
+        r"|\b(center|centre|middle) chest\b|\bchest (center|centre|middle)\b|\bheel of (your |the |one )?hand\b.{0,30}\bchest\b"
     ),
-    "push": re.compile(
-        r"\b(push|press|pump)(ing)?\b(\s+\w+){0,3}?\s+(hard|fast|down)\b|\bpush hard\b|\bkeep (pushing|pressing)\b"
-    ),
+    "push": re.compile(r"\b(push|press|pump)(ing)?\b(\s+\w+){0,3}?\s+(hard|fast|down)(er)?\b|\bpush hard\b"),
     "count": re.compile(r"\bcount\b|\bone two three\b"),
     "cont": re.compile(
-        r"\bdon'?t stop\b|\bkeep going\b|\buntil (the )?(paramedics|help|ems|they) (take over|arrive|get there)\b"
+        r"\b(don'?t|do not|no) stop\b|\bkeep (going|it up|push|pushing|pressing|pumping|doing (compressions|cpr))\b"
+        r"|\b(you )?continue\b|\buntil (the )?(paramedics|help|ems|they|ambulance|medics)\b.{0,15}\b(take over|arrive|arrives|get there|gets there|come|comes|here)\b"
     ),
 }
+# Terse floor orders ("Him on floor, now", "Floor."): only as a statement, never inside a question (D33).
+FLOOR_TERSE = re.compile(r"^((him|her|them) )?on (the )?floor\b|^floor$")
+# Where / on what the patient lies (asked_position, cardiac only): asked as a question, never scored.
+POSITION_Q = re.compile(
+    r"\b(lying|laying) (on|down)\b|\bwhere('s| is) (he|she) (lying|laying)\b|\bsurface\b|\bwhat('s| is) (he|she) on\b"
+    r"|^(is|are) (he|she) (on|in|up on) (the |a |his |her )?(bed|floor|ground|couch|sofa|chair|recliner)\b"
+)
 # Scenario-pack rules (issue #15). Each is grounded in a line of data/cards/<call_type>.csv.
 SUBJ = r"(he|she|they|the (patient|person|man|woman))"
 P = {
@@ -220,7 +227,10 @@ STATUS = re.compile(
 ASK_ABOUT = re.compile(r"^(do you want( me)? to|would you like|should (i|we)|want me to|shall (i|we))\b")
 NEG_START = re.compile(r"^(don'?t|do not|never|not yet)\b")
 # "if he stops breathing we start CPR", "we'll get her on the floor in a minute": not done now, so no credit
-NOT_NOW = re.compile(r"^(if|unless|in case)\b|\bin a (minute|sec|second|moment|bit)\b|\blater\b|\b(is|are) next\b")
+NOT_NOW = re.compile(
+    r"^(if|unless|in case)\b|\bin a (minute|sec|second|moment|bit)\b|\blater\b|\b(is|are) next\b|\byet\b|\bwhen to\b"
+    r"|\bnever mind\b"
+)
 ECHO_FILLER = re.compile(
     r"^((okay|ok|so|alright|all right|right|got it|i understand|i see|you said|understood|yeah|yes|good|oh|um+|uh+|and|well|now)\b ?)+"
 )
@@ -254,6 +264,15 @@ OTHERS_PHONE = re.compile(
 COUNT_SEQ = re.compile(r"\bone\W+two\W+three\b")  # "one, two, three" across commas
 
 
+STT_SPLITS = [  # transcriber spellings fuzzy matching misses (D33)
+    (re.compile(r"\b(a dress|ad-dress|add ress|adrss|addres)\b", re.I), "address"),
+    (re.compile(r"\b(chess|chets|ches)\b", re.I), "chest"),
+    (re.compile(r"\bfone\b", re.I), "phone"),
+    (re.compile(r"\b(numbr|nmber|numba)\b", re.I), "number"),
+    (re.compile(r"\btelephone\b", re.I), "phone"),
+]
+
+
 def _stt_fix(text: str, cutoff: int = 85) -> str:
     def fix(m: re.Match) -> str:
         w = m.group(0)
@@ -263,6 +282,8 @@ def _stt_fix(text: str, cutoff: int = 85) -> str:
         best = process.extractOne(lw, VOCAB, scorer=fuzz.ratio, score_cutoff=cutoff)
         return best[0] if best else w
 
+    for pat, word in STT_SPLITS:
+        text = pat.sub(word, text)
     return re.sub(r"[A-Za-z']+", fix, text)
 
 
@@ -272,11 +293,26 @@ def _clauses(text: str) -> list[tuple[str, bool, bool]]:
     out: list[tuple[str, bool, bool]] = []
     for sent in re.findall(r"[^.?!]+[.?!]?", text):
         q, cond = sent.strip().endswith("?"), False
-        for part in re.split(r"[,;]", sent):
+        for part in (q for p in re.split(r"[,;]", sent) for q in _run_on(p)):
             p = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9' ]", " ", part.lower())).strip()
             if p:
                 out.append((p, q, cond))
                 cond = cond or bool(re.match(r"(if|unless|in case)\b", p))
+    return out
+
+
+RUN_ON = re.compile(r"\s(?=(?:is|does|can|are|was) (?:he|she|it|that|they)\b)", re.I)
+WH_END = re.compile(r"\b(where|what|how|who|why|when|which)$", re.I)
+
+
+def _run_on(part: str) -> list[str]:
+    """'he's breathing okay is he awake' -> two clauses; 'where is he lying' stays one."""
+    out: list[str] = []
+    for piece in RUN_ON.split(part):
+        if out and WH_END.search(out[-1].strip()):
+            out[-1] += " " + piece
+        else:
+            out.append(piece)
     return out
 
 
@@ -287,6 +323,7 @@ def _negated_before(clause: str, start: int) -> bool:
 def _match(text: str, caller: str = "") -> dict[E, str]:
     """Event -> id of the first rule that matched it. `caller` is the caller's line just before this turn."""
     found: dict[E, str] = {}
+    yes_no_breath = False  # "is he breathing" asked on its own, next to "is it normal" (D33)
     said = {_stem(w) for c, _, _ in _clauses(caller) for w in c.split() if w not in STOP}
     for c, ends_q, cond in _clauses(text):
         body = ECHO_FILLER.sub("", c)  # "so is anyone inside" is still a question
@@ -315,11 +352,14 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
             found.setdefault(E.ASKED_BREATHING_NORMALLY, "breath_norm_q")
         elif q_like and hit("breath_q"):
             found.setdefault(E.ASKED_BREATHING, "breath_q")
+            yes_no_breath = yes_no_breath or bool(re.match(r"(is|are) (he|she|they) breathing( and)?$", body))
         m = hit("recog")
-        acking = re.match(r"(you're|you are) (doing|giving)\b", body)  # "you're doing compressions, good" acknowledges
+        acking = (
+            re.match(r"(you're|you are) (doing|giving)\b", body) or "keep doing" in c
+        )  # "you're doing compressions, good" acknowledges
         if m and not is_q and not not_now and not acking and not _negated_before(c, m.start()):
             found.setdefault(E.RECOGNIZED_ARREST, "recog")
-        m = hit("floor")
+        m = hit("floor") or (None if is_q else FLOOR_TERSE.search(c))
         escaping = P["get_out"].search(c) or "smoke" in c  # "stay low to the floor" in a fire is not CPR positioning
         if (
             m
@@ -340,8 +380,11 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
                 found.setdefault(ev, key)
         if hit("count") and not starts_q:
             found.setdefault(E.INSTRUCTED_COUNT, "count")
-        if hit("cont"):
+        m = hit("cont")
+        if m and not starts_q and not not_now and not echo and not _negated_before(c, m.start()):
             found.setdefault(E.INSTRUCTED_CONTINUE, "cont")
+        if q_like and not about and POSITION_Q.search(body):
+            found.setdefault(E.ASKED_POSITION, "pos")
         for key, ev, when in PACK_RULES:
             m = P[key].search(c)
             if key == "inside" and "outside" in c:  # "anyone outside with you?" asks who got out
@@ -360,7 +403,7 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
             found.setdefault(ev, key)
     if COUNT_SEQ.search(text.lower()):
         found.setdefault(E.INSTRUCTED_COUNT, "count_seq")
-    if E.ASKED_BREATHING_NORMALLY in found:
+    if E.ASKED_BREATHING_NORMALLY in found and not yes_no_breath:
         found.pop(E.ASKED_BREATHING, None)
     return found
 
@@ -376,6 +419,8 @@ def detect(text: str, t_ms: int, caller: str = "", call_type: str | None = None)
     if not text.strip():
         return []
     found = _match(_stt_fix(text), _stt_fix(caller))
+    if call_type not in (None, "cardiac_arrest") and found.get(E.ASKED_POSITION) == "pos":
+        del found[E.ASKED_POSITION]  # "is she on the floor?" in a fire asks where the caller is, not CPR position
     if call_type == "cardiac_arrest" and found.get(E.ASKED_SUSPECT_LOCATION) and WHERE_IS_HE.search(text):
         del found[E.ASKED_SUSPECT_LOCATION]
         found[E.ASKED_POSITION] = "where_patient"
