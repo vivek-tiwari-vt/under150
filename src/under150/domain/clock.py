@@ -8,6 +8,7 @@ so the scenario clock starts when the caller line opens (docs/DECISIONS.md D4).
 - The legacy first_compression_ms field is set when the last required instruction is
   detected. It does not measure physical compressions or when simulated counting is heard.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable

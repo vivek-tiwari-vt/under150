@@ -2,6 +2,7 @@
 DECISIONS D5: BM25 won the spike (scripts/bench/spike_citation.py), but no method can tell a weak true
 match from a missing line, so BM25 only SUGGESTS a line per event. The trainer confirms the mapping
 once; the debrief cites confirmed lines only, or says NO_MATCHING_LINE. Pure."""
+
 from __future__ import annotations
 
 import math
@@ -12,8 +13,9 @@ from collections import Counter
 from under150.domain.models import EventType, ProtocolLine
 
 NO_MATCHING_LINE = "no matching line on your card"
-STOP = set("a an the of to and or is are be in on at for with any your their them they it this that as do does not no if"
-           .split())
+STOP = set(
+    "a an the of to and or is are be in on at for with any your their them they it this that as do does not no if".split()
+)
 # One plain-words query per debrief topic (evals/citation_queries.jsonl). Keys are card `event` values.
 TOPIC_QUERIES: dict[str, str] = {
     "asked_address": "get the address of the emergency including the apartment or unit",

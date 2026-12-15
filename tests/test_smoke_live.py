@@ -1,5 +1,6 @@
 """scripts/smoke_live.py against the real app on a local port: every check passes on a good setup, a wrong
 token fails the signed check, and the token never appears in the output."""
+
 import importlib.util
 import socket
 import threading
@@ -12,7 +13,7 @@ import uvicorn
 from under150.api import app as appmod
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "smoke_live.py"
-PUBLIC = "https://line.example"   # what the server believes its public URL is; the TwiML wss url must use it
+PUBLIC = "https://line.example"  # what the server believes its public URL is; the TwiML wss url must use it
 TOKEN = "smoke-token-do-not-print"
 
 
@@ -64,6 +65,6 @@ def test_a_wrong_token_fails_the_signed_check_and_exits_1(base, capsys, monkeypa
 def test_a_line_that_is_down_fails_every_check_without_crashing(capsys):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]   # nothing listens here once the socket closes
+        port = s.getsockname()[1]  # nothing listens here once the socket closes
     assert _smoke().main([f"http://127.0.0.1:{port}"]) == 1
     assert capsys.readouterr().out.count("FAIL") == 6

@@ -1,4 +1,5 @@
 """US4: when the trainee talks over the caller, the transcript keeps only what was heard."""
+
 from under150.domain.models import Speaker
 from under150.domain.scenario import initial_state
 from under150.domain.session import CallSession

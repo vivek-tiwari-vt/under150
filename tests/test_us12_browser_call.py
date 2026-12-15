@@ -1,5 +1,6 @@
 """US12: a browser call with the Voice JavaScript SDK (D12). Offline: the token, the gate and the TwiML.
 NEEDS A LIVE CHECK: a real Device.connect() through a TwiML App (docs/FIRST_CALL.md)."""
+
 import base64
 import hashlib
 import hmac
@@ -32,8 +33,13 @@ def test_token_is_a_signed_twilio_jwt():
 
 
 def _env(mp):
-    for k, v in {"RING_ME_ACCESS_CODE": "judge-2027", "TWILIO_ACCOUNT_SID": "AC1", "TWILIO_API_KEY_SID": "SK1",
-                 "TWILIO_API_KEY_SECRET": "sk-secret-value", "TWILIO_TWIML_APP_SID": "AP1"}.items():
+    for k, v in {
+        "RING_ME_ACCESS_CODE": "judge-2027",
+        "TWILIO_ACCOUNT_SID": "AC1",
+        "TWILIO_API_KEY_SID": "SK1",
+        "TWILIO_API_KEY_SECRET": "sk-secret-value",
+        "TWILIO_TWIML_APP_SID": "AP1",
+    }.items():
         mp.setenv(k, v)
 
 
@@ -48,7 +54,7 @@ async def test_token_endpoint_keeps_the_secret_server_side(monkeypatch):
     assert r.status_code == 200
     assert "sk-secret-value" not in r.text
     claims = _part(r.json()["token"].split(".")[1])
-    assert claims["exp"] - claims["iat"] <= 600   # short TTL: one call plus the debrief
+    assert claims["exp"] - claims["iat"] <= 600  # short TTL: one call plus the debrief
     assert claims["grants"]["voice"]["outgoing"]["application_sid"] == "AP1"
     assert claims["grants"]["identity"].startswith("browser-")
 
@@ -74,13 +80,15 @@ async def test_browser_call_gets_the_same_twiml_as_a_phone_call(monkeypatch, tmp
     url = "https://line.example/twiml/voice?kind=browser"
     form = {"CallSid": "CAbrowser1", "From": "client:browser-ab12", "To": ""}
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
-        r = await c.post("/twiml/voice?kind=browser", data=form,
-                         headers={"X-Twilio-Signature": compute_signature("tok", url, form)})
+        r = await c.post(
+            "/twiml/voice?kind=browser", data=form, headers={"X-Twilio-Signature": compute_signature("tok", url, form)}
+        )
         assert r.status_code == 200
         assert "<ConversationRelay" in r.text and 'url="wss://line.example/ws/relay"' in r.text
         assert '<Parameter name="call_kind" value="browser"/>' in r.text
-        assert "Training line" in r.text   # the disclaimer is said before the relay connects
+        assert "Training line" in r.text  # the disclaimer is said before the relay connects
         from under150.api.app import db
+
         row = __import__("under150.store.repo", fromlist=["x"]).call_by_sid(db(), "CAbrowser1")
         assert row["kind"] == "browser"
         found = await c.get("/api/calls/by-sid/CAbrowser1")
@@ -105,9 +113,12 @@ async def test_browser_call_stores_no_trainee(monkeypatch, tmp_path):
     url = "https://line.example/twiml/voice?kind=browser"
     form = {"CallSid": "CAbrowser2", "From": "client:browser-cd34"}
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
-        await c.post("/twiml/voice?kind=browser", data=form, headers={"X-Twilio-Signature": compute_signature("tok", url, form)})
+        await c.post(
+            "/twiml/voice?kind=browser", data=form, headers={"X-Twilio-Signature": compute_signature("tok", url, form)}
+        )
     from under150.api.app import db
     from under150.store import repo
+
     assert repo.call_by_sid(db(), "CAbrowser2")["trainee_id"] is None
 
 
@@ -116,15 +127,21 @@ async def test_break_character_browser_call_offers_no_report_and_a_token_places_
     so the Ring me limit on tokens is a limit on calls."""
     from under150.api import app as appmod
     from under150.store import repo
+
     monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok")
     monkeypatch.setenv("PUBLIC_BASE_URL", "https://line.example")
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "t3.db"))
     url = "https://line.example/twiml/voice?kind=browser"
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+
         async def place(sid):
             form = {"CallSid": sid, "From": "client:browser-ef56"}
-            return await c.post("/twiml/voice?kind=browser", data=form,
-                                headers={"X-Twilio-Signature": compute_signature("tok", url, form)})
+            return await c.post(
+                "/twiml/voice?kind=browser",
+                data=form,
+                headers={"X-Twilio-Signature": compute_signature("tok", url, form)},
+            )
+
         assert "<ConversationRelay" in (await place("CAb1")).text
         again = await place("CAb2")
         assert "<ConversationRelay" not in again.text and "<Hangup/>" in again.text

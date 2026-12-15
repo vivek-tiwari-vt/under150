@@ -1,4 +1,5 @@
 """Domain models. Pure: no network, no LLM, no env reads. Terms match docs/GLOSSARY.md."""
+
 from __future__ import annotations
 
 from enum import StrEnum
@@ -6,12 +7,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-RECOGNITION_TARGET_MS = 90_000      # AHA: median time to recognition < 90 s from call receipt
-COMPRESSION_TARGET_MS = 150_000     # AHA: median time to first T-CPR compression < 150 s
+RECOGNITION_TARGET_MS = 90_000  # AHA: median time to recognition < 90 s from call receipt
+COMPRESSION_TARGET_MS = 150_000  # AHA: median time to first T-CPR compression < 150 s
 
 
 class CallType(StrEnum):
     """Scenario packs. Cardiac arrest is the scored core; the others are checklist packs (DECISIONS D11)."""
+
     CARDIAC_ARREST = "cardiac_arrest"
     CHOKING = "choking"
     STROKE = "stroke"
@@ -22,11 +24,12 @@ class CallType(StrEnum):
 
 class EventType(StrEnum):
     """Protocol events detected in what the TRAINEE says. One word per idea (GLOSSARY.md)."""
+
     ASKED_ADDRESS = "asked_address"
     ASKED_APARTMENT = "asked_apartment"
     ASKED_CALLBACK = "asked_callback"
     ASKED_CONSCIOUS = "asked_conscious"
-    ASKED_BREATHING = "asked_breathing"                    # "is he breathing?" (incomplete question)
+    ASKED_BREATHING = "asked_breathing"  # "is he breathing?" (incomplete question)
     ASKED_BREATHING_NORMALLY = "asked_breathing_normally"  # the AHA question
     ASKED_POSITION = "asked_position"
     RECOGNIZED_ARREST = "recognized_arrest"
@@ -60,27 +63,55 @@ class EventType(StrEnum):
 
 
 # Events that change a score. A detector that invents one of these gives unearned credit.
-SCORED_EVENTS: frozenset[EventType] = frozenset({
-    EventType.ASKED_ADDRESS, EventType.ASKED_APARTMENT, EventType.ASKED_CONSCIOUS,
-    EventType.ASKED_BREATHING_NORMALLY, EventType.RECOGNIZED_ARREST, EventType.INSTRUCTED_FLOOR,
-    EventType.INSTRUCTED_HANDS, EventType.INSTRUCTED_PUSH,
-})
+SCORED_EVENTS: frozenset[EventType] = frozenset(
+    {
+        EventType.ASKED_ADDRESS,
+        EventType.ASKED_APARTMENT,
+        EventType.ASKED_CONSCIOUS,
+        EventType.ASKED_BREATHING_NORMALLY,
+        EventType.RECOGNIZED_ARREST,
+        EventType.INSTRUCTED_FLOOR,
+        EventType.INSTRUCTED_HANDS,
+        EventType.INSTRUCTED_PUSH,
+    }
+)
 
 
 # Pack events live on data/cards/<call_type>.csv, not the cardiac card.
-PACK_EVENTS: frozenset[EventType] = frozenset(e for e in EventType if e.value in {
-    "asked_caller_safe", "asked_safe_to_talk", "asked_suspect_location", "asked_weapons", "asked_injuries",
-    "asked_others_present", "instructed_stay_on_line", "asked_can_speak", "instructed_back_blows",
-    "instructed_abdominal_thrusts", "instructed_alternate", "asked_last_known_well", "asked_face", "asked_arm",
-    "asked_speech", "asked_substance", "instructed_naloxone", "asked_anyone_inside", "instructed_get_out",
-    "instructed_close_doors", "instructed_stay_out",
-})
+PACK_EVENTS: frozenset[EventType] = frozenset(
+    e
+    for e in EventType
+    if e.value
+    in {
+        "asked_caller_safe",
+        "asked_safe_to_talk",
+        "asked_suspect_location",
+        "asked_weapons",
+        "asked_injuries",
+        "asked_others_present",
+        "instructed_stay_on_line",
+        "asked_can_speak",
+        "instructed_back_blows",
+        "instructed_abdominal_thrusts",
+        "instructed_alternate",
+        "asked_last_known_well",
+        "asked_face",
+        "asked_arm",
+        "asked_speech",
+        "asked_substance",
+        "instructed_naloxone",
+        "asked_anyone_inside",
+        "instructed_get_out",
+        "instructed_close_doors",
+        "instructed_stay_out",
+    }
+)
 
 
 class Detector(StrEnum):
     RULE = "rule"
     LLM = "llm"
-    MANUAL = "manual"   # trainer corrected it on the report ("contest this event")
+    MANUAL = "manual"  # trainer corrected it on the report ("contest this event")
 
 
 class Speaker(StrEnum):
@@ -91,10 +122,13 @@ class Speaker(StrEnum):
 
 class Utterance(BaseModel):
     """One turn. t_ms is milliseconds since scenario start (t0 = ConversationRelay setup message)."""
+
     speaker: Speaker
     t_ms: int = Field(ge=0)
     text: str
-    heard_text: str | None = Field(default=None, description="Caller lines only: what the trainee heard before an interrupt")
+    heard_text: str | None = Field(
+        default=None, description="Caller lines only: what the trainee heard before an interrupt"
+    )
 
 
 class ProtocolEvent(BaseModel):
@@ -111,7 +145,7 @@ class ProtocolEvent(BaseModel):
         return self
 
 
-LINE_ID = r"^[A-Z]{1,2}\d{1,3}$"   # L1 on the cardiac card; CH1, ST1, OD1, FI1, DV1 on pack cards
+LINE_ID = r"^[A-Z]{1,2}\d{1,3}$"  # L1 on the cardiac card; CH1, ST1, OD1, FI1, DV1 on pack cards
 
 
 class ProtocolLine(BaseModel):
@@ -124,6 +158,7 @@ class ProtocolLine(BaseModel):
 
 class FeedbackItem(BaseModel):
     """One line of the debrief. Law 1: every item cites the protocol line AND the call evidence."""
+
     kind: str = Field(pattern="^(met|late|missed|note)$")
     message: str = Field(min_length=1)
     protocol_line_id: str = Field(pattern=LINE_ID)
@@ -197,6 +232,7 @@ class Curveball(BaseModel):
     dropped_call: the turn after `after_fact` is out, the line drops; it comes back on the next turn once the
     callback number is known (the call-taker calls back), else when the caller redials `redial_ms` later.
     bystander: the turn after `after_fact` is out, `bystander` takes the phone and knows only `bystander_knows`."""
+
     kind: Literal["hard_to_calm", "dropped_call", "bystander"]
     calm_needs: int = Field(default=1, ge=1, le=3)
     after_fact: str | None = None
@@ -210,14 +246,14 @@ class Scenario(BaseModel):
     title: str
     call_type: CallType = CallType.CARDIAC_ARREST
     caller: Caller
-    patient: Patient | None = None          # None when nobody needs care on the line (fire, some violence calls)
+    patient: Patient | None = None  # None when nobody needs care on the line (fire, some violence calls)
     facts: list[Fact]
     traps: list[str]
     compressions_require: list[EventType] = Field(default_factory=list)
     required_events: list[EventType] = Field(default_factory=list, description="Pack checklist the debrief reviews")
     synthetic: bool
     content_note: str
-    curveball: Curveball | None = None      # simulator only: the phone line has one voice and no real drop
+    curveball: Curveball | None = None  # simulator only: the phone line has one voice and no real drop
 
     @model_validator(mode="after")
     def _curveball_fits(self) -> "Scenario":
@@ -247,15 +283,16 @@ class Scenario(BaseModel):
 
 class CallerState(BaseModel):
     """What the hidden-truth state machine lets the caller know and do right now."""
+
     panic: int = Field(ge=0, le=3)
     revealed: set[str] = Field(default_factory=set)
-    patient_position: str | None = None   # None for packs with no patient on the line
+    patient_position: str | None = None  # None for packs with no patient on the line
     compressing: bool = False
-    instructions_heard: set[EventType] = Field(default_factory=set)   # every event heard so far
-    asks: dict[str, int] = Field(default_factory=dict)                 # fact id -> revealing asks heard (repeat_needed)
-    quiet_turns: int = Field(default=0, ge=0)                          # turns in a row with no protocol event
-    compress_turns: int = Field(default=0, ge=0)                       # turns spent compressing (she tires)
-    calm_streak: int = Field(default=0, ge=0)                          # clear confident commands in a row
-    speaker: Literal["caller", "bystander"] = "caller"                  # who holds the phone (curveball)
-    dropped_at: int | None = None                                      # t_ms the line dropped (curveball)
-    line_back: bool = False                                            # the dropped line is back
+    instructions_heard: set[EventType] = Field(default_factory=set)  # every event heard so far
+    asks: dict[str, int] = Field(default_factory=dict)  # fact id -> revealing asks heard (repeat_needed)
+    quiet_turns: int = Field(default=0, ge=0)  # turns in a row with no protocol event
+    compress_turns: int = Field(default=0, ge=0)  # turns spent compressing (she tires)
+    calm_streak: int = Field(default=0, ge=0)  # clear confident commands in a row
+    speaker: Literal["caller", "bystander"] = "caller"  # who holds the phone (curveball)
+    dropped_at: int | None = None  # t_ms the line dropped (curveball)
+    line_back: bool = False  # the dropped line is back

@@ -1,4 +1,5 @@
 """Drill the miss: restart a finished call at the moment before its first missed or late step (pure rules)."""
+
 import pytest
 from under150.domain.clock import compute_intervals
 from under150.domain.drill import Moment, drill_feedback, pick_moment, replay, upto
@@ -7,10 +8,18 @@ from under150.domain.protocol import card_path, load_card
 from under150.domain.scenario import initial_state, load_scenario
 from under150.domain.session import CallSession
 
-S1_CALL = [(2_000, "911, what is the address of your emergency?"), (9_000, "What is the address?"), (12_000, "What apartment number?"),
-           (20_000, "Is he awake?"), (30_000, "Is he breathing normally?"), (50_000, "Okay, stay with me."),
-           (110_000, "This is cardiac arrest. We start CPR now."), (120_000, "Get him off the bed onto the floor."),
-           (130_000, "Put the heel of your hand in the center of his chest."), (140_000, "Push hard and fast.")]
+S1_CALL = [
+    (2_000, "911, what is the address of your emergency?"),
+    (9_000, "What is the address?"),
+    (12_000, "What apartment number?"),
+    (20_000, "Is he awake?"),
+    (30_000, "Is he breathing normally?"),
+    (50_000, "Okay, stay with me."),
+    (110_000, "This is cardiac arrest. We start CPR now."),
+    (120_000, "Get him off the bed onto the floor."),
+    (130_000, "Put the heel of your hand in the center of his chest."),
+    (140_000, "Push hard and fast."),
+]
 
 
 def _call(sid="s1_gasping_bed", turns=S1_CALL):
@@ -44,9 +53,15 @@ def test_late_recognition_restarts_at_the_breathing_answer():
 
 def test_missed_apartment_restarts_after_the_address_question():
     s = load_scenario("s1_gasping_bed")
-    evs = [_ev("asked_address", 5_000), _ev("asked_conscious", 10_000), _ev("asked_breathing_normally", 15_000),
-           _ev("recognized_arrest", 20_000), _ev("instructed_floor", 25_000), _ev("instructed_hands", 30_000),
-           _ev("instructed_push", 35_000)]
+    evs = [
+        _ev("asked_address", 5_000),
+        _ev("asked_conscious", 10_000),
+        _ev("asked_breathing_normally", 15_000),
+        _ev("recognized_arrest", 20_000),
+        _ev("instructed_floor", 25_000),
+        _ev("instructed_hands", 30_000),
+        _ev("instructed_push", 35_000),
+    ]
     m = pick_moment(s, evs, compute_intervals(evs, s.compressions_require))
     assert m == Moment(target=E.ASKED_APARTMENT, cue_t_ms=5_000, before_ms=None)
 
@@ -54,9 +69,16 @@ def test_missed_apartment_restarts_after_the_address_question():
 def test_missed_address_restarts_at_the_start_and_a_clean_call_has_no_drill():
     s = load_scenario("s1_gasping_bed")
     assert pick_moment(s, [], compute_intervals([], s.compressions_require)).cue_t_ms is None
-    evs = [_ev("asked_address", 5_000), _ev("asked_apartment", 6_000), _ev("asked_conscious", 10_000),
-           _ev("asked_breathing_normally", 15_000), _ev("recognized_arrest", 20_000), _ev("instructed_floor", 25_000),
-           _ev("instructed_hands", 30_000), _ev("instructed_push", 35_000)]
+    evs = [
+        _ev("asked_address", 5_000),
+        _ev("asked_apartment", 6_000),
+        _ev("asked_conscious", 10_000),
+        _ev("asked_breathing_normally", 15_000),
+        _ev("recognized_arrest", 20_000),
+        _ev("instructed_floor", 25_000),
+        _ev("instructed_hands", 30_000),
+        _ev("instructed_push", 35_000),
+    ]
     assert pick_moment(s, evs, compute_intervals(evs, s.compressions_require)) is None
 
 
@@ -78,10 +100,14 @@ def test_drill_feedback_cites_the_line_and_shows_before_and_after():
     assert miss.kind == "missed" and miss.protocol_line_id == "L5"
 
 
-@pytest.mark.parametrize("after_ms, said", [(1_000, "1 second after"), (1_999, "1 second after"),
-                                            (500, "under a second after"), (2_000, "2 seconds after")])
+@pytest.mark.parametrize(
+    "after_ms, said",
+    [(1_000, "1 second after"), (1_999, "1 second after"), (500, "under a second after"), (2_000, "2 seconds after")],
+)
 def test_drill_seconds_read_as_plain_english(after_ms, said):
     m = Moment(target=E.RECOGNIZED_ARREST, cue_t_ms=30_000, before_ms=31_000)
-    [hit] = drill_feedback(load_scenario("s1_gasping_bed"), m, [_ev("recognized_arrest", 30_000 + after_ms)], load_card())
+    [hit] = drill_feedback(
+        load_scenario("s1_gasping_bed"), m, [_ev("recognized_arrest", 30_000 + after_ms)], load_card()
+    )
     assert said in hit.message and "1 seconds" not in hit.message and "0 seconds" not in hit.message
     assert "First try: 0:31, 1 second after the cue." in hit.message

@@ -1,4 +1,5 @@
 """FastAPI routes only. Business logic lives in domain/. See docs/API_CONTRACT.md."""
+
 from __future__ import annotations
 
 import contextlib
@@ -46,7 +47,7 @@ XML = "text/xml"
 RING_LIMIT, RING_WINDOW_S = 3, 600
 # Every limit below counts uses stored in SQLite (store/repo.py rate_hits), so a restart or a second worker on the
 # same file sees them. Times are wall-clock seconds: a monotonic clock restarts with the host.
-_now = time.time   # tests move the clock
+_now = time.time  # tests move the clock
 
 
 def _key(key: str) -> str:
@@ -78,7 +79,9 @@ def _rate_limited(key: str, now: float, limit: int = RING_LIMIT) -> bool:
 
 def _code_ok(settings: config.Settings, code: str) -> bool:
     """The Ring me access code, shared by the browser call (US12)."""
-    return bool(settings.ring_me_access_code) and hmac.compare_digest(code.encode(), settings.ring_me_access_code.encode())
+    return bool(settings.ring_me_access_code) and hmac.compare_digest(
+        code.encode(), settings.ring_me_access_code.encode()
+    )
 
 
 # The access-code gate (D24), shared by Ring me, the browser-call token and the trainer view, so a guess on any
@@ -105,8 +108,11 @@ def _gate(settings: config.Settings, request: Request, code: object) -> JSONResp
     if _locked("code:*", now, CODE_GLOBAL_CAP):
         return _bad("too many wrong codes on this server: try again in 10 minutes", 429)
     if wait := _code_wait(key, now):
-        return JSONResponse({"error": f"too many wrong codes: wait {math.ceil(wait)} s"}, status_code=429,
-                            headers={"Retry-After": str(math.ceil(wait))})
+        return JSONResponse(
+            {"error": f"too many wrong codes: wait {math.ceil(wait)} s"},
+            status_code=429,
+            headers={"Retry-After": str(math.ceil(wait))},
+        )
     if not _code_ok(settings, str(code or "")):
         _hit(key, now)
         _hit("code:*", now)
@@ -148,23 +154,28 @@ def _tx(conn: sqlite3.Connection):
     conn.commit()
 
 
-def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str, card_id: str | None = None,
-               gaps: list[str] | None = None) -> str:
+def close_call(
+    conn: sqlite3.Connection, call_id: str, end_reason: str, card_id: str | None = None, gaps: list[str] | None = None
+) -> str:
     """Score a finished call from its stored events, save the feedback, return the spoken debrief.
     card_id: an uploaded card (confirmed lines only); notes it has no line for go into `gaps`."""
     call = repo.get_call(conn, call_id)
     s = load_scenario(call["scenario_id"])
     events = repo.load_events(conn, call_id)
-    heard = conn.execute("SELECT 1 FROM utterances WHERE call_id = ? AND speaker = 'trainee' LIMIT 1", (call_id,)).fetchone()
+    heard = conn.execute(
+        "SELECT 1 FROM utterances WHERE call_id = ? AND speaker = 'trainee' LIMIT 1", (call_id,)
+    ).fetchone()
     if end_reason == "failed" or call["end_reason"] == "failed" or (not heard and not events):
         # failed sticks: a later close (the socket closing after Twilio's action POST) does not score it
         conn.execute("DELETE FROM feedback WHERE call_id = ?", (call_id,))
-        repo.finish_call(conn, call_id, Intervals(), "failed" if "failed" in (end_reason, call["end_reason"]) else "no_speech")
+        repo.finish_call(
+            conn, call_id, Intervals(), "failed" if "failed" in (end_reason, call["end_reason"]) else "no_speech"
+        )
         return NOT_SCORED
     iv = compute_intervals([e for e in events if e.detector.value != "llm"], s.compressions_require)
     card = _card(conn, s, card_id)
     drill = repo.get_drill(conn, call_id)
-    if drill is not None:   # a drill is scored on its one step only (Drill the miss)
+    if drill is not None:  # a drill is scored on its one step only (Drill the miss)
         m = Moment(EventType(drill["target"]), drill["cue_t_ms"], drill["before_ms"])
         out = drill_feedback(s, m, events, card)
         tagged = [(f, None) for f in out if isinstance(f, FeedbackItem)]
@@ -174,7 +185,7 @@ def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str, card_id:
         missing = uncited(s, events, iv, card) if card_id else []
     if gaps is not None:
         gaps.extend(missing)
-    conn.execute("DELETE FROM feedback WHERE call_id = ?", (call_id,))   # idempotent if Twilio retries
+    conn.execute("DELETE FROM feedback WHERE call_id = ?", (call_id,))  # idempotent if Twilio retries
     repo.save_feedback(conn, call_id, tagged)
     repo.finish_call(conn, call_id, iv, end_reason)
     if drill is not None:
@@ -185,8 +196,9 @@ def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str, card_id:
 async def _signed_form(request: Request, settings: config.Settings) -> dict[str, str] | None:
     """Form params when X-Twilio-Signature is valid, else None. Bodies are never logged."""
     form = {k: str(v) for k, v in (await request.form()).items()}
-    if signature.validate(settings.twilio_auth_token, _public_url(settings, request), form,
-                          request.headers.get("X-Twilio-Signature")):
+    if signature.validate(
+        settings.twilio_auth_token, _public_url(settings, request), form, request.headers.get("X-Twilio-Signature")
+    ):
         return form
     log.warning("refused unsigned request to %s", request.url.path)
     return None
@@ -216,8 +228,10 @@ async def twiml_voice(request: Request) -> Response:
     # One token, one call: its identity may not dial again while the token lives (10 min), so the
     # Ring me limit on tokens is a limit on calls (D20).
     if kind == "browser" and _rate_limited(f"identity:{form.get('From', '')}", _now(), 1):
-        return Response(content=twiml.say_and_hangup("This browser call was already used. Start a new one from the practice page."),
-                        media_type=XML)
+        return Response(
+            content=twiml.say_and_hangup("This browser call was already used. Start a new one from the practice page."),
+            media_type=XML,
+        )
     # The trainee's phone: From on a dial-in, To on a Ring me call. Hashed at once, never stored raw.
     # A browser call's From is a random client identity: no trainee, or every call would add one.
     phone = "" if kind == "browser" else form.get("To" if kind == "ring_me" else "From", "")
@@ -230,9 +244,14 @@ async def twiml_voice(request: Request) -> Response:
     params = {"scenario_id": scenario_id, "call_kind": kind}
     base = settings.public_base_url.rstrip("/")
     try:
-        body = twiml.scenario_twiml(_ws_url(settings), f"{base}/twiml/after", params,
-                                    voice=settings.caller_voice_id or None, tts_provider=settings.tts_provider,
-                                    transcription_provider=settings.transcription_provider)
+        body = twiml.scenario_twiml(
+            _ws_url(settings),
+            f"{base}/twiml/after",
+            params,
+            voice=settings.caller_voice_id or None,
+            tts_provider=settings.tts_provider,
+            transcription_provider=settings.transcription_provider,
+        )
     except ValueError:
         log.error("PUBLIC_WS_URL or PUBLIC_BASE_URL is not a wss/https URL")
         body = twiml.say_and_hangup("The training line is not set up yet. Please try again later.")
@@ -271,7 +290,9 @@ async def relay(ws: WebSocket) -> None:
     """ConversationRelay socket (#7). The handshake carries X-Twilio-Signature over our public wss URL.
     The loop lives in adapters/twilio/relay.serve; here: which stored call this is, and how it is saved."""
     settings = config.load()
-    if not signature.validate(settings.twilio_auth_token, _ws_url(settings), None, ws.headers.get("x-twilio-signature")):
+    if not signature.validate(
+        settings.twilio_auth_token, _ws_url(settings), None, ws.headers.get("x-twilio-signature")
+    ):
         log.warning("refused unsigned relay handshake")
         await ws.close(code=1008)
         return
@@ -286,17 +307,21 @@ async def relay(ws: WebSocket) -> None:
         param = setup.customParameters.get("scenario_id", "")
         if row is not None:
             call_id, scenario_id = row["id"], row["scenario_id"]
-        else:   # no /twiml/voice row (a test call, a restart): store it now
+        else:  # no /twiml/voice row (a test call, a restart): store it now
             scenario_id = param if param in PHONE_IDS else DEFAULT_ROTATION[0]
             kind = setup.customParameters.get("call_kind", "dial_in")
-            call_id = repo.create_call(conn, scenario_id, kind if kind in CALL_KINDS else "dial_in", None, setup.callSid or None)
+            call_id = repo.create_call(
+                conn, scenario_id, kind if kind in CALL_KINDS else "dial_in", None, setup.callSid or None
+            )
         s = load_scenario(scenario_id)
-        return CallSession(scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s), seed=call_id)
+        return CallSession(
+            scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s), seed=call_id
+        )
 
     def finish(ses: CallSession) -> None:
         """Rewrite the call's transcript and events (heard_text may have changed), then score it.
         Runs before an `end` frame and again on close, so both writes must give the same rows."""
-        with _tx(db()) as conn:   # a failure midway keeps the rows the last finish stored
+        with _tx(db()) as conn:  # a failure midway keeps the rows the last finish stored
             if ses.ended == "break_character":
                 _finish_safety_exit(conn, call_id, ses)
                 return
@@ -330,9 +355,16 @@ def scenarios() -> list[dict]:
     for f in sorted(SCENARIOS.glob("*.json")):
         s = load_scenario(f.stem)
         n = len(s.traps)
-        out.append({"id": s.id, "title": s.title, "call_type": s.call_type.value,
-                    "caller": {"name": s.caller.name, "relation": s.caller.relation}, "hidden_facts": len(s.facts),
-                    "teaser": f"{n} trap{'s' if n != 1 else ''} on this call."})
+        out.append(
+            {
+                "id": s.id,
+                "title": s.title,
+                "call_type": s.call_type.value,
+                "caller": {"name": s.caller.name, "relation": s.caller.relation},
+                "hidden_facts": len(s.facts),
+                "teaser": f"{n} trap{'s' if n != 1 else ''} on this call.",
+            }
+        )
     return out
 
 
@@ -352,9 +384,9 @@ async def ring_me(payload: dict, request: Request) -> dict:
     voice = TwilioVoice(settings.twilio_account_sid, settings.twilio_auth_token, settings.twilio_phone_number)
     try:
         sid = await voice.ring(to, f"{settings.public_base_url.rstrip('/')}/twiml/voice?kind=ring_me")
-    except Exception:   # noqa: BLE001  never echo Twilio's error body to the page
+    except Exception:  # noqa: BLE001  never echo Twilio's error body to the page
         log.exception("ring me failed")
-        repo.drop_hit(db(), _key(code), now)   # a call that was never placed does not use up a slot
+        repo.drop_hit(db(), _key(code), now)  # a call that was never placed does not use up a slot
         return JSONResponse({"error": "the call could not be placed"}, status_code=502)
     finally:
         await voice.aclose()
@@ -369,14 +401,24 @@ async def browser_voice_token(payload: dict, request: Request) -> JSONResponse:
     code = str(payload.get("access_code", ""))
     if refused := _gate(settings, request, code):
         return refused
-    if not (settings.twilio_account_sid and settings.twilio_api_key_sid and settings.twilio_api_key_secret
-            and settings.twilio_twiml_app_sid):
+    if not (
+        settings.twilio_account_sid
+        and settings.twilio_api_key_sid
+        and settings.twilio_api_key_secret
+        and settings.twilio_twiml_app_sid
+    ):
         return _bad("the browser call is not set up yet", 503)
     if _rate_limited(code, _now()):
         return _bad("rate limited: 3 calls per 10 minutes", 429)
     identity = f"browser-{secrets.token_hex(4)}"
-    token = voice_token(settings.twilio_account_sid, settings.twilio_api_key_sid, settings.twilio_api_key_secret,
-                        settings.twilio_twiml_app_sid, identity, ttl=600)
+    token = voice_token(
+        settings.twilio_account_sid,
+        settings.twilio_api_key_sid,
+        settings.twilio_api_key_secret,
+        settings.twilio_twiml_app_sid,
+        identity,
+        ttl=600,
+    )
     return JSONResponse({"token": token, "identity": identity})
 
 
@@ -387,15 +429,16 @@ async def call_id_by_sid(call_sid: str) -> JSONResponse:
     row = repo.call_by_sid(db(), call_sid)
     if row is None:
         return _bad("no such call", 404)
-    return JSONResponse({"call_id": None if row["end_reason"] == "break_character" else row["id"],
-                         "end_reason": row["end_reason"]})
+    return JSONResponse(
+        {"call_id": None if row["end_reason"] == "break_character" else row["id"], "end_reason": row["end_reason"]}
+    )
 
 
 SIM_BADGE = "Simulator, not a phone call"
 MAX_TURN_CHARS = 500
-MAX_HEARD_CHARS = 2000   # a caller turn (filler plus line) is far shorter
+MAX_HEARD_CHARS = 2000  # a caller turn (filler plus line) is far shorter
 SCENARIO_IDS = frozenset(f.stem for f in SCENARIOS.glob("*.json"))
-PHONE_IDS = frozenset(i for i in SCENARIO_IDS if not load_scenario(i).curveball)   # curveballs: simulator only (D22)
+PHONE_IDS = frozenset(i for i in SCENARIO_IDS if not load_scenario(i).curveball)  # curveballs: simulator only (D22)
 
 
 def _bad(msg: str, status: int = 400) -> JSONResponse:
@@ -403,20 +446,24 @@ def _bad(msg: str, status: int = 400) -> JSONResponse:
 
 
 def _ms(v: object) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 86_400_000   # a day; SQLite INTEGER overflows past 2**63
+    return (
+        isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 86_400_000
+    )  # a day; SQLite INTEGER overflows past 2**63
 
 
-def _new_sim(session_id: str, scenario_id: str, call_id: str, session: CallSession | None = None,
-             **kw) -> sim.SimCall | None:
+def _new_sim(
+    session_id: str, scenario_id: str, call_id: str, session: CallSession | None = None, **kw
+) -> sim.SimCall | None:
     """A practice call on the real engine. seed=call id, so two calls sound different."""
     s = load_scenario(scenario_id)
-    session = session or CallSession(scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s),
-                                     seed=call_id)
+    session = session or CallSession(
+        scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s), seed=call_id
+    )
     call = sim.SimCall(session=session, call_id=call_id, **kw)
     return call if sim.add(session_id, call, time.monotonic()) else None
 
 
-NO_DRILL = frozenset({None, "failed", "no_speech", "break_character"})   # unscored or a safety exit (D19)
+NO_DRILL = frozenset({None, "failed", "no_speech", "break_character"})  # unscored or a safety exit (D19)
 
 
 def _moment(conn: sqlite3.Connection, call: sqlite3.Row | None) -> tuple[Scenario, Moment, list[Utterance]] | None:
@@ -437,10 +484,15 @@ def _card(conn: sqlite3.Connection, s: Scenario, card_id: str | None) -> dict:
 def _moment_json(s: Scenario, m: Moment, transcript: list[Utterance], card: dict) -> dict:
     ln = _line(card, m.target.value)
     cue = [u for u in upto(transcript, m.cue_t_ms) if u.speaker is Speaker.CALLER]
-    return {"target": m.target.value, "cue_t_ms": m.cue_t_ms, "before_ms": m.before_ms,
-            "protocol_line_id": ln.line_id if ln else None, "quoted_line": ln.text if ln else None,
-            "step": ln.step if ln else None,
-            "cue_line": (cue[-1].heard_text or cue[-1].text) if cue else None}
+    return {
+        "target": m.target.value,
+        "cue_t_ms": m.cue_t_ms,
+        "before_ms": m.before_ms,
+        "protocol_line_id": ln.line_id if ln else None,
+        "quoted_line": ln.text if ln else None,
+        "step": ln.step if ln else None,
+        "cue_line": (cue[-1].heard_text or cue[-1].text) if cue else None,
+    }
 
 
 def _drill_start(parent_id: object) -> JSONResponse | dict:
@@ -455,14 +507,28 @@ def _drill_start(parent_id: object) -> JSONResponse | dict:
     card = _card(db(), s, card_id)
     session = replay(s, card, upto(transcript, m.cue_t_ms), seed=call_id)
     cue = m.cue_t_ms or 0
-    who = s.curveball.bystander if session.state.speaker == "bystander" else s.caller   # s6: the neighbor has the phone
-    call = _new_sim(call_id, s.id, call_id, session, drill={"parent_id": parent_id, "moment": m}, t_offset=cue,
-                    last_t_ms=cue, card_id=card_id)
+    who = s.curveball.bystander if session.state.speaker == "bystander" else s.caller  # s6: the neighbor has the phone
+    call = _new_sim(
+        call_id,
+        s.id,
+        call_id,
+        session,
+        drill={"parent_id": parent_id, "moment": m},
+        t_offset=cue,
+        last_t_ms=cue,
+        card_id=card_id,
+    )
     if call is None:
         return _bad("too many practice calls right now, try again in a few minutes", 503)
-    return {"session_id": call_id, "badge": SIM_BADGE, "scenario_id": s.id, "panic": session.state.panic,
-            "caller": {"name": who.name, "relation": who.relation}, "hidden_facts": len(s.facts),
-            "drill": _moment_json(s, m, transcript, card)}
+    return {
+        "session_id": call_id,
+        "badge": SIM_BADGE,
+        "scenario_id": s.id,
+        "panic": session.state.panic,
+        "caller": {"name": who.name, "relation": who.relation},
+        "hidden_facts": len(s.facts),
+        "drill": _moment_json(s, m, transcript, card),
+    }
 
 
 @app.post("/api/sim/start")
@@ -471,7 +537,9 @@ async def sim_start(payload: dict):
     if "drill_of" in payload:
         return _drill_start(payload["drill_of"])
     scenario_id, card_id = payload.get("scenario_id"), payload.get("card_id")
-    if not (isinstance(scenario_id, str) and scenario_id in SCENARIO_IDS):   # also keeps a crafted id out of the scenario file path
+    if not (
+        isinstance(scenario_id, str) and scenario_id in SCENARIO_IDS
+    ):  # also keeps a crafted id out of the scenario file path
         return _bad("no such scenario")
     if card_id is not None and not (isinstance(card_id, str) and repo.get_card(db(), card_id)):
         return _bad("no such card")
@@ -481,8 +549,14 @@ async def sim_start(payload: dict):
         return _bad("too many practice calls right now, try again in a few minutes", 503)
     call.card_id = card_id
     s = call.session.scenario
-    return {"session_id": call_id, "badge": SIM_BADGE, "scenario_id": s.id, "panic": call.session.state.panic,
-            "caller": {"name": s.caller.name, "relation": s.caller.relation}, "hidden_facts": len(s.facts)}
+    return {
+        "session_id": call_id,
+        "badge": SIM_BADGE,
+        "scenario_id": s.id,
+        "panic": call.session.state.panic,
+        "caller": {"name": s.caller.name, "relation": s.caller.relation},
+        "hidden_facts": len(s.facts),
+    }
 
 
 async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None):
@@ -492,22 +566,27 @@ async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None
     async with call.lock:
         call.cut_in.clear()
         ses = call.session
-        t_ms = call.last_t_ms = max(t_ms, call.last_t_ms + 1)   # one turn, one moment: reveal_times groups by t_ms
+        t_ms = call.last_t_ms = max(t_ms, call.last_t_ms + 1)  # one turn, one moment: reveal_times groups by t_ms
         if heard is not None:
-            ses.on_interrupt(heard, t_ms)   # the last caller line: the trainee heard only this part
+            ses.on_interrupt(heard, t_ms)  # the last caller line: the trainee heard only this part
         before = len(ses.events)
         a = ses.on_prompt(text, t_ms)
         iv = compute_intervals(ses.events, ses.scenario.compressions_require)
-        first = {"type": "turn", "badge": SIM_BADGE, "ended": a.kind == "end",
-               "end": {"reason": a.reason, "say": a.say} if a.kind == "end" else None,
-               "events": [{"type": e.type.value, "t_ms": e.t_ms, "rule_id": e.rule_id} for e in ses.events[before:]],
-               "clock": iv.model_dump(), "panic": ses.state.panic, "compressing": ses.state.compressing,
-               "released": [{"id": f.id, "label": f.text} for f in ses.scenario.facts
-                            if f.text in a.released_facts]}
-        if ses.state.speaker == "bystander":   # curveball: someone else holds the phone now
+        first = {
+            "type": "turn",
+            "badge": SIM_BADGE,
+            "ended": a.kind == "end",
+            "end": {"reason": a.reason, "say": a.say} if a.kind == "end" else None,
+            "events": [{"type": e.type.value, "t_ms": e.t_ms, "rule_id": e.rule_id} for e in ses.events[before:]],
+            "clock": iv.model_dump(),
+            "panic": ses.state.panic,
+            "compressing": ses.state.compressing,
+            "released": [{"id": f.id, "label": f.text} for f in ses.scenario.facts if f.text in a.released_facts],
+        }
+        if ses.state.speaker == "bystander":  # curveball: someone else holds the phone now
             first["caller_name"] = ses.scenario.curveball.bystander.name
         if a.system:
-            first["system_line"] = True   # the `say` frames are a system line (the dropped call), not the caller
+            first["system_line"] = True  # the `say` frames are a system line (the dropped call), not the caller
         if call.drill:
             first["drill_done"] = any(e.type in achieves(call.drill["moment"].target) for e in ses.events[before:])
         yield first
@@ -525,11 +604,17 @@ async def sim_turn(payload: dict, request: Request):
     """Browser practice call, same engine, no Twilio: {session_id, text, t_ms, heard_text?} ->
     JSON per docs/API_CONTRACT.md, or NDJSON frames with Accept: application/x-ndjson."""
     sid, text, t_ms, heard = (payload.get(k) for k in ("session_id", "text", "t_ms", "heard_text"))
-    if not (isinstance(sid, str) and 0 < len(sid) <= 64 and isinstance(text, str) and 0 < len(text.strip()) <= MAX_TURN_CHARS
-            and _ms(t_ms) and (heard is None or (isinstance(heard, str) and len(heard) <= MAX_HEARD_CHARS))):
+    if not (
+        isinstance(sid, str)
+        and 0 < len(sid) <= 64
+        and isinstance(text, str)
+        and 0 < len(text.strip()) <= MAX_TURN_CHARS
+        and _ms(t_ms)
+        and (heard is None or (isinstance(heard, str) and len(heard) <= MAX_HEARD_CHARS))
+    ):
         return _bad(f"send {{session_id, text under {MAX_TURN_CHARS} characters, t_ms >= 0}}")
     call = sim.SESSIONS.get(sid)
-    if call is None:   # no /start: the contract allows a session named by the client with its scenario
+    if call is None:  # no /start: the contract allows a session named by the client with its scenario
         if not (isinstance(payload.get("scenario_id"), str) and payload["scenario_id"] in SCENARIO_IDS):
             return _bad("no such practice call", 404)
         call = _new_sim(sid, payload["scenario_id"], repo.new_call_id())
@@ -537,7 +622,7 @@ async def sim_turn(payload: dict, request: Request):
             return _bad("too many practice calls right now, try again in a few minutes", 503)
     if call.rate_limited(time.monotonic()):
         return _bad(f"slow down: {sim.TURNS_PER_MIN} turns a minute", 429)
-    call.interrupt()   # a reply still being made for the last line stops now
+    call.interrupt()  # a reply still being made for the last line stops now
     frames = _sim_frames(call, text.strip(), t_ms + call.t_offset, heard)
     if "application/x-ndjson" in request.headers.get("accept", ""):
         return StreamingResponse((json.dumps(f) + "\n" async for f in frames), media_type="application/x-ndjson")
@@ -559,19 +644,20 @@ async def sim_end(payload: dict):
         return _bad("no such practice call", 404)
     call.interrupt()
     async with call.lock:
-        if sim.SESSIONS.get(sid) is not call:   # a second /end waited on the lock: the first one stored it
+        if sim.SESSIONS.get(sid) is not call:  # a second /end waited on the lock: the first one stored it
             return _bad("no such practice call", 404)
         ses = call.session
         t = max((t_ms if _ms(t_ms) else 0) + call.t_offset, call.last_t_ms)
         if isinstance(heard, str) and len(heard) <= MAX_HEARD_CHARS and not ses.ended:
             ses.on_interrupt(heard, t)
-        ses.tick(t)                       # past 6 minutes the call ended on max_duration
-        ses.on_dtmf("*", t)               # otherwise the trainee hung up (star or the End button)
+        ses.tick(t)  # past 6 minutes the call ended on max_duration
+        ses.on_dtmf("*", t)  # otherwise the trainee hung up (star or the End button)
         try:
-            with _tx(db()) as conn:   # the session is dropped only once its call is stored
-                cid = repo.create_call(conn, ses.scenario.id, "drill" if call.drill else "simulator",
-                                       call_id=call.call_id)
-                if ses.ended == "break_character":   # a safety exit keeps the outcome only: no card, no drill link
+            with _tx(db()) as conn:  # the session is dropped only once its call is stored
+                cid = repo.create_call(
+                    conn, ses.scenario.id, "drill" if call.drill else "simulator", call_id=call.call_id
+                )
+                if ses.ended == "break_character":  # a safety exit keeps the outcome only: no card, no drill link
                     _finish_safety_exit(conn, cid, ses)
                 else:
                     if call.card_id:
@@ -591,8 +677,13 @@ async def sim_end(payload: dict):
     if ses.ended == "break_character":
         return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None}
     # the page leads with its own "You hung up at 2:30." line, so it skips the phone's spoken end marker
-    return {"badge": SIM_BADGE, "report_id": cid, "reason": ses.ended, "debrief": debrief.removeprefix(END_CUE),
-            "uncited": gaps}
+    return {
+        "badge": SIM_BADGE,
+        "report_id": cid,
+        "reason": ses.ended,
+        "debrief": debrief.removeprefix(END_CUE),
+        "uncited": gaps,
+    }
 
 
 @app.get("/api/report/{call_id}")
@@ -606,20 +697,33 @@ async def report(call_id: str):
     s = load_scenario(r["scenario_id"])
     scored = [e for e in repo.load_events(conn, call_id) if e.detector.value != "llm"]
     when = reveal_times(s, scored)
-    heard = {e.type for e in scored}   # asked but not given: a second ask needed, or the neighbor couldn't know
-    r["facts"] = [{"id": f.id, "text": f.text, "revealed_ms": when[f.id], "asked": bool(heard & set(f.revealed_by))}
-                  for f in s.facts]
+    heard = {e.type for e in scored}  # asked but not given: a second ask needed, or the neighbor couldn't know
+    r["facts"] = [
+        {"id": f.id, "text": f.text, "revealed_ms": when[f.id], "asked": bool(heard & set(f.revealed_by))}
+        for f in s.facts
+    ]
     drill = repo.get_drill(conn, call_id)
     if drill is not None:
         start = drill["cue_t_ms"] if drill["cue_t_ms"] is not None else -1
         hits = [
-            e["t_ms"] for e in r["events"] if e["t_ms"] > start and EventType(e["type"]) in achieves(EventType(drill["target"]))
-            and e["detector"] != "llm"]
-        r["drill"] = {"parent_id": drill["parent_id"], "target": drill["target"], "cue_t_ms": drill["cue_t_ms"],
-                      "before_ms": drill["before_ms"], "after_ms": min(hits, default=None)}
+            e["t_ms"]
+            for e in r["events"]
+            if e["t_ms"] > start
+            and EventType(e["type"]) in achieves(EventType(drill["target"]))
+            and e["detector"] != "llm"
+        ]
+        r["drill"] = {
+            "parent_id": drill["parent_id"],
+            "target": drill["target"],
+            "cue_t_ms": drill["cue_t_ms"],
+            "before_ms": drill["before_ms"],
+            "after_ms": min(hits, default=None),
+        }
     else:
         found = _moment(conn, call)
-        r["drill_moment"] = _moment_json(*found, _card(conn, found[0], repo.call_card(conn, call_id))) if found else None
+        r["drill_moment"] = (
+            _moment_json(*found, _card(conn, found[0], repo.call_card(conn, call_id))) if found else None
+        )
     return r
 
 
@@ -628,21 +732,26 @@ async def report_audio(call_id: str):
     """The Twilio recording, streamed through our server. Credentials never reach the page."""
     call = repo.get_call(db(), call_id)
     settings = config.load()
-    if (call is None or call["end_reason"] == "break_character" or not call["call_sid"]
-            or not settings.twilio_account_sid):
+    if (
+        call is None
+        or call["end_reason"] == "break_character"
+        or not call["call_sid"]
+        or not settings.twilio_account_sid
+    ):
         return JSONResponse({"error": "no recording"}, status_code=404)
     voice = TwilioVoice(settings.twilio_account_sid, settings.twilio_auth_token, settings.twilio_phone_number)
     try:
         media = await voice.recording_url(call["call_sid"])
-    except Exception:   # noqa: BLE001
+    except Exception:  # noqa: BLE001
         log.exception("recording lookup failed")
         media = None
     if media is None:
         await voice.aclose()
         return JSONResponse({"error": "no recording"}, status_code=404)
 
-    return _ClosingStream(voice.stream(media), voice.aclose, media_type="audio/mpeg",
-                          headers={"Cache-Control": "private, no-store"})
+    return _ClosingStream(
+        voice.stream(media), voice.aclose, media_type="audio/mpeg", headers={"Cache-Control": "private, no-store"}
+    )
 
 
 class _ClosingStream(StreamingResponse):
@@ -690,13 +799,13 @@ MAX_CARD_BYTES, MAX_CARD_LINES, CARDS_PER_WINDOW = 64_000, 200, 10
 async def upload_card(request: Request, name: str = "Uploaded card"):
     """Body: CSV text (line_id,step,text,event,source). Parsed as data only; every line starts
     unconfirmed and gets a BM25 suggestion. Nothing is cited until POST /api/cards/{id}/confirm."""
-    if int(request.headers.get("content-length") or 0) > MAX_CARD_BYTES:   # refuse before reading it into memory
+    if int(request.headers.get("content-length") or 0) > MAX_CARD_BYTES:  # refuse before reading it into memory
         return JSONResponse({"error": "card too large"}, status_code=413)
     host = request.client.host if request.client else "?"
     if _rate_limited(f"card:{host}", _now(), CARDS_PER_WINDOW):
         return JSONResponse({"error": "too many uploads: 10 per 10 minutes"}, status_code=429)
     raw = await request.body()
-    if len(raw) > MAX_CARD_BYTES:   # chunked bodies carry no content-length
+    if len(raw) > MAX_CARD_BYTES:  # chunked bodies carry no content-length
         return JSONResponse({"error": "card too large"}, status_code=413)
     try:
         text = raw.decode("utf-8-sig")
@@ -758,8 +867,14 @@ async def trainer(payload: dict, request: Request):
 
 # File names carry no content hash, so scripts and styles get an hour, not a year, and pages revalidate every time
 # (an ETag 304) so a deploy shows at once. API, TwiML and /ws/relay are routes above, never this mount.
-CACHE_BY_SUFFIX = {".html": "no-cache", ".json": "no-cache", ".js": "public, max-age=3600",
-                   ".css": "public, max-age=3600", ".webp": "public, max-age=86400", ".jpg": "public, max-age=86400"}
+CACHE_BY_SUFFIX = {
+    ".html": "no-cache",
+    ".json": "no-cache",
+    ".js": "public, max-age=3600",
+    ".css": "public, max-age=3600",
+    ".webp": "public, max-age=86400",
+    ".jpg": "public, max-age=86400",
+}
 
 
 class _WebFiles(StaticFiles):

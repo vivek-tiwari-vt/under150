@@ -1,4 +1,5 @@
 """#19 phone part: run_harness --live places one bot call, waits, and scores the line's report (Twilio faked)."""
+
 import json
 import sys
 from pathlib import Path
@@ -13,8 +14,13 @@ import run_harness  # noqa: E402
 from bot_twiml import bot_twiml  # noqa: E402
 
 SEED = {c["id"]: c for c in map(json.loads, (ROOT / "evals" / "seed_cases.jsonl").read_text().splitlines())}
-ENV = {"TWILIO_ACCOUNT_SID": "AC1", "TWILIO_AUTH_TOKEN": "tok", "TWILIO_PHONE_NUMBER": "+13125550100",
-       "HARNESS_FROM_NUMBER": "+13125550199", "PUBLIC_BASE_URL": "https://line.example"}
+ENV = {
+    "TWILIO_ACCOUNT_SID": "AC1",
+    "TWILIO_AUTH_TOKEN": "tok",
+    "TWILIO_PHONE_NUMBER": "+13125550100",
+    "HARNESS_FROM_NUMBER": "+13125550199",
+    "PUBLIC_BASE_URL": "https://line.example",
+}
 
 
 async def _sim_report(monkeypatch, tmp_path, case, shift_ms=8000):
@@ -34,18 +40,25 @@ def _twilio(report, placed):
     def handle(req: httpx.Request) -> httpx.Response:
         p = req.url.path
         if req.url.host == "line.example":
-            return {"/healthz": httpx.Response(200, json={"ok": True}),
-                    "/api/calls/by-sid/CAline": httpx.Response(200, json={"call_id": "r1", "end_reason": "hangup"}),
-                    "/api/report/r1": httpx.Response(200, json=report)}[p]
+            return {
+                "/healthz": httpx.Response(200, json={"ok": True}),
+                "/api/calls/by-sid/CAline": httpx.Response(200, json={"call_id": "r1", "end_reason": "hangup"}),
+                "/api/report/r1": httpx.Response(200, json=report),
+            }[p]
         if req.method == "POST" and p.endswith("/Calls.json"):
             placed.append(dict(httpx.QueryParams(req.content.decode())))
             return httpx.Response(201, json={"sid": "CAbot", "status": "queued"})
         if p.endswith("/Calls/CAbot.json"):
             return httpx.Response(200, json={"status": next(statuses)})
         if p.endswith("/Calls.json"):
-            return httpx.Response(200, json={"calls": [{"sid": "CAbot", "direction": "outbound-api"},
-                                                       {"sid": "CAline", "direction": "inbound"}]})
+            return httpx.Response(
+                200,
+                json={
+                    "calls": [{"sid": "CAbot", "direction": "outbound-api"}, {"sid": "CAline", "direction": "inbound"}]
+                },
+            )
         raise AssertionError(p)
+
     return httpx.MockTransport(handle)
 
 
@@ -93,7 +106,9 @@ def test_dry_run_needs_no_credentials(monkeypatch, capsys):
 
 
 def test_the_bot_waits_out_the_disclaimer():
-    assert bot_twiml(SEED["s1-good"], lead_s=live.lead_s()).startswith(f'<?xml version="1.0" encoding="UTF-8"?><Response><Pause length="{live.lead_s()}"/>')
+    assert bot_twiml(SEED["s1-good"], lead_s=live.lead_s()).startswith(
+        f'<?xml version="1.0" encoding="UTF-8"?><Response><Pause length="{live.lead_s()}"/>'
+    )
     assert live.lead_s() >= 15
 
 
@@ -105,6 +120,7 @@ async def test_a_pack_script_on_a_cardiac_line_is_not_comparable(monkeypatch, tm
 async def test_a_network_failure_is_one_clear_line(monkeypatch, capsys):
     def boom(*a, **k):
         raise httpx.ConnectError("no route")
+
     monkeypatch.setattr(live, "env_from_dotenv", lambda root: ENV)
     monkeypatch.setattr(run_harness.asyncio, "run", boom)
     monkeypatch.setattr(live, "run_live", lambda *a, **k: None)

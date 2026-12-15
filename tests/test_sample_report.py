@@ -1,6 +1,7 @@
 """web/sample-report.json is a saved /api/report response that the landing page links to. Replay its
 trainee lines through the simulator API and check the saved copy still has the live report's shape,
 so report.html never renders a sample the current report code would not produce."""
+
 import json
 from pathlib import Path
 
@@ -62,7 +63,10 @@ async def test_sample_has_the_live_report_shape_and_the_same_missed_step():
 def test_landing_copy_quotes_the_sample():
     """The Judges section quotes the sample's times and its missed card line; keep them in step."""
     page = (Path(__file__).parents[1] / "web" / "index.html").read_text()
-    mmss = lambda ms: f"{ms // 60_000}:{ms // 1000 % 60:02d}"
+
+    def mmss(ms):
+        return f"{ms // 60_000}:{ms // 1000 % 60:02d}"
+
     iv = SAMPLE["intervals"]
     assert f"recognition at {mmss(iv['recognition_ms'])}" in page
     assert f"instructions complete at {mmss(iv['first_compression_ms'])}" in page

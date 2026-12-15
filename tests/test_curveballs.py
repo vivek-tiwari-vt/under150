@@ -1,5 +1,6 @@
 """Caller curveballs: deterministic state-machine paths (hard to calm, dropped call, bystander), seeded
 eval cases, and the Safety Law in every new state."""
+
 import json
 import re
 from pathlib import Path
@@ -15,7 +16,11 @@ from under150.domain.models import Speaker, Utterance
 from under150.domain.session import CallSession, curveball_lines
 from tests.test_caller_prompt import _settings
 
-CASES = [json.loads(x) for x in (Path(__file__).parents[1] / "evals" / "curveball_cases.jsonl").read_text().splitlines() if x.strip()]
+CASES = [
+    json.loads(x)
+    for x in (Path(__file__).parents[1] / "evals" / "curveball_cases.jsonl").read_text().splitlines()
+    if x.strip()
+]
 ALL = sorted(p.stem for p in SCENARIOS.glob("*.json"))
 BANNED = re.compile(r"\b(certified|certification|AHA[- ]approved|endorsed|guarantee|lifesaving)\b", re.I)
 
@@ -51,7 +56,7 @@ def test_seeded_curveball_case(case):
             assert ids == want["released"], turn
         if "events" in want:
             assert [e.type.value for e in ses.events[before:]] == want["events"], turn
-        if not a.say:   # caller_reply stores fixed lines itself
+        if not a.say:  # caller_reply stores fixed lines itself
             ses.accept_caller_line((a.opener or "") + " Okay.", turn["t_s"] * 1000)
 
 
@@ -101,19 +106,22 @@ async def test_fixed_curveball_line_is_the_whole_reply_and_handover_replaces_the
 @pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
 def test_drill_replay_rebuilds_every_curveball_state(case):
     from under150.domain.drill import replay
+
     ses = _ses(case["scenario"])
     for turn in case["turns"]:
         a = ses.on_prompt(turn["text"], turn["t_s"] * 1000)
         line = a.say or ses.accept_caller_line((a.opener or "") + " Okay.", turn["t_s"] * 1000)
         if a.say:
-            ses.transcript.append(Utterance(speaker=Speaker.SYSTEM if a.system else Speaker.CALLER,
-                                            t_ms=turn["t_s"] * 1000, text=line))
+            ses.transcript.append(
+                Utterance(speaker=Speaker.SYSTEM if a.system else Speaker.CALLER, t_ms=turn["t_s"] * 1000, text=line)
+            )
     again = replay(ses.scenario, ses.card, ses.transcript, seed="cb")
     assert again.events == ses.events and again.state == ses.state
 
 
 def test_reveal_times_knows_the_neighbor_never_had_the_number():
     from under150.domain.scenario import reveal_times
+
     ses = _ses("s6_bystander")
     for t, text in ((2, "What is the address?"), (9, "What apartment?"), (15, "What number are you calling from?")):
         ses.on_prompt(text, t * 1000)
@@ -132,8 +140,11 @@ def test_the_reconnect_turn_is_heard_and_scored():
 
 def test_a_question_between_two_commands_breaks_the_calm_streak():
     ses = _ses("s4_hard_to_calm")
-    for t, text in ((2, "This is cardiac arrest. We start CPR now."), (9, "What is the address?"),
-                    (16, "Get him off the chair onto the floor.")):
+    for t, text in (
+        (2, "This is cardiac arrest. We start CPR now."),
+        (9, "What is the address?"),
+        (16, "Get him off the chair onto the floor."),
+    ):
         ses.on_prompt(text, t * 1000)
     assert ses.state.panic == 3
     ses.on_prompt("Put the heel of your hand in the center of his chest.", 23_000)
@@ -143,13 +154,21 @@ def test_a_question_between_two_commands_breaks_the_calm_streak():
 def test_simulator_frames_show_the_drop_and_the_new_voice_and_the_phone_never_gets_a_curveball():
     from fastapi.testclient import TestClient
     from under150.api.app import PHONE_IDS, app
+
     c = TestClient(app)
     assert not {"s4_hard_to_calm", "s5_dropped_call", "s6_bystander"} & PHONE_IDS and "s1_gasping_bed" in PHONE_IDS
     sid = c.post("/api/sim/start", json={"scenario_id": "s5_dropped_call"}).json()["session_id"]
-    turns = [c.post("/api/sim/turn", json={"session_id": sid, "text": x, "t_ms": t}).json()
-             for t, x in ((2_000, "What is the address?"), (9_000, "Is he awake?"), (15_000, "Is he breathing?"))]
-    assert turns[-1].get("system_line") and turns[-1]["caller"] == curveball_lines(load_scenario("s5_dropped_call"))["dead_line"]
+    turns = [
+        c.post("/api/sim/turn", json={"session_id": sid, "text": x, "t_ms": t}).json()
+        for t, x in ((2_000, "What is the address?"), (9_000, "Is he awake?"), (15_000, "Is he breathing?"))
+    ]
+    assert (
+        turns[-1].get("system_line")
+        and turns[-1]["caller"] == curveball_lines(load_scenario("s5_dropped_call"))["dead_line"]
+    )
     sid = c.post("/api/sim/start", json={"scenario_id": "s6_bystander"}).json()["session_id"]
-    turns = [c.post("/api/sim/turn", json={"session_id": sid, "text": x, "t_ms": t}).json()
-             for t, x in ((2_000, "What is the address?"), (9_000, "What apartment?"))]
+    turns = [
+        c.post("/api/sim/turn", json={"session_id": sid, "text": x, "t_ms": t}).json()
+        for t, x in ((2_000, "What is the address?"), (9_000, "What apartment?"))
+    ]
     assert "caller_name" not in turns[0] and turns[1]["caller_name"] == "Ray"

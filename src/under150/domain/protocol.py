@@ -1,4 +1,5 @@
 """Protocol card loading. Pure, real code. The card is the trust anchor for every debrief citation."""
+
 from __future__ import annotations
 
 import csv

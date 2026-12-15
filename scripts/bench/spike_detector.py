@@ -13,6 +13,7 @@ Metrics (per turn, per event type):
 
 Produced docs/DECISIONS.md D2.   uv run python scripts/bench/spike_detector.py
 """
+
 from __future__ import annotations
 
 import json
@@ -108,20 +109,30 @@ def negated_before(clause: str, start: int) -> bool:
 
 
 R = {
-    "addr": re.compile(r"\baddress\b|\bwhere is (your|the) emergency\b|\blocation of (your|the) emergency\b|\bwhere are you\b"),
+    "addr": re.compile(
+        r"\baddress\b|\bwhere is (your|the) emergency\b|\blocation of (your|the) emergency\b|\bwhere are you\b"
+    ),
     "apt": re.compile(r"\bapartment\b|\bunit\b|\bhouse or\b"),
     "cb": re.compile(r"\bcalling from\b|\bcall ?back\b"),
     "consc": re.compile(r"\b(awake|conscious|responsive|answering you)\b"),
-    "breath_norm_q": re.compile(r"\bbreath\w*\b.*\bnormal\w*\b|\bnormal\w*\b.*\bbreath\w*\b|\bhow is (he|she|they) breathing\b|\b(snoring|gasping)\b|\bdescribe the breathing\b|^is it normal\b"),
+    "breath_norm_q": re.compile(
+        r"\bbreath\w*\b.*\bnormal\w*\b|\bnormal\w*\b.*\bbreath\w*\b|\bhow is (he|she|they) breathing\b|\b(snoring|gasping)\b|\bdescribe the breathing\b|^is it normal\b"
+    ),
     "breath_q": re.compile(r"\bbreath(ing|e)\b"),
-    "recog": re.compile(r"\bnot (breathing normally|normal breathing)\b|\b(isn't|aren't|is not|are not|that's not|thats not|not) normal breathing\b"
-                        r"|\bcardiac arrest\b|\bheart (has )?stopped\b|\btreat it as not breathing\b"
-                        r"|\b(start|starting|begin|do|doing) (cpr|chest compressions|compressions)\b|\b(how to do|through|start) cpr\b"),
-    "floor": re.compile(r"\b(get|pull|put|move|lay|lower|drag|slide)\b.{0,30}\bfloor\b|\b(be|onto|to) (on )?the floor\b"),
+    "recog": re.compile(
+        r"\bnot (breathing normally|normal breathing)\b|\b(isn't|aren't|is not|are not|that's not|thats not|not) normal breathing\b"
+        r"|\bcardiac arrest\b|\bheart (has )?stopped\b|\btreat it as not breathing\b"
+        r"|\b(start|starting|begin|do|doing) (cpr|chest compressions|compressions)\b|\b(how to do|through|start) cpr\b"
+    ),
+    "floor": re.compile(
+        r"\b(get|pull|put|move|lay|lower|drag|slide)\b.{0,30}\bfloor\b|\b(be|onto|to) (on )?the floor\b"
+    ),
     "hands": re.compile(r"\b(center|centre|middle) of (the|his|her|their) chest\b"),
     "push": re.compile(r"\b(push|press|pump)\b(\s+\w+){0,2}?\s+(hard|fast|down)\b|\bpush hard\b"),
     "count": re.compile(r"\bcount\b|\bone two three\b"),
-    "cont": re.compile(r"\bdon'?t stop\b|\bkeep going\b|\buntil (the )?(paramedics|help|ems|they) (take over|arrive|get there)\b"),
+    "cont": re.compile(
+        r"\bdon'?t stop\b|\bkeep going\b|\buntil (the )?(paramedics|help|ems|they) (take over|arrive|get there)\b"
+    ),
 }
 
 
@@ -168,8 +179,22 @@ def detect_regex(text: str) -> set[EventType]:
 
 
 # ---------------------------------------------------------------- hybrid
-VOCAB = ["address", "conscious", "normally", "normal", "floor", "breathing", "apartment", "emergency",
-         "center", "chest", "awake", "compressions", "cardiac", "arrest"]
+VOCAB = [
+    "address",
+    "conscious",
+    "normally",
+    "normal",
+    "floor",
+    "breathing",
+    "apartment",
+    "emergency",
+    "center",
+    "chest",
+    "awake",
+    "compressions",
+    "cardiac",
+    "arrest",
+]
 
 
 def stt_fix(text: str, cutoff: int = 85) -> str:
@@ -180,6 +205,7 @@ def stt_fix(text: str, cutoff: int = 85) -> str:
             return w
         best = process.extractOne(lw, VOCAB, scorer=fuzz.ratio, score_cutoff=cutoff)
         return best[0] if best else w
+
     return re.sub(r"[A-Za-z']+", fix, text)
 
 
@@ -198,13 +224,20 @@ def events_from(turns: list[dict], run) -> list[ProtocolEvent]:
     out = []
     for t in turns:
         for ev in sorted(run(t)):
-            out.append(ProtocolEvent(type=ev, t_ms=t["t_s"] * 1000, utterance=t["text"], detector=Detector.RULE, rule_id="spike"))
+            out.append(
+                ProtocolEvent(
+                    type=ev, t_ms=t["t_s"] * 1000, utterance=t["text"], detector=Detector.RULE, rule_id="spike"
+                )
+            )
     return out
 
 
 def truth_events(turns: list[dict]) -> list[ProtocolEvent]:
-    return [ProtocolEvent(type=EventType(e), t_ms=t["t_s"] * 1000, utterance=t["text"], detector=Detector.MANUAL)
-            for t in turns for e in t["events"]]
+    return [
+        ProtocolEvent(type=EventType(e), t_ms=t["t_s"] * 1000, utterance=t["text"], detector=Detector.MANUAL)
+        for t in turns
+        for e in t["events"]
+    ]
 
 
 def evaluate(name: str, cases: list[dict] | None = None) -> dict:
@@ -241,7 +274,10 @@ def evaluate(name: str, cases: list[dict] | None = None) -> dict:
                 fp_examples.append(f"{c['id']}@{t['t_s']}s {sorted(fc)}: {t['text'][:60]}")
         truth = compute_intervals(truth_events(c["turns"]), req)
         got_iv = compute_intervals(events_from(c["turns"], run), req)
-        for a, b in ((truth.recognition_ms, got_iv.recognition_ms), (truth.first_compression_ms, got_iv.first_compression_ms)):
+        for a, b in (
+            (truth.recognition_ms, got_iv.recognition_ms),
+            (truth.first_compression_ms, got_iv.first_compression_ms),
+        ):
             if a is None and b is None:
                 continue
             if a is None or b is None:
@@ -268,10 +304,14 @@ if __name__ == "__main__":
     for _ in range(3):  # warm up regex caches and rapidfuzz
         [STRATEGIES[n]("warm up the address") for n in STRATEGIES]
     rows = [evaluate(n) for n in STRATEGIES]
-    print(f"{'strategy':8} {'recall':>6} {'prec':>6} {'false_cr':>8} {'iv_miss':>7} {'max_err_s':>9} {'med_us':>7} {'p95_us':>7}")
+    print(
+        f"{'strategy':8} {'recall':>6} {'prec':>6} {'false_cr':>8} {'iv_miss':>7} {'max_err_s':>9} {'med_us':>7} {'p95_us':>7}"
+    )
     for r in rows:
-        print(f"{r['strategy']:8} {r['recall']:>6} {r['precision']:>6} {r['false_credits']:>8} {r['interval_mismatches']:>7} "
-              f"{r['max_timer_error_s']:>9} {r['median_us_per_turn']:>7} {r['p95_us_per_turn']:>7}")
+        print(
+            f"{r['strategy']:8} {r['recall']:>6} {r['precision']:>6} {r['false_credits']:>8} {r['interval_mismatches']:>7} "
+            f"{r['max_timer_error_s']:>9} {r['median_us_per_turn']:>7} {r['p95_us_per_turn']:>7}"
+        )
     for r in rows:
         for ex in r["false_credit_examples"]:
             print(f"  [{r['strategy']}] false credit {ex}")

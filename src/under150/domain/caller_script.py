@@ -7,14 +7,18 @@ breathless and uneven, and tires. Lines are picked with a seeded Random, so two 
 test is repeatable. Built only from facts released this turn plus fixed copy, so a scripted line
 never carries an unreleased fact. Every line passes the caller guards (tests/test_caller_prompt.py).
 """
+
 from __future__ import annotations
 
 import re
 from random import Random
 
 # Dispatcher words a frightened relative would not use unless the call-taker said them first.
-JARGON = re.compile(r"\b(agonal|cardiac arrest|cardiopulmonary|cpr|unresponsive|respiratory|apneic|cyanotic"
-                    r"|naloxone|narcan|heimlich|abdominal thrusts?|back blows?|last known well|opioids?)\b", re.I)
+JARGON = re.compile(
+    r"\b(agonal|cardiac arrest|cardiopulmonary|cpr|unresponsive|respiratory|apneic|cyanotic"
+    r"|naloxone|narcan|heimlich|abdominal thrusts?|back blows?|last known well|opioids?)\b",
+    re.I,
+)
 
 
 def has_jargon(text: str, allowed: str = "") -> bool:
@@ -31,15 +35,23 @@ _FILLER = {
     0: ["Okay.", "Got it.", "Alright."],
 }
 _NOTHING_NEW = {
-    3: ["Please, you have to hurry, please!", "I don't, I can't, please just hurry!", "Oh God, oh God, please!",
-        "Are they coming? Please, are they coming?"],
+    3: [
+        "Please, you have to hurry, please!",
+        "I don't, I can't, please just hurry!",
+        "Oh God, oh God, please!",
+        "Are they coming? Please, are they coming?",
+    ],
     2: ["I'm here, I'm here!", "What do I do? What do I do?", "I don't know! I don't know!"],
     1: ["I'm listening.", "Tell me what to do.", "I'm here. What do I do?"],
     0: ["What next?", "I'm doing it. What else?", "I'm ready."],
 }
 # After a clear command or "this is cardiac arrest": scared, but with the call-taker, never "I don't know!".
 _FOLLOWING = {
-    3: ["Oh God. What do I do? Tell me what to do!", "I'm listening, I'm listening, please!", "Please, just tell me what to do!"],
+    3: [
+        "Oh God. What do I do? Tell me what to do!",
+        "I'm listening, I'm listening, please!",
+        "Please, just tell me what to do!",
+    ],
     2: ["I'm listening. Tell me what to do.", "Oh God. What do I do?", "I'm here. What do I do next?"],
     1: ["I'm listening.", "What do I do next?", "Go on, I'm listening."],
     0: ["What next?", "I'm with you. What next?", "Go ahead."],
@@ -54,10 +66,16 @@ _PACK_NOTHING_NEW = {
     "structure_fire": ["Please hurry! Are they coming?", "Are they on the way? Please!", "Please, please hurry!"],
     "domestic_violence": ["Please... are they coming?", "Please hurry.", "Are they on the way?"],
 }
-_COUNT_FRESH = ["One... two... three, four... five... six...", "One, two... three... four, five... six...",
-                "One... two, three... four... five, six, seven..."]
-_COUNT_TIRED = ["Seven... eight... I'm getting tired... nine...", "Ten... eleven... my arms... twelve...",
-                "Thirteen... fourteen... I'm trying... fifteen..."]
+_COUNT_FRESH = [
+    "One... two... three, four... five... six...",
+    "One, two... three... four, five... six...",
+    "One... two, three... four... five, six, seven...",
+]
+_COUNT_TIRED = [
+    "Seven... eight... I'm getting tired... nine...",
+    "Ten... eleven... my arms... twelve...",
+    "Thirteen... fourteen... I'm trying... fifteen...",
+]
 
 
 def filler(panic: int, rng: Random) -> str:
@@ -83,8 +101,15 @@ def _say(fact: str, panic: int) -> str:
     return f"{_sentence(fact)} {last[:1].upper() + last[1:]}!"
 
 
-def scripted_line(released: list[str], panic: int, compressing: bool, rng: Random, tired: bool = False,
-                  commanded: bool = False, call_type: str = "cardiac_arrest") -> str:
+def scripted_line(
+    released: list[str],
+    panic: int,
+    compressing: bool,
+    rng: Random,
+    tired: bool = False,
+    commanded: bool = False,
+    call_type: str = "cardiac_arrest",
+) -> str:
     """The caller's line after the filler, from the facts released THIS turn. While compressing she counts
     out loud. `commanded`: the trainee just gave a clear command, so she follows instead of floundering."""
     if released:

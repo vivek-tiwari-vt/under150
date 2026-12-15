@@ -1,9 +1,21 @@
 """Law 2: the domain layer never calls a model, the network or reads env."""
+
 from pathlib import Path
 
 DOMAIN = Path(__file__).resolve().parents[1] / "src" / "under150" / "domain"
-BANNED = ("import openai", "from openai", "import anthropic", "import httpx", "from httpx", "import requests",
-          "os.environ", "import twilio", "from twilio", "time.time(", "datetime.now(")
+BANNED = (
+    "import openai",
+    "from openai",
+    "import anthropic",
+    "import httpx",
+    "from httpx",
+    "import requests",
+    "os.environ",
+    "import twilio",
+    "from twilio",
+    "time.time(",
+    "datetime.now(",
+)
 
 
 def test_domain_is_pure():

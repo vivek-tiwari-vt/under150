@@ -1,4 +1,5 @@
 """Trainee identity. Phone numbers are never stored: only hmac_sha256(SERVER_SALT, number). Pure."""
+
 from __future__ import annotations
 
 import hashlib

@@ -1,4 +1,5 @@
 """QA review: call-taking items and example weights from the APCO/NENA ANS 1.107.1-2015 sample forms (D15)."""
+
 from under150.domain.models import CallType, Detector, EventType, ProtocolEvent
 from under150.domain.qa import FORM_FOR, load_forms, qa_review
 from under150.domain.scenario import load_scenario
@@ -26,8 +27,12 @@ def test_address_carries_the_form_weight():
 
 def test_full_cardiac_call_scores_100():
     s = load_scenario("s1_gasping_bed")
-    evs = [_ev(k, n) for n, k in enumerate(["asked_address", "asked_callback", "asked_conscious",
-                                            "asked_breathing_normally", "instructed_push"], 1)]
+    evs = [
+        _ev(k, n)
+        for n, k in enumerate(
+            ["asked_address", "asked_callback", "asked_conscious", "asked_breathing_normally", "instructed_push"], 1
+        )
+    ]
     r = qa_review(s, evs)
     assert r.percent == 100.0 and r.form == "EMS"
 

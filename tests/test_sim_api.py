@@ -1,4 +1,5 @@
 """#17: the browser practice call runs the real engine and ends in a stored report."""
+
 import asyncio
 import json
 
@@ -15,7 +16,7 @@ from under150.domain.safety import BREAK_CHARACTER
 def isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "sim.db"))
     monkeypatch.setenv("LLM_API_KEY", "")
-    monkeypatch.chdir(tmp_path)   # guard.log lands in tmp/
+    monkeypatch.chdir(tmp_path)  # guard.log lands in tmp/
     sim.SESSIONS.clear()
 
 
@@ -40,12 +41,15 @@ async def test_full_call_ends_in_a_report_with_revealed_facts():
         sid = st["session_id"]
         r = (await _turn(c, sid, "911, what is the address of your emergency?", 2000)).json()
         assert [e["type"] for e in r["events"]] == ["asked_address"] and r["caller"] and r["released"] == []
-        r = (await _turn(c, sid, "What is the address?", 9000)).json()   # street needs the second ask
+        r = (await _turn(c, sid, "What is the address?", 9000)).json()  # street needs the second ask
         assert [f["id"] for f in r["released"]] == ["street"] and "Larkhaven" in r["caller"]
-        for t, line in ((30_000, "Is he breathing normally?"), (45_000, "This is cardiac arrest. We start CPR now."),
-                        (60_000, "Get him off the bed onto the floor."),
-                        (70_000, "Put the heel of your hand in the center of his chest."),
-                        (80_000, "Push hard and fast.")):
+        for t, line in (
+            (30_000, "Is he breathing normally?"),
+            (45_000, "This is cardiac arrest. We start CPR now."),
+            (60_000, "Get him off the bed onto the floor."),
+            (70_000, "Put the heel of your hand in the center of his chest."),
+            (80_000, "Push hard and fast."),
+        ):
             r = (await _turn(c, sid, line, t)).json()
         assert r["clock"] == {"recognition_ms": 45_000, "first_compression_ms": 80_000} and r["compressing"]
         end = (await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 95_000})).json()
@@ -72,12 +76,15 @@ async def test_interrupt_marks_what_the_trainee_heard():
 async def test_stream_sends_turn_then_filler_then_done():
     async with _client() as c:
         sid = (await _start(c))["session_id"]
-        r = await c.post("/api/sim/turn", headers={"Accept": "application/x-ndjson"},
-                         json={"session_id": sid, "text": "Is he awake?", "t_ms": 5000})
+        r = await c.post(
+            "/api/sim/turn",
+            headers={"Accept": "application/x-ndjson"},
+            json={"session_id": sid, "text": "Is he awake?", "t_ms": 5000},
+        )
     frames = [json.loads(x) for x in r.text.splitlines()]
     assert [f["type"] for f in frames][0] == "turn" and frames[-1]["type"] == "done"
     says = [f["text"] for f in frames if f["type"] == "say"]
-    assert len(says) >= 2 and frames[-1]["caller"] == " ".join(says)   # filler first, then the line
+    assert len(says) >= 2 and frames[-1]["caller"] == " ".join(says)  # filler first, then the line
 
 
 async def test_break_character_ends_with_fixed_copy_and_no_report():
@@ -146,16 +153,20 @@ def test_moved_patient_is_not_known_on_the_bed(make_event):
     from under150.domain.protocol import load_card
     from under150.domain.scenario import initial_state
     from under150.domain.session import CallSession
+
     s1 = load_scenario("s1_gasping_bed")
     ses = CallSession(scenario=s1, card=load_card(), state=initial_state(s1))
     ses.on_prompt("Get him off the bed onto the floor.", 1000)
     ses.on_prompt("Put the heel of your hand in the center of his chest.", 2000)
     assert E.INSTRUCTED_HANDS in ses.state.instructions_heard and "on the bed" not in system_prompt(ses)
-    assert reveal_times(s1, [make_event("instructed_floor", 24), make_event("instructed_hands", 24)])["position"] is None
+    assert (
+        reveal_times(s1, [make_event("instructed_floor", 24), make_event("instructed_hands", 24)])["position"] is None
+    )
 
 
 def _fake_llm(monkeypatch, first: str, stall_s: float = 30):
     from under150.adapters.llm import caller
+
     monkeypatch.setenv("LLM_API_KEY", "test")
     monkeypatch.setenv("CALLER_MODEL_ID", "test-model")
 
@@ -165,8 +176,9 @@ def _fake_llm(monkeypatch, first: str, stall_s: float = 30):
         calls.append(1)
         yield first
         if len(calls) == 1:
-            await asyncio.sleep(stall_s)   # the model goes quiet mid-turn, on the first reply only
+            await asyncio.sleep(stall_s)  # the model goes quiet mid-turn, on the first reply only
             yield " Never said."
+
     monkeypatch.setattr(caller, "caller_tokens", tokens)
 
 
@@ -206,9 +218,13 @@ async def test_two_turns_at_the_same_browser_time_stay_two_asks():
 def test_bad_scenario_id_types_and_huge_t_ms_are_400_not_500():
     from fastapi.testclient import TestClient
     from under150.api.app import app
+
     c = TestClient(app)
     for bad in ([], {}, 3):
         assert c.post("/api/sim/start", json={"scenario_id": bad}).status_code == 400
-    assert c.post("/api/sim/turn", json={"session_id": "x-new", "text": "hi", "t_ms": 1, "scenario_id": []}).status_code == 404
+    assert (
+        c.post("/api/sim/turn", json={"session_id": "x-new", "text": "hi", "t_ms": 1, "scenario_id": []}).status_code
+        == 404
+    )
     sid = c.post("/api/sim/start", json={"scenario_id": "s1_gasping_bed"}).json()["session_id"]
     assert c.post("/api/sim/turn", json={"session_id": sid, "text": "hello", "t_ms": 10**20}).status_code == 400

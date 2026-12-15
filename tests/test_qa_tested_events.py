@@ -1,4 +1,5 @@
 """QA review: an item is earned only by an event this scenario tests (audit, Dec 15)."""
+
 from under150.domain.models import Detector, EventType as E, ProtocolEvent
 from under150.domain.qa import qa_review
 from under150.domain.scenario import load_scenario

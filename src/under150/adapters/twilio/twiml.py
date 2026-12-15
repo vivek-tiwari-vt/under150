@@ -5,6 +5,7 @@ Design (DECISIONS D4): the disclaimer is a <Say> BEFORE <Connect>, so (1) it alw
 cannot be interrupted by the scenario, (2) the scenario clock starts at the `setup` message, and
 (3) there is no welcomeGreeting, so the trainee speaks first, as in a real center.
 """
+
 from __future__ import annotations
 
 from xml.sax.saxutils import quoteattr, escape
@@ -12,10 +13,16 @@ from xml.sax.saxutils import quoteattr, escape
 from under150.domain.safety import DISCLAIMER
 
 
-def scenario_twiml(ws_url: str, action_url: str, params: dict[str, str], voice: str | None = None,
-                   tts_provider: str = "ElevenLabs", transcription_provider: str = "Deepgram",
-                   hints: str = "CPR,chest,breathing,gasping,floor,apartment,address,heel of your hand,push hard",
-                   turn_detection: bool = True) -> str:
+def scenario_twiml(
+    ws_url: str,
+    action_url: str,
+    params: dict[str, str],
+    voice: str | None = None,
+    tts_provider: str = "ElevenLabs",
+    transcription_provider: str = "Deepgram",
+    hints: str = "CPR,chest,breathing,gasping,floor,apartment,address,heel of your hand,push hard",
+    turn_detection: bool = True,
+) -> str:
     if not ws_url.startswith("wss://"):
         raise ValueError("ConversationRelay needs a wss:// URL")
     attrs = {
@@ -24,7 +31,7 @@ def scenario_twiml(ws_url: str, action_url: str, params: dict[str, str], voice: 
         "transcriptionProvider": transcription_provider,
         "hints": hints,
         "interruptible": "any",
-        "reportInputDuringAgentSpeech": "any",   # default "none" since May 2025: star and break-character phrases must get through
+        "reportInputDuringAgentSpeech": "any",  # default "none" since May 2025: star and break-character phrases must get through
         "dtmfDetection": "true",
         "language": "en-US",
     }

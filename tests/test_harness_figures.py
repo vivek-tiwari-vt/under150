@@ -1,5 +1,6 @@
 """README and the demo script quote the harness figures docs/HARNESS.md holds (the run writes that file),
 so a rerun that moves a number cannot leave an old one in the copy."""
+
 import re
 from pathlib import Path
 
@@ -16,11 +17,17 @@ def _harness_all_row() -> dict[str, str]:
 
 @pytest.mark.parametrize("doc", ["README.md", "docs/DEMO_SCRIPT.md"])
 def test_docs_quote_the_harness_figures(doc):
-    lines = [ln for ln in (ROOT / doc).read_text().splitlines() if "run_harness.py" in ln and "--live" not in ln
-             and "recall" in ln]
+    lines = [
+        ln
+        for ln in (ROOT / doc).read_text().splitlines()
+        if "run_harness.py" in ln and "--live" not in ln and "recall" in ln
+    ]
     assert lines, f"{doc} quotes no harness figures"
     want = _harness_all_row()
     for ln in lines:
-        got = {k: m.group(1) for k in want
-               if (m := re.search(rf"(?<!pack ){k} ([\d.]+)" if k == "false credits" else rf"{k} ([\d.]+)", ln))}
+        got = {
+            k: m.group(1)
+            for k in want
+            if (m := re.search(rf"(?<!pack ){k} ([\d.]+)" if k == "false credits" else rf"{k} ([\d.]+)", ln))
+        }
         assert got == want, f"{doc}: {got} but docs/HARNESS.md says {want}"

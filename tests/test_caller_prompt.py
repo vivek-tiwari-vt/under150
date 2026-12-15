@@ -1,4 +1,5 @@
 """#5: the caller prompt and scripted lines hold released facts only and pass the guards. No live LLM calls."""
+
 import asyncio
 import json
 import re
@@ -21,8 +22,15 @@ ALL = sorted(p.stem for p in SCENARIOS.glob("*.json"))
 
 def _settings(key: str = "") -> Settings:
     blank = {f: "" for f in Settings.__dataclass_fields__}
-    return Settings(**{**blank, "llm_api_key": key, "caller_model_id": "test-model" if key else "",
-                       "ring_me_allowlist": frozenset(), "sms_enabled": False})
+    return Settings(
+        **{
+            **blank,
+            "llm_api_key": key,
+            "caller_model_id": "test-model" if key else "",
+            "ring_me_allowlist": frozenset(),
+            "sms_enabled": False,
+        }
+    )
 
 
 def _states(s):
@@ -66,14 +74,19 @@ def test_scripted_lines_pass_both_guards(sid):
             for compressing in (False, True):
                 for tired in (False, True):
                     for seed, commanded in ((x, c) for x in SEEDS for c in (False, True)):
-                        line = scripted_line(released, panic, compressing, Random(seed), tired, commanded,
-                                             s.call_type.value)
+                        line = scripted_line(
+                            released, panic, compressing, Random(seed), tired, commanded, s.call_type.value
+                        )
                         assert safety.caller_line_violation(line) is None, line
                         assert safety.leaks_hidden_fact(line, hidden) is None, (sid, line)
                         assert not has_jargon(line, " ".join(released)), line
     for seed in SEEDS:
-        for fixed in [*FALLBACK_LINES, *(filler(p, Random(seed)) for p in range(4)),
-                      count_line(Random(seed), False), count_line(Random(seed), True)]:
+        for fixed in [
+            *FALLBACK_LINES,
+            *(filler(p, Random(seed)) for p in range(4)),
+            count_line(Random(seed), False),
+            count_line(Random(seed), True),
+        ]:
             assert safety.caller_line_violation(fixed) is None
             assert safety.leaks_hidden_fact(fixed, [x.text for x in s.facts]) is None, (sid, fixed)
             assert not has_jargon(fixed), fixed
@@ -172,7 +185,9 @@ async def test_timeout_falls_back_to_script(s1, monkeypatch):
 async def test_early_close_still_stores_what_was_said(s1):
     sess = _session(s1)
     a = sess.on_prompt("What apartment?", 1_000)
-    gen = caller.caller_reply(sess, a, 2_000, _settings("k"), tokens=_tokens("Apartment 3B. ", "Hurry!"), guard_log=None)
+    gen = caller.caller_reply(
+        sess, a, 2_000, _settings("k"), tokens=_tokens("Apartment 3B. ", "Hurry!"), guard_log=None
+    )
     first = await anext(gen)
     assert await anext(gen) == "Apartment 3B."
     await gen.aclose()
@@ -187,6 +202,7 @@ async def test_stream_error_keeps_the_call_going(s1, first):
         if first:
             yield first
         raise RuntimeError("odd chunk from a compatible provider")
+
     sess = _session(s1)
     a = sess.on_prompt("What apartment?", 1_000)
     out = await _run(sess, a, _settings("k"), broken())
@@ -210,8 +226,14 @@ def test_line_after_the_filler_never_starts_with_another_okay():
         for panic in range(4):
             for commanded in (False, True):
                 for ct in ("cardiac_arrest", "choking", "domestic_violence"):
-                    line = scripted_line(["apartment 3B"] if seed % 2 else [], panic, False, Random(seed),
-                                         commanded=commanded, call_type=ct)
+                    line = scripted_line(
+                        ["apartment 3B"] if seed % 2 else [],
+                        panic,
+                        False,
+                        Random(seed),
+                        commanded=commanded,
+                        call_type=ct,
+                    )
                     assert not ACK.match(line), (panic, line)
                     assert filler(panic, Random(seed)).endswith(".")
 
@@ -220,6 +242,7 @@ def test_a_clear_recognition_gets_a_frightened_follow_not_i_dont_know(s1):
     from under150.domain.protocol import load_card
     from under150.domain.scenario import initial_state
     from under150.domain.session import CallSession
+
     sess = CallSession(scenario=s1, card=load_card(), state=initial_state(s1))
     act = sess.on_prompt("That's not normal breathing. This is cardiac arrest.", 30_000)
     assert act.commanded
@@ -230,7 +253,8 @@ def test_a_clear_recognition_gets_a_frightened_follow_not_i_dont_know(s1):
 
 def test_pack_callers_plead_in_their_own_way():
     dv = {scripted_line([], 3, False, Random(i), call_type="domestic_violence") for i in SEEDS}
-    assert dv and not any("!" in x for x in dv)   # a caller hiding from someone does not shout
+    assert dv and not any("!" in x for x in dv)  # a caller hiding from someone does not shout
     from under150.domain.caller_script import _NOTHING_NEW
+
     calm = {scripted_line([], 1, False, Random(i), call_type="structure_fire") for i in SEEDS}
-    assert calm <= set(_NOTHING_NEW[1])   # a calm caller sounds the same on any call type
+    assert calm <= set(_NOTHING_NEW[1])  # a calm caller sounds the same on any call type

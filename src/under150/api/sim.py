@@ -2,6 +2,7 @@
 per-session turn limit. The routes in api/app.py drive the CallSession and store the call when it ends.
 shortcut: one process holds the sessions; a second worker or a restart loses live calls. Move to
 the store if the app ever runs more than one worker."""
+
 from __future__ import annotations
 
 import asyncio
@@ -12,23 +13,23 @@ from dataclasses import dataclass, field
 from under150.adapters.twilio.relay import until as relay_until
 from under150.domain.session import CallSession
 
-TTL_S = 15 * 60          # an idle practice call is dropped after this; a whole call is at most 6 minutes
-MAX_SESSIONS = 200       # session ids come from the client, so cap the total as well as each session
-TURNS_PER_MIN = 20       # docs/API_CONTRACT.md
+TTL_S = 15 * 60  # an idle practice call is dropped after this; a whole call is at most 6 minutes
+MAX_SESSIONS = 200  # session ids come from the client, so cap the total as well as each session
+TURNS_PER_MIN = 20  # docs/API_CONTRACT.md
 
 
 @dataclass
 class SimCall:
     session: CallSession
-    call_id: str                                   # the report id once the call is stored
-    card_id: str | None = None                     # an uploaded card to score against (D5), else the default
-    drill: dict | None = None                      # Drill the miss: {parent_id, moment}; the clock runs from the cue
-    t_offset: int = 0                              # added to the browser clock (a drill starts at the cue time)
+    call_id: str  # the report id once the call is stored
+    card_id: str | None = None  # an uploaded card to score against (D5), else the default
+    drill: dict | None = None  # Drill the miss: {parent_id, moment}; the clock runs from the cue
+    t_offset: int = 0  # added to the browser clock (a drill starts at the cue time)
     last_seen: float = field(default_factory=time.monotonic)
-    last_t_ms: int = -1                            # the browser clock may not run backwards
+    last_t_ms: int = -1  # the browser clock may not run backwards
     turns: deque[float] = field(default_factory=deque)
-    lock: asyncio.Lock = field(default_factory=asyncio.Lock)   # one turn at a time keeps the transcript in order
-    cut_in: asyncio.Event = field(default_factory=asyncio.Event)   # the trainee spoke: stop the reply in flight
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # one turn at a time keeps the transcript in order
+    cut_in: asyncio.Event = field(default_factory=asyncio.Event)  # the trainee spoke: stop the reply in flight
 
     def interrupt(self) -> None:
         if self.lock.locked():
@@ -48,7 +49,7 @@ class SimCall:
 SESSIONS: dict[str, SimCall] = {}
 
 
-until = relay_until   # one implementation, shared with the phone socket
+until = relay_until  # one implementation, shared with the phone socket
 
 
 def add(session_id: str, call: SimCall, now: float) -> bool:

@@ -9,6 +9,7 @@ fills the gap between the end of one turn and the labelled start of the next. Th
 records the REAL prompt arrival times, and the timer error metric uses those, not this estimate.
 The bot waits ~1 s after the scenario connects so its first words land after the setup frame.
 """
+
 from __future__ import annotations
 
 import json
@@ -36,5 +37,9 @@ def bot_twiml(case: dict, voice: str = "Polly.Matthew", lead_s: int = 1) -> str:
 
 
 if __name__ == "__main__":
-    cases = {json.loads(l)["id"]: json.loads(l) for l in (ROOT / "evals" / "seed_cases.jsonl").read_text().splitlines() if l.strip()}
+    cases = {
+        json.loads(line)["id"]: json.loads(line)
+        for line in (ROOT / "evals" / "seed_cases.jsonl").read_text().splitlines()
+        if line.strip()
+    }
     print(bot_twiml(cases[sys.argv[1]]))

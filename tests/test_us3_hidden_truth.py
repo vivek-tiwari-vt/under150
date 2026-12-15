@@ -1,4 +1,5 @@
 """US3: the caller knows only what the state machine has released (Law 2)."""
+
 import pytest
 
 from under150.domain.models import CallType, EventType as E
@@ -127,5 +128,7 @@ def test_the_object_comes_out_only_after_blows_and_thrusts_were_tried():
     # "Keep alternating" as the first instruction must not clear the airway.
     assert "cleared" not in _choking([["instructed_alternate"]])[0]
     # All three in one breath: she tries them; it comes out on a later turn, not in the same line.
-    said = _choking([["instructed_back_blows", "instructed_abdominal_thrusts", "instructed_alternate"], ["instructed_alternate"]])
+    said = _choking(
+        [["instructed_back_blows", "instructed_abdominal_thrusts", "instructed_alternate"], ["instructed_alternate"]]
+    )
     assert "cleared" not in said[0] and said[1] == ["cleared"]

@@ -8,6 +8,7 @@ Side effects on the line: one stored call row of kind "harness" with no end (the
 wrong-code tries on the access-code gate (a third run within 10 minutes may see 429, which still counts as
 refused).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -90,19 +91,31 @@ def check_signed_twiml(base: str, pub: str, tok: str) -> tuple[bool, str]:
     problems = [
         *(["disclaimer missing"] if say is None or say.text != DISCLAIMER else []),
         *(["<Connect> has no action"] if not connect.get("action") else []),
-        *([f"relay url {ws.scheme}://{ws.hostname}{ws.path}"]
-          if (ws.scheme, ws.hostname, ws.path) != ("wss", urllib.parse.urlparse(pub).hostname, "/ws/relay") else []),
+        *(
+            [f"relay url {ws.scheme}://{ws.hostname}{ws.path}"]
+            if (ws.scheme, ws.hostname, ws.path) != ("wss", urllib.parse.urlparse(pub).hostname, "/ws/relay")
+            else []
+        ),
     ]
     return not problems, "; ".join(problems) or "disclaimer, wss on this host, action URL"
 
 
 def check_unsigned_socket(base: str, _pub: str, _tok: str) -> tuple[bool, str]:
     u = urllib.parse.urlparse(base)
-    conn = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.netloc, timeout=TIMEOUT_S)
+    conn = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(
+        u.netloc, timeout=TIMEOUT_S
+    )
     try:
-        conn.request("GET", "/ws/relay", headers={
-            "Upgrade": "websocket", "Connection": "Upgrade", "Sec-WebSocket-Version": "13",
-            "Sec-WebSocket-Key": base64.b64encode(secrets.token_bytes(16)).decode()})
+        conn.request(
+            "GET",
+            "/ws/relay",
+            headers={
+                "Upgrade": "websocket",
+                "Connection": "Upgrade",
+                "Sec-WebSocket-Version": "13",
+                "Sec-WebSocket-Key": base64.b64encode(secrets.token_bytes(16)).decode(),
+            },
+        )
         status = conn.getresponse().status
     finally:
         conn.close()
@@ -122,7 +135,9 @@ def check_gates(base: str, _pub: str, _tok: str) -> tuple[bool, str]:
     got = {}
     for path in ("/api/voice-token", "/api/ring-me"):
         got[path], _, _ = fetch(base + path, b"{}", {"Content-Type": "application/json"})
-    return all(s in (403, 429) for s in got.values()), ", ".join(f"{p} {s}" for p, s in got.items()) + " (want 403 or 429)"
+    return all(s in (403, 429) for s in got.values()), ", ".join(
+        f"{p} {s}" for p, s in got.items()
+    ) + " (want 403 or 429)"
 
 
 CHECKS = [
@@ -147,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     for name, check in CHECKS:
         try:
             ok, detail = check(base, pub, tok)
-        except OSError as e:   # refused, timeout, TLS: the check failed, the rest still run
+        except OSError as e:  # refused, timeout, TLS: the check failed, the rest still run
             ok, detail = False, f"{type(e).__name__}: {e}"[:120]
         rows.append((ok, name, detail))
     width = max(len(n) for _, n, _ in rows)

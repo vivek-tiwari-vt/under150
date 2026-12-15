@@ -1,8 +1,8 @@
 """Two cheap limits from the pre-freeze list: /healthz reads the database, and contests are rate-limited."""
+
 import sqlite3
 
 import httpx
-import pytest
 
 from under150.api import app as appmod
 from under150.store import repo
@@ -27,6 +27,8 @@ async def test_contests_are_rate_limited_per_client(make_event):
     repo.save_events(appmod.db(), cid, [make_event("asked_address", 2)])
     repo.finish_call(appmod.db(), cid, appmod.Intervals(), "trainee_ended")
     async with _client() as c:
-        codes = [(await c.post(f"/api/report/{cid}/contest", json={"event_index": 0})).status_code
-                 for _ in range(appmod.CONTESTS_PER_WINDOW + 1)]
+        codes = [
+            (await c.post(f"/api/report/{cid}/contest", json={"event_index": 0})).status_code
+            for _ in range(appmod.CONTESTS_PER_WINDOW + 1)
+        ]
     assert codes[:-1] == [200] * appmod.CONTESTS_PER_WINDOW and codes[-1] == 429

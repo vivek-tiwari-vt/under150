@@ -1,0 +1,41 @@
+# Offline proof on every push and pull request: lint, tests, the eval release bar and the scripted harness.
+# No secrets, no .env: no step reaches Twilio or an LLM (the harness clears the LLM settings itself).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # setup-uv publishes no moving major tag, so it is pinned to a release by SHA, as its README shows.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Lint
+        run: |
+          uvx ruff@0.15.6 check .
+          uvx ruff@0.15.6 format --check .
+
+      - name: Tests
+        run: uv run pytest -q
+
+      - name: Eval release bar (exits 1 below it)
+        run: uv run python scripts/run_evals.py --engine src
+
+      - name: Scripted harness, offline (exits 1 below the bar)
+        run: uv run python scripts/harness/run_harness.py --out "$RUNNER_TEMP/HARNESS.md"

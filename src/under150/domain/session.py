@@ -13,6 +13,7 @@ Interface for the API / simulator:
 - guard_log: list of {"t_ms", "reason" (medical_advice | role_claim | leak | jargon), "text"} for tmp/guard.log.
 - seed: set per call (the call id) so scripted lines vary between calls; rng() is seeded per turn.
 """
+
 from __future__ import annotations
 
 import re
@@ -28,7 +29,10 @@ from under150.domain.scenario import CLEAR_COMMANDS, moved, step, unrevealed_tex
 # A hedged command does not calm a panicked caller (STT keeps fillers like "um").
 HEDGES = re.compile(r"\b(maybe|i think|i guess|kind of|sort of|try to|if you can|perhaps|um+|uh+)\b", re.I)
 # Dropped-call curveball: the trainee says they are calling the caller back (the simulator has no dial pad).
-CALL_BACK = re.compile(r"\b(call|calling|ring|ringing|dial|dialing|dialling)\b.{0,20}\bback\b|\bcall(ing)? (the|that|your) (number|cell|phone)\b", re.I)
+CALL_BACK = re.compile(
+    r"\b(call|calling|ring|ringing|dial|dialing|dialling)\b.{0,20}\bback\b|\bcall(ing)? (the|that|your) (number|cell|phone)\b",
+    re.I,
+)
 FALLBACK_LINES = ["I don't know, I don't know, please!", "Please, just tell me what to do!", "What? Say that again!"]
 
 
@@ -39,25 +43,29 @@ def curveball_lines(s: Scenario) -> dict[str, str]:
     if cb is None or cb.kind == "hard_to_calm":
         return {}
     if cb.kind == "dropped_call":
-        return {"dead_line": "The line is silent. The call has dropped.",
-                "reconnect_called_back": "Hello? Hello! It cut off, I'm here, I'm still here!",
-                "no_number": "You have no callback number for this caller, so you can't call back. The line stays dead.",
-                "reconnect_redial": "Hello? It's me again, it cut off! Are you there?"}
-    return {"handover": f"Hello? This is {cb.bystander.name}, her {cb.bystander.relation}. "
-                        "She can't talk right now, she gave me the phone."}
+        return {
+            "dead_line": "The line is silent. The call has dropped.",
+            "reconnect_called_back": "Hello? Hello! It cut off, I'm here, I'm still here!",
+            "no_number": "You have no callback number for this caller, so you can't call back. The line stays dead.",
+            "reconnect_redial": "Hello? It's me again, it cut off! Are you there?",
+        }
+    return {
+        "handover": f"Hello? This is {cb.bystander.name}, her {cb.bystander.relation}. "
+        "She can't talk right now, she gave me the phone."
+    }
 
 
 @dataclass
 class Action:
-    kind: str                      # "speak" | "end"
-    reason: str = ""               # for end: trainee_ended | break_character | max_duration
-    say: str | None = None         # fixed text to speak (break character, curveball line), never LLM text
-    opener: str | None = None      # fixed curveball line said before this turn's reply (the handover)
-    system: bool = False           # `say` is a system line (the dropped call), not the caller
+    kind: str  # "speak" | "end"
+    reason: str = ""  # for end: trainee_ended | break_character | max_duration
+    say: str | None = None  # fixed text to speak (break character, curveball line), never LLM text
+    opener: str | None = None  # fixed curveball line said before this turn's reply (the handover)
+    system: bool = False  # `say` is a system line (the dropped call), not the caller
     released_facts: list[str] = field(default_factory=list)
     panic: int | None = None
     compressing: bool = False
-    commanded: bool = False        # a clear command or recognition was heard this turn
+    commanded: bool = False  # a clear command or recognition was heard this turn
 
 
 @dataclass
@@ -69,8 +77,8 @@ class CallSession:
     events: list[ProtocolEvent] = field(default_factory=list)
     max_duration_ms: int = 6 * 60_000
     guard_log: list[dict] = field(default_factory=list)
-    ended: str | None = None       # end reason once the call is over
-    seed: str = ""                 # per call (e.g. the call id): varies scripted lines between calls
+    ended: str | None = None  # end reason once the call is over
+    seed: str = ""  # per call (e.g. the call id): varies scripted lines between calls
 
     def rng(self) -> Random:
         """Seeded per call and turn: two calls sound different, a replay sounds the same."""
@@ -79,7 +87,9 @@ class CallSession:
     def known_facts(self) -> list[str]:
         """Released facts, minus where the patient was once they have been moved (it is no longer true)."""
         gone = moved(self.scenario, self.state)
-        return [f.text for f in self.scenario.facts if f.id in self.state.revealed and not (gone and f.id == "position")]
+        return [
+            f.text for f in self.scenario.facts if f.id in self.state.revealed and not (gone and f.id == "position")
+        ]
 
     def _end(self, reason: str, t_ms: int, say: str | None = None) -> Action:
         self.ended = reason
@@ -105,18 +115,25 @@ class CallSession:
             return over
         lines, opener = curveball_lines(self.scenario), None
         if dead := self._dead_line(text, t_ms):
-            if dead in ("dead_line", "no_number"):   # talking to a dead line: nobody hears it, nothing is scored
+            if dead in ("dead_line", "no_number"):  # talking to a dead line: nobody hears it, nothing is scored
                 return Action(kind="speak", say=lines[dead], system=True, panic=self.state.panic)
-            opener = lines[dead]      # the line is back: this turn is heard, after the caller's hello
+            opener = lines[dead]  # the line is back: this turn is heard, after the caller's hello
         speaker = self.state.speaker
         found = detect(text, t_ms, self._last_caller_turn())
         self.events.extend(found)
-        self.state, released = step(self.scenario, self.state, [e.type for e in found],
-                                    confident=not HEDGES.search(text))
+        self.state, released = step(
+            self.scenario, self.state, [e.type for e in found], confident=not HEDGES.search(text)
+        )
         if self.state.speaker != speaker:
             opener = lines["handover"]
-        return Action(kind="speak", released_facts=[f.text for f in released], panic=self.state.panic, opener=opener,
-                      compressing=self.state.compressing, commanded=any(e.type in CLEAR_COMMANDS for e in found))
+        return Action(
+            kind="speak",
+            released_facts=[f.text for f in released],
+            panic=self.state.panic,
+            opener=opener,
+            compressing=self.state.compressing,
+            commanded=any(e.type in CLEAR_COMMANDS for e in found),
+        )
 
     def _dead_line(self, text: str, t_ms: int) -> str | None:
         """Dropped-call curveball: the turn after `after_fact` is out, the line drops. It stays dead until the
@@ -143,7 +160,7 @@ class CallSession:
     def _last_caller_turn(self) -> str:
         """What the caller said (or was heard saying, if cut off) since the trainee's previous turn."""
         lines: list[str] = []
-        for u in reversed(self.transcript[:-1]):   # [-1] is the trainee turn being scored
+        for u in reversed(self.transcript[:-1]):  # [-1] is the trainee turn being scored
             if u.speaker is Speaker.TRAINEE:
                 break
             if u.speaker is Speaker.CALLER:
