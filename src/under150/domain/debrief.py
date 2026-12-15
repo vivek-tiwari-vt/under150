@@ -282,10 +282,14 @@ def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: boo
 
 
 def sms_scorecard(intervals: Intervals, feedback: list[FeedbackItem], report_url: str) -> str:
-    """Only if A2P 10DLC (or toll-free verification) is approved (DECISIONS D7). Under 320 chars."""
+    """Only if A2P 10DLC (or toll-free verification) is approved (DECISIONS D7). At most 320 characters,
+    always with the link and NOT_A_PROTOCOL: the first miss goes first, then the full line falls back to
+    its short form. Raises ValueError when even that does not fit (a link that long is a bug upstream)."""
     head = (f"Under150 Training call. Recognition {fmt_mmss(intervals.recognition_ms)} (practice target 1:30), "
             f"required instructions: {fmt_mmss(intervals.first_compression_ms)} (practice target 2:30).")
-    tail = f" Report: {report_url} Not a certified protocol."
     miss = next((f.message for f in feedback if f.kind == "missed"), "")
-    body = f"{head} {miss}".rstrip() + tail
-    return body if len(body) <= 320 else head + tail
+    for extra, note in ((miss, NOT_A_PROTOCOL), ("", NOT_A_PROTOCOL), ("", "Not a certified protocol.")):
+        body = f"{head} {extra}".rstrip() + f" Report: {report_url} {note}"
+        if len(body) <= 320:
+            return body
+    raise ValueError("report link too long for a 320-character text")
