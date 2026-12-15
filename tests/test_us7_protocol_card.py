@@ -81,7 +81,6 @@ async def test_a_practice_call_scored_against_an_uploaded_card(client_env):
 
 async def test_upload_refuses_big_bodies_and_floods(client_env, monkeypatch):
     """The route is open: a size cap before reading the body, and 10 uploads per 10 minutes per client."""
-    monkeypatch.setattr(appmod, "_ring_log", __import__("collections").defaultdict(__import__("collections").deque))
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=appmod.app), base_url="http://test") as c:
         big = await c.post("/api/cards", content=b"x", headers={"content-length": str(appmod.MAX_CARD_BYTES + 1)})
         assert big.status_code == 413

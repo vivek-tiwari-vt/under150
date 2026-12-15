@@ -13,7 +13,6 @@ CODE = "trainer-code-123"
 def isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "trainer.db"))
     monkeypatch.setenv("RING_ME_ACCESS_CODE", CODE)
-    appmod._ring_log.clear()
 
 
 def _client():

@@ -35,8 +35,6 @@ def _env(mp):
     for k, v in {"RING_ME_ACCESS_CODE": "judge-2027", "TWILIO_ACCOUNT_SID": "AC1", "TWILIO_API_KEY_SID": "SK1",
                  "TWILIO_API_KEY_SECRET": "sk-secret-value", "TWILIO_TWIML_APP_SID": "AP1"}.items():
         mp.setenv(k, v)
-    from under150.api import app as appmod
-    mp.setattr(appmod, "_ring_log", __import__("collections").defaultdict(__import__("collections").deque))
 
 
 async def _token(payload):
@@ -118,7 +116,6 @@ async def test_break_character_browser_call_offers_no_report_and_a_token_places_
     so the Ring me limit on tokens is a limit on calls."""
     from under150.api import app as appmod
     from under150.store import repo
-    monkeypatch.setattr(appmod, "_ring_log", __import__("collections").defaultdict(__import__("collections").deque))
     monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok")
     monkeypatch.setenv("PUBLIC_BASE_URL", "https://line.example")
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "t3.db"))

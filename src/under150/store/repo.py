@@ -16,6 +16,11 @@ from under150.domain.models import (
 from under150.domain.safety import NOT_A_PROTOCOL
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS rate_hits (
+  key TEXT NOT NULL,
+  t REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rate_hits_by_key ON rate_hits(key, t);
 CREATE TABLE IF NOT EXISTS trainees (
   id TEXT PRIMARY KEY,
   first_seen TEXT NOT NULL DEFAULT (datetime('now'))
@@ -108,6 +113,22 @@ def connect(path: str) -> sqlite3.Connection:
         conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
     return conn
+
+
+def hits(conn: sqlite3.Connection, key: str, since: float) -> list[float]:
+    """Times of the uses of a rate-limit key after `since` (unix seconds), oldest first."""
+    return [r[0] for r in conn.execute("SELECT t FROM rate_hits WHERE key = ? AND t > ? ORDER BY t", (key, since))]
+
+
+def add_hit(conn: sqlite3.Connection, key: str, t: float, forget_before: float) -> None:
+    """Records one use and drops uses too old to count for any key, so the table stays small."""
+    conn.execute("DELETE FROM rate_hits WHERE t <= ?", (forget_before,))
+    conn.execute("INSERT INTO rate_hits(key, t) VALUES (?, ?)", (key, t))
+
+
+def drop_hit(conn: sqlite3.Connection, key: str, t: float) -> None:
+    conn.execute("DELETE FROM rate_hits WHERE rowid = (SELECT rowid FROM rate_hits WHERE key = ? AND t = ? LIMIT 1)",
+                 (key, t))
 
 
 def new_call_id() -> str:
