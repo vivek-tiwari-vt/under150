@@ -28,3 +28,10 @@ def test_practice_page_shows_the_fixed_disclaimer():
 
     from under150.domain.safety import DISCLAIMER
     assert DISCLAIMER in (Path(__file__).resolve().parents[1] / "web" / "practice.html").read_text()
+
+
+def test_rows_read_as_calls_not_author_notes():
+    body = TestClient(app).get("/api/scenarios").json()
+    assert not [c["id"] for c in body if "trainee" in c["title"].lower()]   # a title names the call, not the test
+    sentences = [{s.strip() for s in c["teaser"].split(".") if s.strip()} for c in body]
+    assert not set.intersection(*sentences), "every row repeats the same line"

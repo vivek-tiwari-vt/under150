@@ -136,6 +136,18 @@ def db() -> sqlite3.Connection:
     return _db(config.load().database_path)
 
 
+@contextlib.contextmanager
+def _tx(conn: sqlite3.Connection):
+    """All the writes inside land together or not at all. Hold no await inside: the connection is shared."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield conn
+    except BaseException:
+        conn.rollback()
+        raise
+    conn.commit()
+
+
 def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str, card_id: str | None = None,
                gaps: list[str] | None = None) -> str:
     """Score a finished call from its stored events, save the feedback, return the spoken debrief.
@@ -181,7 +193,13 @@ async def _signed_form(request: Request, settings: config.Settings) -> dict[str,
 
 
 @app.get("/healthz")
-def healthz() -> dict:
+async def healthz():
+    """Up means the database answers too. async: a sync route would use the shared connection from a thread."""
+    try:
+        db().execute("SELECT 1").fetchone()
+    except sqlite3.Error:
+        log.exception("health check: database unreadable")
+        return JSONResponse({"ok": False, "training_only": True, "note": NOT_A_PROTOCOL}, status_code=503)
     return {"ok": True, "training_only": True, "note": NOT_A_PROTOCOL}
 
 
@@ -243,7 +261,8 @@ async def twiml_after(request: Request) -> Response:
         log.warning("no stored call for this CallSid; plain goodbye")
         return Response(content=twiml.say_and_hangup(f"Scenario over. {NOT_A_PROTOCOL}"), media_type=XML)
     end_reason = "failed" if status == "failed" else (reason or "hangup")
-    text = close_call(conn, call["id"], end_reason)
+    with _tx(conn):
+        text = close_call(conn, call["id"], end_reason)
     return Response(content=twiml.say_and_hangup(text), media_type=XML)
 
 
@@ -277,37 +296,31 @@ async def relay(ws: WebSocket) -> None:
     def finish(ses: CallSession) -> None:
         """Rewrite the call's transcript and events (heard_text may have changed), then score it.
         Runs before an `end` frame and again on close, so both writes must give the same rows."""
-        conn = db()
-        if ses.ended == "break_character":
-            _finish_safety_exit(conn, call_id, ses)
-            return
-        conn.execute("DELETE FROM utterances WHERE call_id = ?", (call_id,))
-        conn.execute("DELETE FROM events WHERE call_id = ?", (call_id,))
-        for u in ses.transcript:
-            repo.save_utterance(conn, call_id, u.speaker.value, u.t_ms, u.text, u.heard_text)
-        repo.save_events(conn, call_id, ses.events)
-        close_call(conn, call_id, ses.ended or "hangup")
+        with _tx(db()) as conn:   # a failure midway keeps the rows the last finish stored
+            if ses.ended == "break_character":
+                _finish_safety_exit(conn, call_id, ses)
+                return
+            conn.execute("DELETE FROM utterances WHERE call_id = ?", (call_id,))
+            conn.execute("DELETE FROM events WHERE call_id = ?", (call_id,))
+            for u in ses.transcript:
+                repo.save_utterance(conn, call_id, u.speaker.value, u.t_ms, u.text, u.heard_text)
+            repo.save_events(conn, call_id, ses.events)
+            close_call(conn, call_id, ses.ended or "hangup")
 
     capture = relay_frames.capture_to(settings.relay_capture_dir) if settings.relay_capture_dir else None
     await relay_frames.serve(ws, start, lambda ses, a, t: caller_reply(ses, a, t, settings), finish, capture=capture)
 
 
 def _finish_safety_exit(conn: sqlite3.Connection, call_id: str, session: CallSession) -> None:
-    """Keep the outcome only. Do not write dialogue, detected events, or timing values."""
-    conn.execute("BEGIN IMMEDIATE")
-    try:
-        for statement in (
-            "DELETE FROM contests WHERE call_id = ?",
-            "DELETE FROM feedback WHERE call_id = ?",
-            "DELETE FROM utterances WHERE call_id = ?",
-            "DELETE FROM events WHERE call_id = ?",
-        ):
-            conn.execute(statement, (call_id,))
-        repo.finish_call(conn, call_id, compute_intervals([], session.scenario.compressions_require), "break_character")
-        conn.commit()
-    except BaseException:
-        conn.rollback()
-        raise
+    """Keep the outcome only. Do not write dialogue, detected events, or timing values. Run inside _tx."""
+    for statement in (
+        "DELETE FROM contests WHERE call_id = ?",
+        "DELETE FROM feedback WHERE call_id = ?",
+        "DELETE FROM utterances WHERE call_id = ?",
+        "DELETE FROM events WHERE call_id = ?",
+    ):
+        conn.execute(statement, (call_id,))
+    repo.finish_call(conn, call_id, compute_intervals([], session.scenario.compressions_require), "break_character")
 
 
 @app.get("/api/scenarios")
@@ -319,7 +332,7 @@ def scenarios() -> list[dict]:
         n = len(s.traps)
         out.append({"id": s.id, "title": s.title, "call_type": s.call_type.value,
                     "caller": {"name": s.caller.name, "relation": s.caller.relation}, "hidden_facts": len(s.facts),
-                    "teaser": f"{n} trap{'s' if n != 1 else ''} on this call. The caller won't hand you the facts."})
+                    "teaser": f"{n} trap{'s' if n != 1 else ''} on this call."})
     return out
 
 
@@ -554,22 +567,29 @@ async def sim_end(payload: dict):
             ses.on_interrupt(heard, t)
         ses.tick(t)                       # past 6 minutes the call ended on max_duration
         ses.on_dtmf("*", t)               # otherwise the trainee hung up (star or the End button)
+        try:
+            with _tx(db()) as conn:   # the session is dropped only once its call is stored
+                cid = repo.create_call(conn, ses.scenario.id, "drill" if call.drill else "simulator",
+                                       call_id=call.call_id)
+                if ses.ended == "break_character":   # a safety exit keeps the outcome only: no card, no drill link
+                    _finish_safety_exit(conn, cid, ses)
+                else:
+                    if call.card_id:
+                        repo.save_call_card(conn, cid, call.card_id)
+                    if call.drill:
+                        m = call.drill["moment"]
+                        repo.save_drill(conn, cid, call.drill["parent_id"], m.target.value, m.cue_t_ms, m.before_ms)
+                    for u in ses.transcript:
+                        repo.save_utterance(conn, cid, u.speaker.value, u.t_ms, u.text, u.heard_text)
+                    repo.save_events(conn, cid, ses.events)
+                    gaps: list[str] = []
+                    debrief = close_call(conn, cid, ses.ended, call.card_id, gaps)
+        except sqlite3.Error:
+            log.exception("practice call not saved; it stays live so /end can be retried")
+            return _bad("the call could not be saved: end it again", 503)
         sim.SESSIONS.pop(sid, None)
-        conn = db()
-        cid = repo.create_call(conn, ses.scenario.id, "drill" if call.drill else "simulator", call_id=call.call_id)
-        if ses.ended == "break_character":   # a safety exit keeps the outcome only: no card, no drill link
-            _finish_safety_exit(conn, cid, ses)
-            return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None}
-        if call.card_id:
-            repo.save_call_card(conn, cid, call.card_id)
-        if call.drill:
-            m = call.drill["moment"]
-            repo.save_drill(conn, cid, call.drill["parent_id"], m.target.value, m.cue_t_ms, m.before_ms)
-        for u in ses.transcript:
-            repo.save_utterance(conn, cid, u.speaker.value, u.t_ms, u.text, u.heard_text)
-        repo.save_events(conn, cid, ses.events)
-        gaps: list[str] = []
-        debrief = close_call(conn, cid, ses.ended, call.card_id, gaps)
+    if ses.ended == "break_character":
+        return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None}
     # the page leads with its own "You hung up at 2:30." line, so it skips the phone's spoken end marker
     return {"badge": SIM_BADGE, "report_id": cid, "reason": ses.ended, "debrief": debrief.removeprefix(END_CUE),
             "uncited": gaps}
@@ -640,8 +660,11 @@ class _ClosingStream(StreamingResponse):
             await self._close()
 
 
+CONTESTS_PER_WINDOW = 20
+
+
 @app.post("/api/report/{call_id}/contest")
-async def contest(call_id: str, payload: dict):
+async def contest(call_id: str, payload: dict, request: Request):
     """Trainer marks a detected event wrong. Logged; becomes an eval case (red-first loop):
     uv run python scripts/export_contests.py >> evals/contested_cases.jsonl"""
     conn = db()
@@ -651,6 +674,8 @@ async def contest(call_id: str, payload: dict):
     idx, note = payload.get("event_index"), payload.get("note", "")
     if not isinstance(idx, int) or isinstance(idx, bool) or not isinstance(note, str) or len(note) > 500:
         return JSONResponse({"error": "send {event_index: int, note: text under 500 characters}"}, status_code=400)
+    if _rate_limited(f"contest:{request.client.host if request.client else '?'}", _now(), CONTESTS_PER_WINDOW):
+        return _bad(f"too many contests: {CONTESTS_PER_WINDOW} per 10 minutes", 429)
     try:
         repo.save_contest(conn, call_id, idx, note.strip() or "contested without a note")
     except IndexError:
