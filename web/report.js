@@ -29,6 +29,7 @@ const Report = (() => {
   function render(d, scenario = null) {
     const targets = d.targets || { recognition_ms: U150.T90, first_compression_ms: U150.T150 };
     $("title").textContent = scenario ? scenario.title : "Your practice call";
+    document.title = `${sample ? "Sample report" : "Your report"}${scenario ? `: ${scenario.title}` : ""}, Under150 training line`;
     $("subtitle").textContent = `${sample ? "Sample debrief of a synthetic simulator call, saved with the site." : "Practice call debrief."} Not a real call.${scenario ? ` Caller: ${scenario.caller.name}, ${scenario.caller.relation}.` : ""}`;
     const pack = scenario && scenario.call_type !== "cardiac_arrest";
     $("t-rec").parentElement.parentElement.hidden = !!pack;
