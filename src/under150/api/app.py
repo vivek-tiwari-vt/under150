@@ -568,9 +568,6 @@ async def sim_end(payload: dict):
         for u in ses.transcript:
             repo.save_utterance(conn, cid, u.speaker.value, u.t_ms, u.text, u.heard_text)
         repo.save_events(conn, cid, ses.events)
-        if ses.ended == "break_character":
-            repo.finish_call(conn, cid, compute_intervals(ses.events, ses.scenario.compressions_require), ses.ended)
-            return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None, "uncited": []}
         gaps: list[str] = []
         debrief = close_call(conn, cid, ses.ended, call.card_id, gaps)
     # the page leads with its own "You hung up at 2:30." line, so it skips the phone's spoken end marker

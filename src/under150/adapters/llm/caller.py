@@ -1,6 +1,6 @@
 """LLM adapter: writes the caller's WORDS inside limits set by domain/scenario.py.
 Provider-neutral: an OpenAI-compatible chat endpoint from env (LLM_BASE_URL, LLM_API_KEY,
-CALLER_MODEL_ID, DETECTOR_MODEL_ID). Model IDs are never hardcoded. Network code, not pure.
+CALLER_MODEL_ID). Model IDs are never hardcoded. Network code, not pure.
 
 Prompt contract:
 - System prompt names the character, panic level 0..3, and ONLY the facts released so far.
@@ -182,8 +182,3 @@ async def _guarded(session: CallSession, it: AsyncIterator[str], t_ms: int) -> A
             except Exception:  # noqa: BLE001 - a dead stream must not end the call
                 pass
 
-
-async def classify_utterance(text: str, allowed: list[str]) -> str | None:
-    """Fallback classifier for utterances no rule matched. Returns one allowed event name or None.
-    Its answer is marked detector=llm and never grants scored credit without review (DECISIONS D2)."""
-    raise NotImplementedError("Phase 2")

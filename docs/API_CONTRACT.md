@@ -112,4 +112,4 @@ Base `https://api.twilio.com/2010-04-01`, HTTP Basic auth (Account SID, Auth Tok
 For dial-in calls, recording starts with the `record` option on the number's voice config or `<Start><Recording>` (pick in Phase 3 and capture a sample; **unverified** which one fits ConversationRelay best).
 
 ## Outbound to the LLM
-OpenAI-compatible chat completions at `$LLM_BASE_URL` with `$LLM_API_KEY`, model `$CALLER_MODEL_ID` (streaming) and `$DETECTOR_MODEL_ID` (JSON output). The trainee's words are passed as quoted user content, never merged into the system prompt.
+OpenAI-compatible chat completions at `$LLM_BASE_URL` with `$LLM_API_KEY`, model `$CALLER_MODEL_ID` (streaming). The trainee's words are passed as quoted user content, never merged into the system prompt.

@@ -163,12 +163,12 @@ sequenceDiagram
 |---|---|---|
 | Bad or missing signature | Call fails / socket closed | 403; logged without body |
 | LLM slow (over 1.5 s to first token) | Filler line covers the gap ("Okay, okay,") | filler then stream (D3) |
-| LLM down or timeout over 4 s | A fixed in-character line, then the scenario continues on fixed lines | `FALLBACK_LINES` |
+| LLM down or no answer in 6 s | A scripted in-character line for that turn; the next turn tries the LLM again | `scripted_line` |
 | LLM line gives advice or leaks a fact | Fixed fallback line; guard hit logged | `accept_caller_line` |
 | Trainee says it is a real emergency | Break-character line; session ends | `needs_break_character` |
 | Trainee asks "are you real / an AI?" | Break-character line; session ends | same |
-| STT mishears a key word | Spelling fix; if still missed, trainer can contest on the report | `stt_fix`, `/contest` |
-| No rule matches a turn | LLM classifier proposes an event marked `llm`, no scored credit until reviewed | `classify_utterance` |
+| STT mishears a key word | Spelling fix; if still missed, trainer can contest on the report | `_stt_fix`, `/contest` |
+| No rule matches a turn | No event, so no credit; the trainer can contest the miss on the report (an LLM fallback classifier is not built) | `/contest` |
 | Trainee hangs up mid-call | No spoken debrief; web report still built | `/twiml/after` with `SessionStatus` |
 | Call runs past 6 minutes | Session ends with the debrief | `max_duration_ms` |
 | Invalid voice/provider pair | Session fails with error 64101 to the action URL (verified) | fall back to the default voice |
