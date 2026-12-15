@@ -627,6 +627,17 @@ def _pin(ses: CallSession, e: ProtocolEvent) -> dict:
     return pin
 
 
+def _pin_updates(ses: CallSession, prev_revealed: set[str], before: int) -> list[dict]:
+    """Earlier pins sent as answered: false whose fact came out this turn (a later ask, another question or a
+    timed release): the same type, t_ms and rule_id, now answered: true. Each pin is updated once."""
+    out = []
+    for e in ses.events[:before]:
+        facts = {f.id for f in ses.scenario.facts if e.type in f.revealed_by}
+        if facts and not facts & prev_revealed and facts & ses.state.revealed:
+            out.append({**_pin(ses, e), "answered": True})
+    return out
+
+
 async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None):
     """One trainee turn: a "turn" frame (events, clock, facts released) at once, then each "say" chunk
     of the caller's reply (filler first), then "done". If the browser drops the stream (the trainee cut
@@ -637,7 +648,7 @@ async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None
         t_ms = call.last_t_ms = max(t_ms, call.last_t_ms + 1)  # one turn, one moment: reveal_times groups by t_ms
         if heard is not None:
             ses.on_interrupt(heard, t_ms)  # the last caller line: the trainee heard only this part
-        before = len(ses.events)
+        before, prev_revealed = len(ses.events), set(ses.state.revealed)
         a = ses.on_prompt(text, t_ms)
         iv = compute_intervals(ses.events, ses.scenario.compressions_require)
         first = {
@@ -646,6 +657,7 @@ async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None
             "ended": a.kind == "end",
             "end": {"reason": a.reason, "say": a.say} if a.kind == "end" else None,
             "events": [_pin(ses, e) for e in ses.events[before:]],
+            "pin_updates": _pin_updates(ses, prev_revealed, before),
             "clock": iv.model_dump(),
             "panic": ses.state.panic,
             "compressing": ses.state.compressing,

@@ -372,3 +372,36 @@ async def test_a_dodged_address_pin_reads_as_not_yet_given():
     assert first["events"][0]["type"] == "asked_address" and first["events"][0]["answered"] is False
     assert again["events"][0]["answered"] is True
     assert awake["events"][0]["answered"] is True
+
+
+async def test_a_dodged_pin_gets_an_update_when_the_fact_comes_out_later():
+    async with _client() as c:
+        sid = (await _start(c, "s1_gasping_bed"))["session_id"]
+        first = (await _turn(c, sid, "What's the address?", 2000)).json()
+        awake = (await _turn(c, sid, "Is he awake?", 5000)).json()
+        again = (await _turn(c, sid, "What's the address? I need it.", 8000)).json()
+        later = (await _turn(c, sid, "Is he breathing normally?", 11000)).json()
+    assert first["events"][0]["answered"] is False and first.get("pin_updates", []) == []
+    assert awake.get("pin_updates", []) == []
+    assert again["pin_updates"] == [
+        {"type": "asked_address", "t_ms": 2000, "rule_id": first["events"][0]["rule_id"], "answered": True}
+    ]
+    assert later.get("pin_updates", []) == []
+
+
+def test_a_fact_the_caller_volunteers_updates_the_earlier_dodged_pin():
+    """A timed release (volunteer_at_ms) answers a pin no later ask touched."""
+    from under150.api.app import _pin_updates
+    from under150.domain.protocol import load_card
+    from under150.domain.scenario import initial_state
+    from under150.domain.session import CallSession
+
+    s = load_scenario("s1_gasping_bed").model_copy(deep=True)
+    street = next(f for f in s.facts if f.id == "street")
+    street.volunteer_at_ms = 20_000
+    ses = CallSession(scenario=s, card=load_card(), state=initial_state(s))
+    ses.on_prompt("What's the address?", 2000)
+    prev, before = set(ses.state.revealed), len(ses.events)
+    ses.on_prompt("Okay, stay with me.", 21_000)
+    ups = _pin_updates(ses, prev, before)
+    assert [(u["type"], u["t_ms"], u["answered"]) for u in ups] == [("asked_address", 2000, True)]
