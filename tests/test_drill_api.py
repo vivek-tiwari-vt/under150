@@ -119,3 +119,33 @@ async def test_a_drill_after_the_handover_names_the_neighbor():
         await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 110_000})
         st = (await c.post("/api/sim/start", json={"drill_of": sid})).json()
     assert st["caller"]["name"] == "Ray"
+
+
+async def test_a_drill_of_a_dropped_call_restarts_after_the_reconnect_and_does_not_drop_again():
+    turns = ((2_000, "What is the address?"), (5_000, "What apartment?"), (9_000, "Is he awake?"),
+             (15_000, "Is he breathing normally?"),            # the line drops on this turn: not heard
+             (40_000, "Is he breathing normally?"),            # the caller redialed: heard and scored
+             (110_000, "This is cardiac arrest."))             # late: 70 s after the gasping answer
+    async with _client() as c:
+        parent = await _call_s5(c, turns)
+        m = (await c.get(f"/api/report/{parent}")).json()["drill_moment"]
+        assert (m["target"], m["cue_t_ms"], m["before_ms"]) == ("recognized_arrest", 40_000, 110_000)
+        assert m["cue_line"].startswith("Hello? It's me again")   # the reconnect hello opens the cue reply
+
+        st = (await c.post("/api/sim/start", json={"drill_of": parent})).json()
+        sid = st["session_id"]
+        turn = (await c.post("/api/sim/turn", json={"session_id": sid, "text": "This is cardiac arrest.", "t_ms": 3000})).json()
+        assert turn["drill_done"] and not turn.get("system_line") and turn["events"][0]["t_ms"] == 43_000
+        end = (await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 5000})).json()
+        rep = (await c.get(f"/api/report/{end['report_id']}")).json()
+    assert rep["drill"]["after_ms"] == 43_000 and rep["drill"]["before_ms"] == 110_000
+    assert [f["kind"] for f in rep["feedback"]] == ["met"] and "3 seconds after the cue" in rep["feedback"][0]["message"]
+    assert any(u["speaker"] == "system" and "dropped" in u["text"] for u in rep["timeline"])   # the drop is kept
+
+
+async def _call_s5(c, turns):
+    sid = (await c.post("/api/sim/start", json={"scenario_id": "s5_dropped_call"})).json()["session_id"]
+    for t, text in turns:
+        assert (await c.post("/api/sim/turn", json={"session_id": sid, "text": text, "t_ms": t})).status_code == 200
+    await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 120_000})
+    return sid

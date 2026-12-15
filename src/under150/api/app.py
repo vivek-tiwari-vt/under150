@@ -69,6 +69,42 @@ def _code_ok(settings: config.Settings, code: str) -> bool:
     return bool(settings.ring_me_access_code) and hmac.compare_digest(code.encode(), settings.ring_me_access_code.encode())
 
 
+# The access-code gate (D24), shared by Ring me, the browser-call token and the trainer view, so a guess on any
+# of them counts on all: each client gets 3 free wrong codes per 10 minutes, then waits 1, 2, 4... seconds (at
+# most 30) between tries; across all clients, 100 wrong codes in 10 minutes closes the gate. A waiting or capped
+# try is refused before the code is compared, so waiting is never a free guess.
+CODE_FREE_TRIES, CODE_MAX_WAIT_S, CODE_GLOBAL_CAP = 3, 30, 100
+_now = time.monotonic   # tests move the clock
+
+
+def _code_wait(key: str, now: float) -> float:
+    """Seconds this client must still wait before its next try."""
+    q = _ring_log.get(key) or deque()   # .get: a right first try leaves nothing behind
+    while q and now - q[0] >= RING_WINDOW_S:
+        q.popleft()
+    if len(q) < CODE_FREE_TRIES:
+        return 0.0
+    return max(0.0, q[-1] + min(2 ** (len(q) - CODE_FREE_TRIES), CODE_MAX_WAIT_S) - now)
+
+
+def _gate(settings: config.Settings, request: Request, code: object) -> JSONResponse | None:
+    """None if `code` is the access code and this client may try now; else the 429 or 403 to return."""
+    # shortcut: keyed by the socket's client IP; behind a tunnel every visitor shares one key, so a guesser there
+    # makes others wait up to 30 s a try, and a script retrying on each opening can keep them out entirely.
+    # Key on a forwarded IP from a trusted proxy if this goes past a demo.
+    key, now = f"code:{request.client.host if request.client else '?'}", _now()
+    if _locked("code:*", now, CODE_GLOBAL_CAP):
+        return _bad("too many wrong codes on this server: try again in 10 minutes", 429)
+    if wait := _code_wait(key, now):
+        return JSONResponse({"error": f"too many wrong codes: wait {math.ceil(wait)} s"}, status_code=429,
+                            headers={"Retry-After": str(math.ceil(wait))})
+    if not _code_ok(settings, str(code or "")):
+        _ring_log[key].append(now)
+        _ring_log["code:*"].append(now)
+        return _bad("wrong access code", 403)
+    return None
+
+
 def _public_url(settings: config.Settings, request: Request) -> str:
     """The URL Twilio signed: our public base plus the path and query Twilio called."""
     base = (settings.public_base_url or str(request.base_url)).rstrip("/")
@@ -279,12 +315,12 @@ def scenarios() -> list[dict]:
 
 
 @app.post("/api/ring-me")
-async def ring_me(payload: dict) -> dict:
+async def ring_me(payload: dict, request: Request) -> dict:
     """{to, access_code} -> places an outbound call. Access code + allowlist + rate limit."""
     settings = config.load()
     code = str(payload.get("access_code", ""))
-    if not _code_ok(settings, code):
-        return JSONResponse({"error": "wrong access code"}, status_code=403)
+    if refused := _gate(settings, request, code):
+        return refused
     try:
         to = validate_ring_target(str(payload.get("to", "")), set(settings.ring_me_allowlist) or None)
     except ValueError as e:
@@ -304,13 +340,13 @@ async def ring_me(payload: dict) -> dict:
 
 
 @app.post("/api/voice-token")
-async def browser_voice_token(payload: dict) -> JSONResponse:
+async def browser_voice_token(payload: dict, request: Request) -> JSONResponse:
     """{access_code} -> {token, identity} for the Voice JS SDK (US12). Same code and limit as Ring me.
     NEEDS A LIVE CHECK: only the token format is tested offline."""
     settings = config.load()
     code = str(payload.get("access_code", ""))
-    if not _code_ok(settings, code):
-        return _bad("wrong access code", 403)
+    if refused := _gate(settings, request, code):
+        return refused
     if not (settings.twilio_account_sid and settings.twilio_api_key_sid and settings.twilio_api_key_secret
             and settings.twilio_twiml_app_sid):
         return _bad("the browser call is not set up yet", 503)
@@ -666,41 +702,15 @@ def uploaded_card(conn: sqlite3.Connection, card_id: str) -> dict:
     return apply_mapping(parse_card(card["csv"]), repo.confirmed_lines(conn, card_id))
 
 
-# The trainer gate (D24): each client gets 3 free wrong codes per 10 minutes, then waits 1, 2, 4... seconds
-# (at most 30) between tries; across all clients, 100 wrong codes in 10 minutes closes the gate. A waiting or
-# capped try is refused before the code is checked, so waiting is never a free guess.
-TRAINER_FREE_TRIES, TRAINER_MAX_WAIT_S, TRAINER_GLOBAL_CAP = 3, 30, 100
 CARDIAC_IDS = sorted(i for i in SCENARIO_IDS if load_scenario(i).call_type is CallType.CARDIAC_ARREST)
-_now = time.monotonic   # tests move the clock
-
-
-def _trainer_wait(key: str, now: float) -> float:
-    """Seconds this client must still wait before its next try."""
-    q = _ring_log.get(key) or deque()   # .get: a right first try leaves nothing behind
-    while q and now - q[0] >= RING_WINDOW_S:
-        q.popleft()
-    if len(q) < TRAINER_FREE_TRIES:
-        return 0.0
-    return max(0.0, q[-1] + min(2 ** (len(q) - TRAINER_FREE_TRIES), TRAINER_MAX_WAIT_S) - now)
 
 
 @app.post("/api/trainer")
 async def trainer(payload: dict, request: Request):
     """{access_code} -> the trainer view (store/repo.py trainer_view). Gated like Ring me: the page lists call
     ids, and a call id is the only key to a report and its recording."""
-    # shortcut: keyed by the socket's client IP; behind a tunnel every visitor shares one key, so a guesser there
-    # makes the trainer wait up to 30 s a try, and a script retrying on each opening can keep them out entirely.
-    # Key on a forwarded IP from a trusted proxy if this goes past a demo.
-    key, now = f"trainer:{request.client.host if request.client else '?'}", _now()
-    if _locked("trainer:*", now, TRAINER_GLOBAL_CAP):
-        return _bad("too many wrong codes on this server: try again in 10 minutes", 429)
-    if wait := _trainer_wait(key, now):
-        return JSONResponse({"error": f"too many wrong codes: wait {math.ceil(wait)} s"}, status_code=429,
-                            headers={"Retry-After": str(math.ceil(wait))})
-    if not _code_ok(config.load(), str(payload.get("access_code", ""))):
-        _ring_log[key].append(now)
-        _ring_log["trainer:*"].append(now)
-        return _bad("wrong access code", 403)
+    if refused := _gate(config.load(), request, payload.get("access_code")):
+        return refused
     return repo.trainer_view(db(), CARDIAC_IDS)
 
 
