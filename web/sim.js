@@ -151,7 +151,7 @@
   /* Speech in: hold to talk (mic button or Space). Always-on listening would pick up the caller's own voice. */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null, micDead = !SR, saidAt = null;
-  const typeInstead = (why) => { micDead = true; sys(`${why} Type what you'd say and press Enter.`); $("say").focus(); };
+  const typeInstead = (why) => { micDead = true; sys(`${why} Type what you'd say instead.`); $("say").focus(); };
   function stopMic() { try { rec?.stop(); } catch { /* already stopped */ } }
 
   C.onMic((on) => {
