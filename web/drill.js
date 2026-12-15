@@ -62,6 +62,7 @@ const U150Drill = (() => {
     const m = st.drill, t0 = performance.now(), cue = m.cue_t_ms ?? 0;
     // Only the cardiac steps have a 1:30 or 2:30 line; other drills keep a grey clock.
     const timed = m.target === "recognized_arrest" || U150.COMPRESSION.has(m.target);
+    document.querySelector(".drill-clock").classList.toggle("untimed", !timed);
     const at = (ms) => `${(Math.min(ms, 180000) / 1800).toFixed(3)}%`;
     const tick = () => {
       const ms = cue + performance.now() - t0;

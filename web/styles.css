@@ -371,3 +371,5 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
 .range.mini .mark { top: -4px; bottom: -4px; }
 #recent .tv-table td { white-space: nowrap; }   /* the table scrolls sideways on a phone instead of breaking dates */
 .drill .status { min-height: 0; }   /* an empty live region should not leave a gap above the transcript */
+.drill-clock.untimed .mark.m90, .drill-clock.untimed .mark.m150 { background: var(--line); }   /* checklist steps have no line */
+.drill-clock.untimed .range-labels .l90, .drill-clock.untimed .range-labels .l150 { color: var(--muted); }
