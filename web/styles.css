@@ -172,8 +172,8 @@ pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .
   color: var(--text); font: inherit; background: none; border: 0; border-radius: var(--r-sm); transition: background var(--fast); }
 .pick:hover { background: var(--surface); }
 .pick::before { content: ""; position: absolute; left: 12px; top: 15px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--muted); }
-.pick[aria-pressed="true"] { background: var(--raised); }
-.pick[aria-pressed="true"]::before { border-color: var(--text); background: radial-gradient(var(--text) 0 3px, transparent 4px); }
+.pick[aria-checked="true"] { background: var(--raised); }
+.pick[aria-checked="true"]::before { border-color: var(--text); background: radial-gradient(var(--text) 0 3px, transparent 4px); }
 .pick .pick-t { display: block; font-weight: 600; line-height: 1.15; }   /* a heading can't sit inside a button; the group label is the h2 */
 .pick-list .group-h h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: inherit; }
 .pick .who { display: block; color: var(--muted); font-size: .875rem; margin: 0; }
@@ -389,3 +389,36 @@ pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .
 .drill-clock.untimed .mark.m90, .drill-clock.untimed .mark.m150 { background: var(--line); }   /* checklist steps have no line */
 .drill-clock.untimed .range-labels .l90, .drill-clock.untimed .range-labels .l150 { color: var(--muted); }
 .steps h3 a { display: inline-block; padding-block: 11px; margin-block: -11px; }   /* 44px tap target without moving the text */
+
+/* ---------- Print: a one- or two-page debrief for a trainer to hand over. Black on white, no controls. ---------- */
+.print-only { display: none; }
+@media print {
+  :root { --bg: #fff; --surface: #fff; --raised: #fff; --line: #999; --text: #000; --muted: #333; --amber: #000; --red: #000; --green: #000; }
+  @page { margin: 14mm; }
+  body { font-size: 10.5pt; line-height: 1.4; }
+  .skip, .banner, .topbar nav, #drill-offer, .scrub, .no-print, details, button, audio { display: none !important; }
+  .print-only { display: block; margin: 0 0 8px; font-size: 9pt; overflow-wrap: anywhere; }
+  .wrap { width: auto; }
+  .topbar { padding-block: 0 8px; }
+  .stage { padding: 0; min-height: 0; }
+  h1 { font-size: 18pt; margin: 4px 0; }
+  h2 { font-size: 12.5pt; margin: 0 0 6px; }
+  .times { grid-template-columns: 1fr 1fr; gap: 10px; margin-block: 10px 4px; }
+  .time .v { font-size: 22pt; }
+  .panel { border-color: #999; }
+  .report-grid { grid-template-columns: 1fr; gap: 14px; margin-top: 14px; }
+  .report-grid section + section { margin-top: 14px; }
+  .feedback { gap: 6px; }
+  .fb { padding: 8px 12px; }
+  .fb .cite { border: 1px solid #ccc; margin: 6px 0; padding: 6px 8px; }
+  .fb, .time, .facts li { break-inside: avoid; }
+  .facts { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .facts li { padding: 6px 8px; }
+  /* the clock bars are backgrounds, which browsers drop by default */
+  .range, .range * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .range { background: #ddd; }
+  .range .fill { background: #555; }
+  .range .mark { background: #000; width: 2px; }
+  .range .dot { background: #000; border-color: #fff; }
+  .foot { margin-top: 14px; padding-block: 8px 0; }
+}

@@ -253,6 +253,7 @@ const Console = (() => {
     const list = $("pick-list"), wanted = new URLSearchParams(location.search).get("scenario");
     let items;
     try { items = await U150.scenarios(); } catch {
+      list.removeAttribute("role");   // a message, not a choice
       list.innerHTML = '<li class="empty">The scenario list did not load. Check that the server is running, then reload this page.</li>';
       return;
     }
@@ -262,16 +263,29 @@ const Console = (() => {
     const esc = U150.esc, types = [...new Set(items.map((s) => s.call_type))];
     list.innerHTML = types.map((type) => {
       const t = U150.TYPES[type] || { label: type, kind: "" };
-      return `<li class="group-h"><h2>${esc(t.label)} <span>${esc(t.kind)}</span></h2></li>` + items.filter((s) => s.call_type === type).map((s) =>
-        `<li><button class="pick" aria-pressed="false" data-id="${esc(s.id)}"><span class="pick-t">${esc(s.title)}</span>
+      return `<li class="group-h" role="none"><h2 id="grp-${esc(type)}">${esc(t.label)} <span>${esc(t.kind)}</span></h2></li>` + items.filter((s) => s.call_type === type).map((s) =>
+        `<li role="none"><button type="button" class="pick" role="radio" aria-checked="false" tabindex="-1" aria-describedby="grp-${esc(type)}" data-id="${esc(s.id)}"><span class="pick-t">${esc(s.title)}</span>
         <span class="who">Caller: ${esc(s.caller.name)}, ${esc(s.caller.relation)}</span></button></li>`).join("");
     }).join("");
+    // One tab stop (roving tabindex): arrows and Home/End move focus, Space or Enter picks, Tab goes on to Continue.
+    const radios = [...list.querySelectorAll(".pick")];
+    const rove = (b) => radios.forEach((r) => (r.tabIndex = r === b ? 0 : -1));
     const pick = (id) => {
       Console.scenario = items.find((s) => s.id === id) || null;
-      list.querySelectorAll(".pick").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === id));
+      radios.forEach((b) => b.setAttribute("aria-checked", b.dataset.id === id));
+      rove(radios.find((b) => b.dataset.id === id) || radios[0]);
       $("pick-go").disabled = !Console.scenario;
     };
     list.addEventListener("click", (e) => { const b = e.target.closest(".pick"); if (b) pick(b.dataset.id); });
+    list.addEventListener("keydown", (e) => {
+      const i = radios.indexOf(e.target), last = radios.length - 1;
+      const to = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: last }[e.key];
+      if (i < 0 || to === undefined) return;
+      e.preventDefault();
+      const b = radios[(to + radios.length) % radios.length];
+      rove(b); b.focus();
+    });
+    rove(radios[0]);
     if (wanted) pick(wanted);
     $("card-note").hidden = !card;
     $("pick-go").addEventListener("click", disclaimer);

@@ -112,6 +112,7 @@ const Report = (() => {
     if (!sample && typeof U150Drill !== "undefined") U150Drill.offer(d);   // Drill the miss (web/drill.js)
     if (sample) $("events-note").textContent = "Each step the rules picked up, the second it was said, and the rule that matched. On your own report, you can flag any of them as wrong.";
     $("state").hidden = true; $("report").hidden = false;
+    $("print-url").textContent = `Report: ${location.href}`;
   }
 
   $("events").addEventListener("submit", async (e) => {
@@ -145,6 +146,21 @@ const Report = (() => {
     try { scenario = (await U150.getJSON("/api/scenarios")).find((s) => s.id === d.scenario_id) || null; } catch { /* title falls back */ }
     render(d, scenario);
   }
+  // Copy link: the URL stays in this browser's clipboard; nothing is sent anywhere.
+  $("copy-link").addEventListener("click", async () => {
+    const st = $("copy-status");
+    const bySelection = () => {   // for browsers that deny the async clipboard (some embedded views)
+      const t = Object.assign(document.createElement("textarea"), { value: location.href, readOnly: true });
+      t.style.cssText = "position:fixed;opacity:0";
+      document.body.append(t); t.select();
+      const ok = document.execCommand("copy");
+      t.remove(); $("copy-link").focus();
+      return ok;
+    };
+    let ok = false;
+    try { await navigator.clipboard.writeText(location.href); ok = true; } catch { ok = bySelection(); }
+    st.textContent = ok ? "Link copied." : `Couldn't copy here. The link is ${location.href}`;
+  });
   boot();
   return { render };
 })();
