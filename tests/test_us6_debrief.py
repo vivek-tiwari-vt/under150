@@ -140,3 +140,15 @@ def test_missing_instruction_is_not_observed_compression(s1, card, make_event):
     spoken = voice_debrief(iv, feedback)
     assert "The instructions weren't all given." in spoken
     assert "Compressions never started" not in spoken
+
+
+def test_clock_items_speak_like_a_trainer_and_say_what_to_do(s1, card, make_event):
+    """#20 unslop: no system words ("detect", "review"), and a late or missing 2:30 says the next move."""
+    evs = _events(make_event)   # last instruction at 2:31: late
+    late = next(f for f in build_feedback(s1, evs, compute_intervals(evs, s1.compressions_require), card)
+                if f.kind == "late" and "Required instructions" in f.message)
+    assert "Review" not in late.message and "hands and push" in late.message
+    evs = evs[:-1]              # push never heard: missing
+    fb = build_feedback(s1, evs, compute_intervals(evs, s1.compressions_require), card)
+    assert all("detect" not in f.message for f in fb)
+    assert any(f.kind == "missed" and "2:30" in f.message and "every required instruction" in f.message for f in fb)

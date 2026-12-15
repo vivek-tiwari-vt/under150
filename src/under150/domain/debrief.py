@@ -105,12 +105,12 @@ def _time_items(events: list[ProtocolEvent], iv: Intervals, s: Scenario,
             f"Inside {fmt_mmss(RECOGNITION_TARGET_MS)}, that's the job." if kind == "met" else
             f"That's {_over(rec.t_ms, RECOGNITION_TARGET_MS)}. Call it the moment the breathing sounds wrong."), rec))
     if last is None:   # at least one scenario-required instruction not detected
-        out.append(_item(card, "clock", "missed", "I did not detect all the instructions required by this scenario."))
+        out.append(_item(card, "clock", "missed", f"I didn't hear every required instruction, so the {fmt_mmss(COMPRESSION_TARGET_MS)} clock never stopped."))
     else:
         kind = "met" if last.t_ms < COMPRESSION_TARGET_MS else "late"
         out.append(_item(card, "clock", kind, f"Required instructions complete at {fmt_mmss(last.t_ms)}: {_q(last.utterance)}. " + (
             f"Under {fmt_mmss(COMPRESSION_TARGET_MS)}, good." if kind == "met" else
-            f"That's {_over(last.t_ms, COMPRESSION_TARGET_MS)}. Review when you gave the last required instruction."), last))
+            f"That's {_over(last.t_ms, COMPRESSION_TARGET_MS)}. Once you call it, go straight to hands and push."), last))
     return out
 
 
