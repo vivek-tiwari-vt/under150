@@ -193,7 +193,13 @@ async def _signed_form(request: Request, settings: config.Settings) -> dict[str,
 
 
 @app.get("/healthz")
-def healthz() -> dict:
+async def healthz():
+    """Up means the database answers too. async: a sync route would use the shared connection from a thread."""
+    try:
+        db().execute("SELECT 1").fetchone()
+    except sqlite3.Error:
+        log.exception("health check: database unreadable")
+        return JSONResponse({"ok": False, "training_only": True, "note": NOT_A_PROTOCOL}, status_code=503)
     return {"ok": True, "training_only": True, "note": NOT_A_PROTOCOL}
 
 
@@ -654,8 +660,11 @@ class _ClosingStream(StreamingResponse):
             await self._close()
 
 
+CONTESTS_PER_WINDOW = 20
+
+
 @app.post("/api/report/{call_id}/contest")
-async def contest(call_id: str, payload: dict):
+async def contest(call_id: str, payload: dict, request: Request):
     """Trainer marks a detected event wrong. Logged; becomes an eval case (red-first loop):
     uv run python scripts/export_contests.py >> evals/contested_cases.jsonl"""
     conn = db()
@@ -665,6 +674,8 @@ async def contest(call_id: str, payload: dict):
     idx, note = payload.get("event_index"), payload.get("note", "")
     if not isinstance(idx, int) or isinstance(idx, bool) or not isinstance(note, str) or len(note) > 500:
         return JSONResponse({"error": "send {event_index: int, note: text under 500 characters}"}, status_code=400)
+    if _rate_limited(f"contest:{request.client.host if request.client else '?'}", _now(), CONTESTS_PER_WINDOW):
+        return _bad(f"too many contests: {CONTESTS_PER_WINDOW} per 10 minutes", 429)
     try:
         repo.save_contest(conn, call_id, idx, note.strip() or "contested without a note")
     except IndexError:

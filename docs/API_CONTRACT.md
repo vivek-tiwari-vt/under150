@@ -86,7 +86,7 @@ In-memory sessions: 15 min idle TTL, at most 200 live, 20 turns per minute per s
 Streams the Twilio recording through our server (Twilio media URLs need account auth; credentials never reach the browser).
 
 ### `POST /api/report/{call_id}/contest`
-- Body `{ "event_index": int, "note": str }` -> 200 `{ "ok": true }`. Logged; becomes an eval case (red-first loop).
+- Body `{ "event_index": int, "note": str }` -> 200 `{ "ok": true }`. Logged; becomes an eval case (red-first loop). 429 past 20 contests per 10 minutes per client address.
 
 ### `POST /api/cards` (Phase 3)
 - Body: CSV text with `line_id,step,text,event,source`. Missing `event` values get BM25 suggestions: 200 `{ "card_id", "suggestions": [{"line_id", "event", "score"}] }`. `POST /api/cards/{id}/confirm` stores the trainer's mapping.
@@ -99,7 +99,7 @@ Streams the Twilio recording through our server (Twilio media URLs need account 
 - `GET /trainer` serves `web/trainer.html`.
 
 ### `GET /healthz`
-`{ "ok": true, "training_only": true, "note": "..." }`
+`{ "ok": true, "training_only": true, "note": "..." }` after a `SELECT 1` on the database; 503 with `"ok": false` if it cannot be read.
 
 ## Outbound to Twilio REST (Phase 3)
 Base `https://api.twilio.com/2010-04-01`, HTTP Basic auth (Account SID, Auth Token).
