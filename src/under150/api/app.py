@@ -48,12 +48,18 @@ RING_LIMIT, RING_WINDOW_S = 3, 600
 _now = time.time   # tests move the clock
 
 
+def _key(key: str) -> str:
+    """Keys hold the access code or a client IP: only their salted hash is written to disk."""
+    salt = config.load().server_salt.encode()
+    return hmac.new(salt, key.encode(), "sha256").hexdigest()[:32]
+
+
 def _hits(key: str, now: float) -> list[float]:
-    return repo.hits(db(), key, now - RING_WINDOW_S)
+    return repo.hits(db(), _key(key), now - RING_WINDOW_S)
 
 
 def _hit(key: str, now: float) -> None:
-    repo.add_hit(db(), key, now, now - RING_WINDOW_S)
+    repo.add_hit(db(), _key(key), now, now - RING_WINDOW_S)
 
 
 def _locked(key: str, now: float, limit: int) -> bool:
@@ -334,7 +340,7 @@ async def ring_me(payload: dict, request: Request) -> dict:
         sid = await voice.ring(to, f"{settings.public_base_url.rstrip('/')}/twiml/voice?kind=ring_me")
     except Exception:   # noqa: BLE001  never echo Twilio's error body to the page
         log.exception("ring me failed")
-        repo.drop_hit(db(), code, now)   # a call that was never placed does not use up a slot
+        repo.drop_hit(db(), _key(code), now)   # a call that was never placed does not use up a slot
         return JSONResponse({"error": "the call could not be placed"}, status_code=502)
     finally:
         await voice.aclose()

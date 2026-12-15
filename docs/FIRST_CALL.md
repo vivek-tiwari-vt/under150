@@ -20,10 +20,10 @@ ngrok http 8000
 ### 2b. Or keep it up for judging: Render (D26, reversible)
 ngrok stops when your laptop sleeps. For the judging weeks, run the same app on one always-on host. The repo has a `Dockerfile` and a Render Blueprint (`render.yaml`). This step costs money (a paid plan plus a 1 GB disk; check Render's pricing first), so do it only when you are ready.
 1. Push the branch you want live to GitHub. In the Render Dashboard: New > Blueprint, pick the repo. Render reads `render.yaml` and shows one web service, `under150`, with a disk at `/var/data`.
-2. It asks for each `sync: false` value. Fill the Twilio values, `RING_ME_ACCESS_CODE`, the three browser-call values and the LLM values as in step 3. Leave `PUBLIC_BASE_URL` and `PUBLIC_WS_URL` empty for now. `SERVER_SALT` and `DATABASE_PATH` are set for you.
+2. It asks for each `sync: false` value. Fill the Twilio values, `RING_ME_ACCESS_CODE`, the three browser-call values and the LLM values as in step 3. You don't know the host yet: if Render refuses an empty value, enter `https://placeholder.invalid` and `wss://placeholder.invalid/ws/relay` (not checked against the Dashboard). `SERVER_SALT` and `DATABASE_PATH` are set for you.
 3. Create it. When the deploy is live, copy the service URL (`https://under150-XXXX.onrender.com`). In the service's Environment tab set `PUBLIC_BASE_URL` to that URL and `PUBLIC_WS_URL` to `wss://under150-XXXX.onrender.com/ws/relay`, then save (Render redeploys).
-4. Check it: `curl https://HOST/healthz` prints `{"ok":true,...}`. Render also polls `/healthz` and keeps the old version up if a new deploy fails it.
-5. `HOST` in steps 4 to 9 is now that onrender.com host. Skip step 3's `.env`: the values live in Render.
+4. Check it: `curl https://HOST/healthz` prints `{"ok":true,...}`. Render polls `/healthz` too, but with a disk attached it stops the old version before starting the new one (no zero-downtime deploys), so a bad deploy takes the line down until you roll back in the Dashboard.
+5. `HOST` in steps 4 to 8 is now that onrender.com host. The server reads its values from Render, not from `.env`; keep a local `.env` only for the harness in step 9.
 
 Good to know:
 - Calls, reports and the rate-limit counts are in `/var/data/under150.db` and survive deploys and restarts. A redeploy still drops a call in progress, and auto-deploy is off, so deploy by hand outside judging hours.
