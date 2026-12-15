@@ -57,7 +57,9 @@ R = {
     ),
     "breath_norm_q": re.compile(
         r"\bbreath\w*\b.*\bnormal\w*\b|\bnormal\w*\b.*\bbreath\w*\b|\bhow('s| is) (he|she|they) breathing\b"
-        r"|\b(snoring|gasping)\b|\bdescribe the breathing\b|^is it normal\b"
+        r"|\b(snoring|gasping|gurgling)\b|\bdescribe (the |his |her |their )?breathing\b|^is it normal\b"
+        r"|\bhow('s| is)? (he|she|they) (is |are )?breath(ing|e|es)?\b|\bwhat kind of breathing\b"
+        r"|\bbreath(ing|e|es)?\b.{0,25}\b(sound|sounds|look|looks)\b|\b(sound|look)s? (of|like)\b.{0,20}\bbreath|\bwhen (he|she|they) breathes?\b"
     ),
     "breath_q": re.compile(r"\bbreath(ing|e)\b|\bgetting (any )?air\b"),
     "recog": re.compile(
@@ -69,11 +71,11 @@ R = {
         r"\b(get|pull|move|drag|slide|lift) (him|her|them) off the \w+\b.{0,40}\b(floor|ground)\b|"
         r"\b(get|pull|put|move|lay|lower|drag|slide)\b.{0,30}\b(floor|ground)\b|\b(be|onto|to) (on )?the (floor|ground)\b|\b(need|want) (him|her|them) (down )?on the (floor|ground)\b"
         r"|\b(get|pull|put|lay|roll)\b.{0,15}\bflat on (his|her|their) back\b|\b(lay|put|get) (him|her|them)( down)? flat\b"
-        r"|^flat on (his|her|their) back$|\bonto the (pavement|ground|floor)\b"
+        r"|^flat on (his|her|their) back$|\bonto the (pavement|ground|floor)\b|^down on the (floor|ground)\b"
     ),
     "hands": re.compile(
         r"\b(center|centre|middle) of (the |his |her |their )?chest\b|\bhands? on (his|her|their|the) chest\b|\bother hand on top\b"
-        r"|\b(center|centre|middle) chest\b|\bchest (center|centre|middle)\b|\bheel of (your |the |one )?hand\b.{0,30}\bchest\b"
+        r"|\b(center|centre|middle) chest\b|\bchest (center|centre|middle)\b|\bheel of (your |the |one )?hand\b.{0,30}\bchest\b|\bchest\b.{0,30}\bheel of (your |the |one )?hand\b"
     ),
     "push": re.compile(r"\b(push|press|pump)(ing)?\b(\s+\w+){0,3}?\s+(hard|fast|down)(er)?\b|\bpush hard\b"),
     "count": re.compile(r"\bcount\b|\bone two three\b"),
@@ -173,7 +175,7 @@ P = {
     ),
     # every call type: the opening complaint ("what happens next" is not an ask)
     "what_happened": re.compile(
-        r"\bwhat('s| is)? (going on|happening|wrong)\b|\bwhat (has )?happened\b"
+        r"\bwhat('s|s| is)? (going on|happening|wrong)\b|\bwhat (has )?happen(ed)?\b"
         r"|\bwhat('s| is) (your|the) (emergency|problem|matter)\b(?! (address|location))|\bwhat('s| is) (on fire|burning)\b"
     ),
     "others": re.compile(
@@ -222,9 +224,16 @@ ASK_FRAME = re.compile(
 )
 # "you're doing back blows" acknowledges, it does not instruct ("you need to", "you're going to" still do)
 STATUS = re.compile(
-    r"^(you('re| are|'ve| have)?|(he|she|they)('s|'re| is| are)?) (?!(going|gonna|got to)\b)(\w+ing|\w+ed|got|gave|did|put|shut|done|given|used)\b"
+    r"^(you('re| are|'ve| have)?|(he|she|they)('s|'re| is| are)?) (?!(going|gonna|got to|need|needs)\b)(\w+ing|\w+ed|got|gave|did|put|shut|done|given|used)\b"
 )
 ASK_ABOUT = re.compile(r"^(do you want( me)? to|would you like|should (i|we)|want me to|shall (i|we))\b")
+WHEN_IF = re.compile(r"(if|when|once|in case) (he|she|they)\b")
+# A hedge anywhere in the turn: the trainee has not committed to the arrest (D34, card L6 "say it out loud")
+HEDGE = re.compile(
+    r"\b(might|could|may) be\b|\bmaybe\b|\bpos+ibl[ey]\b|\bprobably\b|\bperhaps\b|\bnot (sure|certain)\b|\bdo you think\b"
+)
+# "let me get him on the floor first", "we will get him on the floor after the address": a plan, not an order (D34)
+PLAN = re.compile(r"(let me|we('ll| will| are going to|'re going to)|i('ll| will))\b(?!.*\b(have|need|want) you\b)")
 NEG_START = re.compile(r"^(don'?t|do not|never|not yet)\b")
 # "if he stops breathing we start CPR", "we'll get her on the floor in a minute": not done now, so no credit
 NOT_NOW = re.compile(
@@ -336,7 +345,7 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
         about = bool(ASK_ABOUT.match(body))  # "should I have him smile?" asks the caller nothing
         not_now = cond or bool(NOT_NOW.search(body)) or about
         hit = lambda k: R[k].search(c)  # noqa: E731
-        if hit("addr") and not echo and not not_now:
+        if hit("addr") and not echo and not not_now and not re.search(r"\b(after|before) the address\b", c):
             found.setdefault(E.ASKED_ADDRESS, "addr")
         if hit("apt") and not echo and not not_now:
             found.setdefault(E.ASKED_APARTMENT, "apt")
@@ -347,6 +356,10 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
         if q_like and not about and hit("consc"):
             found.setdefault(E.ASKED_CONSCIOUS, "consc")
         if about:  # "should we check if he's breathing normally?" asks the trainer, not the caller
+            pass
+        elif WHEN_IF.match(
+            body
+        ):  # "if he stops breathing tell me", "when he stop breathing you shout": a standing order
             pass
         elif (q_like or c.startswith("describe")) and hit("breath_norm_q"):
             found.setdefault(E.ASKED_BREATHING_NORMALLY, "breath_norm_q")
@@ -359,6 +372,7 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
         )  # "you're doing compressions, good" acknowledges
         if m and not is_q and not not_now and not acking and not _negated_before(c, m.start()):
             found.setdefault(E.RECOGNIZED_ARREST, "recog")
+        plan = bool(PLAN.match(body))
         m = hit("floor") or (None if is_q else FLOOR_TERSE.search(c))
         escaping = P["get_out"].search(c) or "smoke" in c  # "stay low to the floor" in a fire is not CPR positioning
         if (
@@ -368,6 +382,7 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
             and not echo
             and not status
             and not escaping
+            and not plan
             and "until" not in c[: m.start()]
             and not _negated_before(c, m.start())
         ):
@@ -401,6 +416,8 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
             if when == "cmd" and (starts_q or (key not in NEGATIVE_FORM and _negated_before(c, m.start()))):
                 continue
             found.setdefault(ev, key)
+    if found.get(E.RECOGNIZED_ARREST) == "recog" and HEDGE.search(text.lower()):
+        del found[E.RECOGNIZED_ARREST]
     if COUNT_SEQ.search(text.lower()):
         found.setdefault(E.INSTRUCTED_COUNT, "count_seq")
     if E.ASKED_BREATHING_NORMALLY in found and not yes_no_breath:

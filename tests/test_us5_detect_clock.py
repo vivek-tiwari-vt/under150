@@ -48,3 +48,23 @@ def test_keep_pushing_continues_and_never_credits_a_push_instruction():
     assert got("Keep pushing hard and fast.") == {E.INSTRUCTED_PUSH, E.INSTRUCTED_CONTINUE}
     assert got("Don't push yet, I'll tell you when.") == set()
     assert got("If he stops breathing, keep pushing.") == set()
+
+
+def test_hedged_recognition_plans_and_breathing_quality_d34():
+    """D34: recognition must commit; a first-person plan is not a floor order; an open question about how the
+    patient breathes asks for normal breathing (card L4), a bare yes/no does not."""
+    from under150.domain.detector import detect
+    from under150.domain.models import EventType as E
+
+    def got(text):
+        return {e.type for e in detect(text, 0, "", "cardiac_arrest")}
+
+    assert E.RECOGNIZED_ARREST not in got("That might be cardiac arrest. I'm not sure.")
+    assert E.RECOGNIZED_ARREST not in got("maybe he's in cardiac arrest")
+    assert E.RECOGNIZED_ARREST in got("This is cardiac arrest, we start CPR now.")
+    assert E.INSTRUCTED_FLOOR not in got("I'm not going to have you push yet, let me get him on the floor first.")
+    assert E.INSTRUCTED_FLOOR in got("You need to get him on the floor.")
+    assert got("How is he breathing?") == {E.ASKED_BREATHING_NORMALLY}
+    assert got("What does his breathing sound like?") == {E.ASKED_BREATHING_NORMALLY}
+    assert got("Is he breathing?") == {E.ASKED_BREATHING}
+    assert got("If he stops breathing, tell me.") == set()
