@@ -1,5 +1,7 @@
 # First real call: checklist
 
+During judging (Feb 4 to Feb 19, 2027), the daily checks, spend caps, what to do when a piece breaks, rollback and the turn-off date are in [`JUDGING_RUNBOOK.md`](JUDGING_RUNBOOK.md).
+
 Everything on the phone path is built and tested offline. Nothing in it has carried a real call yet. This page goes from a Twilio account to a first scored phone call, a browser call, the captured frames and the live checks. Do the steps in order. Cost (prices in `docs/HACKATHON_GUIDE.md`, read Dec 13): about $0.07/min for ConversationRelay plus $0.0085/min inbound. Keep test calls under 3 minutes.
 
 ## 1. Twilio account (Console)
