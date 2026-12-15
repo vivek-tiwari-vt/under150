@@ -198,7 +198,9 @@ async def caller_reply(
         if live:
             it = tokens if tokens is not None else caller_tokens(settings, messages(session, action.released_facts))
             try:
-                async for sent in _guarded(session, it, t_ms, last, scripted):
+                # The same context as accept_caller_line's final check, so a hit lands before it is spoken.
+                head = [*session.caller_turn(), said[0]]
+                async for sent in _guarded(session, it, t_ms, last, scripted, head):
                     said.append(sent)
                     yield sent
             except Exception as e:  # noqa: BLE001 - timeout, SDK or odd provider chunk: keep the call going
@@ -239,7 +241,12 @@ def _repeats(session: CallSession, sent: str, last: str) -> bool:
 
 
 async def _guarded(
-    session: CallSession, it: AsyncIterator[str], t_ms: int, last: str = "", scripted: Callable[[], str] | None = None
+    session: CallSession,
+    it: AsyncIterator[str],
+    t_ms: int,
+    last: str = "",
+    scripted: Callable[[], str] | None = None,
+    head: list[str] = (),
 ) -> AsyncIterator[str]:
     """Whole sentences that passed the guards (checked on the turn so far). A hit yields the fallback
     line and stops. A sentence repeating her last turn is swapped for the scripted line (logged as
@@ -255,7 +262,7 @@ async def _guarded(
             if done:
                 ready, buf = [*ready, buf], ""
             for sent in (x.strip() for x in ready if x.strip()):
-                if session.guard(" ".join([*said, sent]), t_ms):
+                if session.guard(" ".join([*head, *said, sent]), t_ms):
                     yield session.fallback_line()
                     return
                 if scripted and _repeats(session, sent, last):
