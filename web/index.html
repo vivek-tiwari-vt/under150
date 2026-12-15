@@ -81,6 +81,37 @@
       </div>
     </section>
 
+    <section class="block" id="scoring" aria-labelledby="score-title">
+      <div class="wrap split">
+        <div>
+          <h2 id="score-title">The AI talks. The code keeps score.</h2>
+          <p class="dim">A language model writes what the caller says. It never decides your score: fixed rules do, and every note in your debrief names the card line behind it.</p>
+          <ul class="who-decides">
+            <li><b>AI</b><span>Writes the caller's words, in character, from only the facts you've already asked for.</span></li>
+            <li><b>Code</b><span>Turns your words into protocol events, like “asked about breathing normally”, at the second you said them.</span></li>
+            <li><b>Code</b><span>Runs the clock, holds each fact back until you ask, and marks when all required instructions were given.</span></li>
+            <li><b>Code</b><span>Writes the debrief. Each note cites a card line and a moment in your call. No line, no note.</span></li>
+          </ul>
+        </div>
+        <figure class="panel sample">
+          <figcaption>Sample debrief from a made-up practice call</figcaption>
+          <div class="row"><time class="ok">0:58</time><span>You had the gasping at 0:58. That was your cue.</span></div>
+          <div class="row"><time class="ok">1:12</time><span>You called the arrest at 1:12. Eighteen seconds to spare.</span></div>
+          <div class="row"><time class="over">2:41</time><span>Required instructions complete at 2:41, eleven seconds past the practice line. He was still on the bed until 2:05. Get him on the floor sooner.<span class="cite"><b class="mono">L7</b> “Get the patient flat on their back on the floor. A bed is too soft.”</span></span></div>
+        </figure>
+      </div>
+      <figure class="wrap flow" aria-labelledby="flow-h">
+        <figcaption><h3 id="flow-h">How a call is scored</h3><p class="dim">The dashed step is the only one a language model runs. It writes the caller's next line, and nothing it writes can earn you a point.</p></figcaption>
+        <ol>
+          <li><span class="who">Twilio</span><b>You talk</b><span>A phone call over ConversationRelay, or the browser simulator. Your words arrive as text.</span></li>
+          <li><span class="who">Fixed rules</span><b>Your words are scored</b><span>The rule detector turns them into protocol events, the clock pins the second, and the hidden-facts state machine decides what the caller may say next.</span></li>
+          <li class="llm"><span class="who">Language model</span><b>The caller answers</b><span>One or two lines, from only the facts released so far. A scripted line if the model is off.</span></li>
+          <li><span class="who">Fixed rules</span><b>Safety guards</b><span>Every caller line is checked for medical advice, role claims, unreleased facts and dispatcher jargon. A line that fails is swapped for a fixed one.</span></li>
+          <li><span class="who">Fixed rules</span><b>Your report</b><span>Each note cites a card line and the second you said it. No line, no note.</span></li>
+        </ol>
+      </figure>
+    </section>
+
     <section class="block" id="how" aria-labelledby="how-title">
       <div class="wrap">
         <div class="section-head"><h2 id="how-title">How a call goes</h2><p>One call, about three minutes.</p></div>
@@ -102,26 +133,6 @@
       </div>
     </section>
 
-    <section class="block" id="scoring" aria-labelledby="score-title">
-      <div class="wrap split">
-        <div>
-          <h2 id="score-title">The AI talks. The code keeps score.</h2>
-          <p class="dim">A language model writes what the caller says. It never decides your score: fixed rules do, and every note in your debrief names the card line behind it.</p>
-          <ul class="who-decides">
-            <li><b>AI</b><span>Writes the caller's words, in character, from only the facts you've already asked for.</span></li>
-            <li><b>Code</b><span>Turns your words into protocol events, like “asked about breathing normally”, at the second you said them.</span></li>
-            <li><b>Code</b><span>Runs the clock, holds each fact back until you ask, and marks when all required instructions were given.</span></li>
-            <li><b>Code</b><span>Writes the debrief. Each note cites a card line and a moment in your call. No line, no note.</span></li>
-          </ul>
-        </div>
-        <figure class="panel sample">
-          <figcaption>Sample debrief from a made-up practice call</figcaption>
-          <div class="row"><time class="ok">0:58</time><span>You had the gasping at 0:58. That was your cue.</span></div>
-          <div class="row"><time class="ok">1:12</time><span>You called the arrest at 1:12. Eighteen seconds to spare.</span></div>
-          <div class="row"><time class="over">2:41</time><span>Required instructions complete at 2:41, eleven seconds past the practice line. He was still on the bed until 2:05. Get him on the floor sooner.<span class="cite"><b class="mono">L7</b> “Get the patient flat on their back on the floor. A bed is too soft.”</span></span></div>
-        </figure>
-      </div>
-    </section>
 
     <section class="block" id="trainers" aria-labelledby="tr-title">
       <div class="wrap split">

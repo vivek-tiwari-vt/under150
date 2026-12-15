@@ -146,6 +146,22 @@ section.block { padding-block: 64px; border-top: 1px solid var(--line); }
 .who-decides li { display: grid; grid-template-columns: 4.5rem 1fr; gap: 16px; padding-block: 14px; border-bottom: 1px solid var(--line); }
 .who-decides b { font-weight: 600; }
 .who-decides span { color: var(--muted); }
+/* How a call is scored: an ordered list that reads as the flow. The model's step is told apart by a word and a dashed edge, not a colour. */
+.flow { margin-top: 48px; }
+.flow figcaption h3 { margin: 0 0 4px; font-size: 1.25rem; }
+.flow figcaption p { margin: 0 0 16px; max-width: 68ch; }
+.flow ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 24px; grid-template-columns: repeat(5, 1fr); }
+.flow li { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); font-size: .875rem; }
+.flow li.llm { border: 1px dashed var(--muted); background: var(--bg); }
+.flow li .who { font-size: .8125rem; color: var(--muted); }
+.flow li.llm .who { color: var(--text); font-weight: 600; }
+.flow li b { font-weight: 600; font-size: 1rem; }
+.flow li span:last-child { color: var(--muted); }
+.flow li + li::before { content: "→" / ""; position: absolute; left: -19px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+@media (max-width: 900px) {
+  .flow ol { grid-template-columns: 1fr; gap: 20px; }
+  .flow li + li::before { content: "↓" / ""; left: 18px; top: -19px; transform: none; line-height: 1; }
+}
 .sample { padding: 20px; font-size: .94rem; margin: 0; }
 .sample figcaption { color: var(--muted); font-size: .875rem; margin-bottom: 4px; }
 .sample .row { display: grid; grid-template-columns: 3.2rem 1fr; gap: 12px; padding-block: 12px; border-top: 1px solid var(--line); }
