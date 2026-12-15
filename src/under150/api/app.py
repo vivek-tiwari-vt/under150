@@ -1016,6 +1016,12 @@ CACHE_BY_SUFFIX = {
 
 
 class _WebFiles(StaticFiles):
+    async def get_response(self, path: str, scope) -> Response:
+        # Unknown machine paths keep a JSON 404 (scripts and smoke_live parse it); only page paths get web/404.html.
+        if path.split("/", 1)[0] in {"api", "twiml", "ws"}:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        return await super().get_response(path, scope)
+
     def file_response(self, full_path, *args, **kwargs) -> Response:
         response = super().file_response(full_path, *args, **kwargs)
         if cache := CACHE_BY_SUFFIX.get(Path(full_path).suffix.lower()):
