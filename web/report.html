@@ -35,6 +35,8 @@
     <div id="state" class="empty" role="status" hidden></div>
 
     <div id="report" hidden>
+      <p class="actions no-print"><button type="button" class="btn" id="copy-link">Copy link</button> <span class="status" id="copy-status" role="status"></span></p>
+      <p class="print-only dim" id="print-url"></p>
       <div id="drill-offer" hidden style="margin-bottom:2rem"></div><!-- Drill the miss: filled by drill.js -->
       <section aria-label="Your two times">
         <div class="times">
@@ -77,7 +79,7 @@
             <p class="dim" id="ck-score"></p>
             <ul class="checklist" id="checklist"></ul>
           </section>
-          <section aria-labelledby="ev-h">
+          <section aria-labelledby="ev-h" class="no-print">
             <h2 id="ev-h">What the rules heard</h2>
             <p class="dim" id="events-note">Think it heard you wrong? Say so. Every disagreement becomes a test case for the rules.</p>
             <ol class="feedback" id="events"></ol>
