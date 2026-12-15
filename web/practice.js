@@ -214,7 +214,10 @@ const Console = (() => {
     if (handlers.say) handlers.say({ text, t_ms });
     else if (!say.warned) { say.warned = true; addLine({ speaker: "system", text: "No caller engine on this build yet. Your words show here but nobody is scoring them." }); }
   }
-  $("talk").addEventListener("submit", (e) => { e.preventDefault(); say($("say").value); $("say").value = ""; });
+  $("talk").addEventListener("submit", (e) => {
+    e.preventDefault(); say($("say").value); $("say").value = "";
+    $("say").placeholder = "Your next line";   // the opening line hint only fits the first turn
+  });
   const mic = (on) => {
     if ($("mic").getAttribute("aria-pressed") === String(on)) return;
     $("mic").setAttribute("aria-pressed", on);
