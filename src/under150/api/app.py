@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
 from under150 import config
-from under150.adapters.llm.caller import caller_reply
+from under150.adapters.llm.caller import aclose_clients, caller_reply
 from under150.api import sim
 from under150.adapters.twilio import relay as relay_frames, signature, twiml
 from under150.adapters.twilio.access_token import voice_token
@@ -39,7 +39,22 @@ from under150.domain.session import CallSession
 from under150.store import repo
 
 log = logging.getLogger("under150")
-app = FastAPI(title="Under150 training line")
+
+
+@contextlib.asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """Startup: purge calls past RETENTION_DAYS (D27). A failed purge is logged, never fatal: the line stays up.
+    Shutdown: close the shared LLM client (the SDK says garbage collection cannot await that)."""
+    try:
+        if gone := repo.purge(db(), config.load().retention_days, time.time()):
+            log.info("retention purge: %s", gone)
+    except sqlite3.Error as e:
+        log.warning("retention purge failed: %s", e)
+    yield
+    await aclose_clients()
+
+
+app = FastAPI(title="Under150 training line", lifespan=_lifespan)
 WEB = Path(__file__).resolve().parents[3] / "web"
 CALL_KINDS = frozenset({"dial_in", "ring_me", "harness", "browser"})
 _rotation = itertools.count()
