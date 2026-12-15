@@ -1,117 +1,134 @@
 # Under150: slides
 
-Generated from `deck.json`. Edit `deck.json`, rebuild, then regenerate this file.
+Generated from `deck.json` by `node build_deck.js deck.json --md SLIDES.md`. Edit `deck.json`, not this file.
 
 ## 1. Under150 (title)
 
-A practice phone line for new 911 call-takers. The AI plays the frightened caller. You are the dispatcher.
+A practice 911 line. The AI caller hides the truth until you ask the right question. Code, not the AI, keeps the clock and the score.
 
-- Training line only. Not 911. Synthetic scenarios.
+[0:00 to 3:00 bar: 1:30 recognition line, 2:30 instructions line]
 
-> Speaker notes: Open on the live call, not on this slide. Say the training-line sentence out loud before anything else.
+> Speaker notes: Open on a practice call, not on this slide. Say the training-line sentence out loud before anything else.
 
-## 2. Two numbers decide the call (stat)
+## 2. Two practice lines on one call clock (clock)
 
-- **90 s**: AHA target: recognize the cardiac arrest
-- **150 s**: AHA target: first compression
-- **0.8%**: Lower survival odds per extra second before compressions (Resuscitation 2022, 2,574 arrests)
-- Median time to first compression in that study: 213 s, above the 150 s goal
-- Most common barrier: the patient was not in position, for example on a bed
+Counted from the moment you answer. Grey is normal; colour only ever marks a line.
 
-> Speaker notes: All three numbers are cited, not measured by us: AHA T-CPR program page and PMC10013180. Do not round or restate them.
+- Cardiac arrest calls are timed against both lines, inspired by AHA T-CPR system goals
+- The other call types end with a call-review checklist, shown as practice and not scored
+- The simulator times a typed or spoken conversation; it does not measure physical compressions
 
-## 3. Trainees meet this call live, first (bullets)
+> Speaker notes: Same bar as the landing page, the console and the report. Amber is the 1:30 recognition line, red the 2:30 instructions line.
 
-- New call-takers learn mostly on live calls with a trainer listening
-- r/911dispatchers: a trainee fears they will not be signed off, "overwhelmed when things happen that have never happened before"
-- A cardiac arrest call is rare per trainee and costly to get wrong
-- There is no free line to practice the panicked caller at 2 AM
+## 3. The caller is the hard part (bullets)
 
-> Speaker notes: Reddit threads are in docs/research/reddit-x-evidence.md. Read them yourself before quoting. Add one tester quote here once you have one: [TESTER QUOTE].
+- She panics, talks over you, and leaves out anything you don't ask for
+- She calls it breathing when it's gasping, and never offers the apartment number
+- New call-takers mostly meet this call live, with a trainer listening
+- Under150 is a line to practise on first
 
-## 4. The AI sits in the caller's seat (two-col)
+> Speaker notes: Evidence: r/911dispatchers threads on trainee fear, sign-off pressure and CPR calls, linked in docs/research/reddit-x-evidence.md. Read them before quoting. Tester quote: TBD.
+
+## 4. You take the call. The AI is the caller. (two-col)
 
 **What the trainee does**
-- Dials the number and answers like a console
-- Asks address, phone, is he awake, is he breathing
-- Hears gasping, decides it is not normal breathing
-- Gets him to the floor, coaches compressions
-- Presses star to end and hear the debrief
+- Answers and gets the address first
+- Asks: is he awake? is he breathing normally?
+- Hears gasping and calls it
+- Gets him flat on the floor, coaches compressions
+- Ends the call and reads the debrief
 
-**What Teresa does**
+**What the caller does**
 - Panics and talks over you
+- Says a hidden fact only when you ask for it
 - Calms down on short, firm commands
-- Reveals facts only when asked (code, not prompt)
-- Counts compressions out loud
-- Breaks character if anyone says it is a real emergency
+- Stops and says dial 911 if you call it a real emergency
+- Never gives medical advice
 
-> Speaker notes: About 15 public entrants put the AI in the dispatcher's seat (research file section 5). We put it in the caller's seat.
+> Speaker notes: Most voice entries put the AI in the dispatcher's seat. Under150 puts it in the caller's seat.
 
 ## 5. The model talks. The code keeps score. (two-col)
 
-**LLM (Teresa's words only)**
+**The LLM: the caller's words only**
 - Writes one short caller line per turn
-- Gets only facts the state machine released
+- Sees only the facts the scenario has released
 - Every line passes the advice and leak guards
-- Fixed fallback line if a guard fails
+- A fixed line stands in if a guard fails
 
 **Deterministic code**
-- Rules-first event detector, 13 event types
-- Clock from real Twilio prompt arrival times
-- Scenario state machine holds the hidden truth
-- Every feedback item cites a protocol card line and a call moment
+- Rules-first event detector
+- The call clock, from the moment you answer
+- The scenario state machine holds the hidden facts
+- Every debrief note quotes a card line and the second you said it
 
-> Speaker notes: This is Law 2 in docs/SAFETY.md. Tests: test_no_llm_in_domain.py, test_safety.py, test_models.py.
+> Speaker notes: Law 2 in docs/SAFETY.md. Tests: test_no_llm_in_domain.py, test_safety.py.
 
-## 6. Twilio does the hard parts of a phone call (bullets)
+## 6. Practice library: six call types (table)
 
-- ConversationRelay: speech in, speech out, over one wss WebSocket
-- Interrupts: what the trainee actually heard is stored from utteranceUntilInterrupt
-- Turn detection, DTMF star to end, recording on the report
-- Ring me: an outbound call so judges need not dial
-- Disclaimer in Say before Connect, every call
+| Call type | What the trainee is practising |
+|---|---|
+| Cardiac arrest | Recognition by 1:30, required instructions by 2:30. Curveballs: a caller who won't calm down, a dropped call, a bystander who takes the phone |
+| Choking | Tell a mild obstruction from a severe one; re-check when things change |
+| Stroke | The last-known-well time, not when it was noticed; face, arm, speech |
+| Overdose | Breathing checks, naloxone, and when it becomes a CPR call |
+| Structure fire | Get people out, keep them out, close doors, stay on the line |
+| Domestic violence | Safe-to-talk checks, weapons, where the suspect is, caller safety |
 
-> Speaker notes: All features checked against Twilio docs on Dec 13, 2026. See docs/SPONSOR_TECH.md.
+_Every caller and address is synthetic. Curveballs and drills run in the browser simulator only._
 
-## 7. Design choices, measured on Dec 13 (ran) (table)
+> Speaker notes: A new practice call is one JSON file in data/scenarios/, checked by tests/test_call_types.py.
 
-| Choice | Options measured | Result |
-|---|---|---|
-| Event detector | keyword, fuzzy, regex, hybrid | hybrid: recall 1.000, 0 false credits on 133 seed turns |
-| First audio | batch, stream, filler then stream | first frame 915 ms, 451 ms, 0.5 ms (simulated model) |
-| Protocol citation | token set, TF-IDF, BM25 | default card 12/12 for all; alt card BM25 10/11 |
-| Signature check | ours vs twilio-python 9.14.0 | 400/400 agree |
+## 7. Built on Twilio (bullets)
 
-> Speaker notes: Numbers from scripts/bench, see DECISIONS.md D2 to D5. The latency spike uses a simulated model (450 ms to first token), so it ranks the options; it is not a real phone latency.
+- ConversationRelay: speech in, speech out, over one WebSocket
+- Three ways in: dial the number, Ring me (an outbound call), or call from the browser with the Voice JavaScript SDK
+- The disclaimer plays before every scenario; star ends the call and plays the debrief
+- Status: built and tested offline. First live call: TBD
 
-## 8. Harness: 30 real calls by a trainee bot (table)
+> Speaker notes: Every Twilio fact is marked verified, cited or unverified in docs/SPONSOR_TECH.md. Steps for the first call: docs/FIRST_CALL.md.
 
-| Metric | Target | Result |
-|---|---|---|
-| Event recall | 0.95 or more | TBD |
-| False credits | 0 | TBD |
-| Timer error | within 2 s | TBD |
-| Hidden-fact leaks spoken | 0 of 30 | TBD |
-| Caller first audio p50 | under 1.2 s | TBD |
+## 8. Eval numbers: run them yourself (table)
 
-> Speaker notes: Fill from evals/harness_calls.jsonl in Phase 4. Never put a number here that the harness did not produce.
+| Command | What it printed on Dec 15, 2026 (UTC) |
+|---|---|
+| uv run pytest -q | 439 passed |
+| uv run python scripts/run_evals.py --engine src | PASS: 68 calls, 377 trainee turns, recall 0.997, precision 0.997, false credits 0, max timer error 0.0 s |
+| uv run python scripts/harness/run_harness.py | PASS, fitted: 30 scripted calls, 318 turns, recall 1.0, precision 0.996, false credits 0; cardiac recognition in 1:30 on 5 of 12 |
+| uv run python scripts/rescore_evals.py | 103 of 103 scripted calls re-score identically |
 
-## 9. Safety by design (bullets)
+_Typed scripts through the simulator engine, not phone calls. Both sets are fitted; the first blind runs, one of which missed the bar, are in DECISIONS.md D17 and D18._
 
-- Spoken disclaimer before every scenario: training line, not 911
-- Any real-emergency phrase: break character, tell the person to hang up and dial 911
-- The caller never gives medical advice; guards plus tests
-- Debrief says: not a certified protocol, your center's card wins
-- Ring me refuses emergency numbers and short codes
+> Speaker notes: Every number here is in the README's eval table next to its command. Never add one that a command did not print.
 
-> Speaker notes: Training-line safety skill: .claude/skills/training-line-safety/SKILL.md.
+## 9. Live numbers: not measured yet (table)
 
-## 10. Practice tonight (closing)
+| Measure | Result |
+|---|---|
+| First live call: dial in, Ring me, browser | TBD |
+| ConversationRelay latency | TBD |
+| Speech-to-text accuracy on trainee speech | TBD |
+| LLM time to first token | TBD |
+| 30 harness calls placed from a second phone | TBD |
 
-[PHONE NUMBER] · [REPO URL]
+_No Twilio keys yet. Fill these only from a real call's logs._
 
-- Free and open source
-- Training line only. Not 911.
+> Speaker notes: Say this slide out loud: everything so far is offline. That honesty is part of the pitch.
 
-> Speaker notes: Leave the number on screen for 5 seconds. Fill the brackets only when the number is live.
+## 10. Safety by design (bullets)
 
+- A spoken disclaimer before every scenario: training line, not 911
+- Say it's a real emergency and the caller stops and tells you to dial 911
+- The caller never gives medical advice: guards, plus tests that check them
+- Every debrief: Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.
+- Ring me never dials emergency numbers or short codes
+
+> Speaker notes: The Safety Law is in docs/SAFETY.md, each rule with the code and test that enforce it.
+
+## 11. Take the call (closing)
+
+Open the practice page and pick a cardiac call.
+Phone number: TBD. Repo link: TBD.
+
+[0:00 to 3:00 bar: 1:30 recognition line, 2:30 instructions line]
+
+> Speaker notes: Fill the phone number only once the line has taken a live call. Leave it on screen for five seconds.
