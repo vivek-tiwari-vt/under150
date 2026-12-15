@@ -90,3 +90,24 @@ def test_dry_run_needs_no_credentials(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["run_harness.py", "--live", "--dry-run", "--case", "od-good"])
     assert run_harness.main() == 0
     assert "case od-good" in capsys.readouterr().out
+
+
+def test_the_bot_waits_out_the_disclaimer():
+    assert bot_twiml(SEED["s1-good"], lead_s=live.lead_s()).startswith(f'<?xml version="1.0" encoding="UTF-8"?><Response><Pause length="{live.lead_s()}"/>')
+    assert live.lead_s() >= 15
+
+
+async def test_a_pack_script_on_a_cardiac_line_is_not_comparable(monkeypatch, tmp_path):
+    report = await _sim_report(monkeypatch, tmp_path, SEED["s1-good"])
+    assert live.score_live(SEED["od-good"], report)["comparable"] is False
+
+
+async def test_a_network_failure_is_one_clear_line(monkeypatch, capsys):
+    def boom(*a, **k):
+        raise httpx.ConnectError("no route")
+    monkeypatch.setattr(live, "env_from_dotenv", lambda root: ENV)
+    monkeypatch.setattr(run_harness.asyncio, "run", boom)
+    monkeypatch.setattr(live, "run_live", lambda *a, **k: None)
+    monkeypatch.setattr(sys, "argv", ["run_harness.py", "--live"])
+    assert run_harness.main() == 1
+    assert "FAIL: ConnectError: no route" in capsys.readouterr().out

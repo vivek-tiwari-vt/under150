@@ -201,9 +201,11 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
         where_from = m and m.group(0) == "calling from" and (hit("apt") or hit("addr") or "where" in c)
         if m and not where_from and not echo and not not_now and not OTHERS_PHONE.search(c):
             found.setdefault(E.ASKED_CALLBACK, "cb")
-        if q_like and hit("consc"):
+        if q_like and not about and hit("consc"):
             found.setdefault(E.ASKED_CONSCIOUS, "consc")
-        if (q_like or c.startswith("describe")) and hit("breath_norm_q"):
+        if about:   # "should we check if he's breathing normally?" asks the trainer, not the caller
+            pass
+        elif (q_like or c.startswith("describe")) and hit("breath_norm_q"):
             found.setdefault(E.ASKED_BREATHING_NORMALLY, "breath_norm_q")
         elif q_like and hit("breath_q"):
             found.setdefault(E.ASKED_BREATHING, "breath_q")
@@ -227,6 +229,8 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
             found.setdefault(E.INSTRUCTED_CONTINUE, "cont")
         for key, ev, when in PACK_RULES:
             m = P[key].search(c)
+            if key == "inside" and "outside" in c:   # "anyone outside with you?" asks who got out
+                continue
             if not m or echo or (when == "q" and not is_q) or (when == "any" and (neg or not asks or (not_now and not cond))):
                 continue
             if when == "cmd" and (status or not_now):

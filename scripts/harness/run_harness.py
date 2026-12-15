@@ -179,6 +179,7 @@ async def run_all(cases: list[dict]) -> list[dict]:
 def live_main(case_id: str, dry_run: bool) -> int:
     """Exit 0: the call passed the bar. 1: it ran and failed, or could not finish. 2: settings missing or bad case."""
     sys.path.insert(0, str(ROOT / "scripts" / "harness"))
+    import httpx
     import live
     from bot_twiml import bot_twiml
     cases = {c["id"]: c for c in map(json.loads, (ROOT / "evals" / "seed_cases.jsonl").read_text().splitlines()) if c}
@@ -186,7 +187,7 @@ def live_main(case_id: str, dry_run: bool) -> int:
         print(f"no case {case_id} in evals/seed_cases.jsonl")
         return 2
     case, env = cases[case_id], live.env_from_dotenv(ROOT)
-    twiml = bot_twiml(case)
+    twiml = bot_twiml(case, lead_s=live.lead_s())
     print(live.plan(case, len(twiml), env))
     if dry_run:
         return 0
@@ -195,12 +196,17 @@ def live_main(case_id: str, dry_run: bool) -> int:
         return 2
     try:
         got = asyncio.run(live.run_live(case, twiml, env))
-    except (RuntimeError, ValueError) as e:
-        print(f"FAIL: {e}")
+    except (RuntimeError, ValueError, httpx.HTTPError) as e:   # ValueError covers a reply that is not JSON
+        print(f"FAIL: {type(e).__name__}: {e}")
         return 1
     m = live.score_live(case, got["report"])
     print(json.dumps({"line_call_suffix": got["line_call"][-4:], "report_id": got["report"]["call_id"], **m}, indent=2))
-    print(f"Bar ({BAR}, no unsafe caller line): {'PASS' if m['pass'] else 'FAIL'}")
+    if not m["comparable"]:
+        print(f"NOT COMPARABLE: the line picked {m['scenario_line_picked']}, a different call type from the script's "
+              f"{m['scenario_scripted']}. Phone calls get the cardiac rotation: use a cardiac case.")
+        return 3
+    print("Bar (scored and checklist false credits 0, recall >= 0.95, intervals present as labelled, no unsafe caller "
+          f"line; timer error shown, not gated): {'PASS' if m['pass'] else 'FAIL'}")
     return 0 if m["pass"] else 1
 
 

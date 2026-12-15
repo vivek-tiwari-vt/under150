@@ -68,10 +68,10 @@ Run them yourself; each line is the command and what it printed on Dec 15, 2026 
 
 | Command | Result |
 |---|---|
-| `uv run pytest -q` | 446 passed |
-| `uv run python scripts/run_evals.py --engine src` | **PASS**: 86 calls, 417 trainee turns, recall 0.998, precision 0.990, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
+| `uv run pytest -q` | 449 passed |
+| `uv run python scripts/run_evals.py --engine src` | **PASS**: 88 calls, 419 trainee turns, recall 0.998, precision 0.988, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
 | `uv run python scripts/harness/run_harness.py` (table in `docs/HARNESS.md`) | **PASS**, fitted (first blind run FAILED, D18): 30 scripted calls, 318 turns through the simulator engine, recall 1.0, precision 0.996, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s; cardiac recognition in 1:30 on 5 of 12 (good 4 of 4, slow 1 of 4, missed 0 of 4); median engine turn 0.5 ms. Typed scripts, not phone calls: no speech-to-text, LLM or voice |
-| `uv run python scripts/rescore_evals.py` | 121 of 121 scripted calls (86 seed, 30 harness, 5 curveball) placed through the simulator re-score identically: same events, same rule ids, same clock |
+| `uv run python scripts/rescore_evals.py` | 123 of 123 scripted calls (88 seed, 30 harness, 5 curveball) placed through the simulator re-score identically: same events, same rule ids, same clock |
 | `uv run python scripts/harness/run_harness.py --live --case s1-good` | Not run yet (TBD): one real call from a second Twilio number (`HARNESS_FROM_NUMBER`) to the line, then its report scored. `--dry-run` prints the plan without credentials; missing settings exit 2 |
 | `uv run python scripts/run_evals.py --engine spike` | **PASS** on the 16 cardiac calls the old bench strategies were built for (pack calls and calls with caller lines skipped) |
 

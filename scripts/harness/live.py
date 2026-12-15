@@ -9,9 +9,13 @@ ConversationRelay, the server at PUBLIC_BASE_URL. When the call ends, the harnes
 (the inbound call from the bot number), asks the server for its report (/api/calls/by-sid, /api/report)
 and scores it against the case's labels.
 
+The line <Say>s the disclaimer before the scenario connects, so the bot first waits LEAD_S (the disclaimer
+at the bot's speaking rate, plus the caller's opener).
 Scoring is by event type, not by turn: speech-to-text text and turn boundaries differ from the script.
-The clocks differ too (the bot starts on answer, the scenario after the disclaimer), so the label times
-are shifted by the gap at the first event both share before the intervals are compared.
+The bar is the run_evals one minus the timer: bot speech length is an estimate and prompts arrive when
+speech ends, so timer error is printed (label times shifted to the call clock at the first shared event)
+but does not gate. The line picks its own cardiac scenario (rotation): another cardiac scenario still
+compares, another call type does not (exit 3, neither PASS nor FAIL).
 Not yet run against Twilio: the request shapes follow the Calls API (Twiml inline, 4,000 characters at most).
 """
 from __future__ import annotations
@@ -28,6 +32,12 @@ API = "https://api.twilio.com/2010-04-01"
 REQUIRED = ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_PHONE_NUMBER", "HARNESS_FROM_NUMBER", "PUBLIC_BASE_URL"]
 DONE = {"completed", "busy", "failed", "no-answer", "canceled"}
 TWIML_MAX = 4000
+
+
+def lead_s() -> int:
+    from bot_twiml import WORDS_PER_S
+    from under150.domain.safety import DISCLAIMER
+    return round(len(DISCLAIMER.split()) / WORDS_PER_S) + 6   # + the caller's opener line
 
 
 def missing(env: dict) -> list[str]:
@@ -89,7 +99,8 @@ def score_live(case: dict, report: dict) -> dict:
            "scored_fc": fc, "pack_fc": pfc, "interval_mismatches": mism,
            "max_timer_error_s": round(max(errs, default=0.0), 2), "clock_shift_s": round(shift / 1000, 1),
            "unsafe_caller_lines": unsafe}
-    out["pass"] = fc == 0 and pfc == 0 and out["recall"] >= 0.95 and mism == 0 and out["max_timer_error_s"] <= 2.0 and not unsafe
+    out["comparable"] = sc.call_type is load_scenario(case["scenario"]).call_type
+    out["pass"] = fc == 0 and pfc == 0 and out["recall"] >= 0.95 and mism == 0 and not unsafe
     return out
 
 

@@ -20,9 +20,10 @@ ROOT = Path(__file__).resolve().parents[2]
 WORDS_PER_S = 2.6
 
 
-def bot_twiml(case: dict, voice: str = "Polly.Matthew") -> str:
-    parts = ['<?xml version="1.0" encoding="UTF-8"?><Response><Pause length="1"/>']
-    clock = 1.0
+def bot_twiml(case: dict, voice: str = "Polly.Matthew", lead_s: int = 1) -> str:
+    """`lead_s`: silence before the first turn. A real call to the line needs the disclaimer's length (live.py)."""
+    parts = [f'<?xml version="1.0" encoding="UTF-8"?><Response><Pause length="{lead_s}"/>']
+    clock = 0.0
     for turn in case["turns"]:
         gap = max(0, round(turn["t_s"] - clock))
         if gap:
