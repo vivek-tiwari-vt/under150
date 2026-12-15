@@ -4,6 +4,7 @@
   --surface: #16191d;
   --raised: #1d2126;
   --line: #2b3038;
+  --field: #666e7a;   /* input edges: 3:1 on bg, surface and raised (WCAG 1.4.11); --line is too faint to find a field by */
   --text: #e6e8eb;
   --muted: #a0a7b1;
   --amber: #e8a33c;   /* 1:30 recognition line */
@@ -68,7 +69,7 @@ time, .clock, .num { font-variant-numeric: tabular-nums; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 label { display: block; font-size: .875rem; color: var(--muted); margin-bottom: 6px; }
 input, select, textarea { width: 100%; min-height: 44px; padding: 10px 12px; background: var(--bg); color: var(--text);
-  border: 1px solid var(--line); border-radius: var(--r-sm); font: 1rem var(--sans); }
+  border: 1px solid var(--field); border-radius: var(--r-sm); font: 1rem var(--sans); }
 input:focus, select:focus, textarea:focus { border-color: var(--focus); outline: none; }
 ::placeholder { color: var(--muted); opacity: 1; }   /* the browser default grey is 4.1:1 here; hints like the opening line must read at AA */
 textarea { resize: vertical; }
