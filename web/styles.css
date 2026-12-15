@@ -227,7 +227,9 @@ pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .
 .line del { color: var(--muted); }
 @media (prefers-reduced-motion: no-preference) { .line { animation: fade var(--med) ease-out; } }
 .talk { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; margin-top: 16px; }
-.mic { width: 44px; padding: 0; border-radius: 50%; }
+.mic { width: 44px; padding: 0; border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }   /* a long press is the gesture: no callout, selection or scroll */
+.touch-only { display: none; }
+@media (pointer: coarse) { .touch-only { display: inline; } .keys-only { display: none; } }
 .mic[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
 .hint { font-size: .82rem; color: var(--muted); margin: 8px 0 0; }
 

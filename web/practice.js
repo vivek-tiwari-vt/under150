@@ -234,6 +234,13 @@ const Console = (() => {
     if (e.code === "Space" && !typing(e) && !e.target.matches("button")) { e.preventDefault(); if (!e.repeat) mic(true); }
   });
   document.addEventListener("keyup", (e) => { if (e.code === "Space" && !$("scr-console").hidden) mic(false); });
+  // Backgrounding the tab or switching apps mid-hold swallows the release: let go of the mic then.
+  document.addEventListener("visibilitychange", () => { if (document.hidden) mic(false); });
+  window.addEventListener("blur", () => mic(false));
+  // Rotating mid-call leaves a phone scrolled to the header: bring the line you type on back into view.
+  matchMedia("(orientation: landscape)").addEventListener("change", () => {
+    if (!$("scr-console").hidden && !ended) requestAnimationFrame(() => $("talk").scrollIntoView({ block: "end" }));
+  });
   $("end-btn").addEventListener("click", () => end());
   document.querySelectorAll(".mute").forEach((b) => b.addEventListener("click", () => {
     Line.setMuted(!Line.muted);

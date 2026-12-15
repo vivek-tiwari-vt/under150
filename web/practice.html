@@ -32,7 +32,7 @@
     <!-- 1. Pick a scenario -->
     <section class="screen picker" id="scr-pick" aria-labelledby="pick-title">
       <h1 id="pick-title">Pick a call</h1>
-      <p class="lede">You're the call-taker. Type, or hold Space to talk. The caller answers what you ask and not much more. Turn your sound on: the line rings.</p>
+      <p class="lede">You're the call-taker. <span class="keys-only">Type, or hold Space to talk.</span><span class="touch-only">Type, or hold the mic button to talk.</span> The caller answers what you ask and not much more. Turn your sound on: the line rings.</p>
       <p class="small" id="card-note" hidden>This call is scored against your center's card. Uploaded cards cover cardiac arrest calls, so only those are listed.</p>
       <div class="choose">
         <div>
@@ -121,7 +121,7 @@
             <input id="say" autocomplete="off" placeholder="911, what is the address of your emergency?">
             <button class="btn primary" type="submit">Say it</button>
           </form>
-          <p class="hint">Hold Space or the mic to talk, or type and press Enter. Press <kbd>*</kbd> to hang up.</p>
+          <p class="hint"><span class="keys-only">Hold Space or the mic to talk, or type and press Enter. Press <kbd>*</kbd> to hang up.</span><span class="touch-only">Hold the mic button to talk, or type and tap Say it. Tap End call to hang up.</span></p>
         </div>
 
         <aside class="panel col" aria-labelledby="clock-h">
