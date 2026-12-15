@@ -8,27 +8,27 @@ Judges may only see the video, so open on the call itself: the clock running and
 
 | Time | On screen | Heard |
 |---|---|---|
-| 0:00 to 0:10 | Cold open mid-call: the call timer running, the clock column with its 1:30 and 2:30 lines, the "instructed push" chip already above the 2:30 line. | Teresa counting: "One, two... three... four, five..." Trainee: "Keep going, don't stop until the paramedics take over." |
+| 0:00 to 0:10 | Cold open mid-call: "Call time" running, the Clock panel with its 1:30 and 2:30 lines, the "instructed push" pin already above the 2:30 line. | Teresa counting: "One, two... three... four, five..." Trainee: "Keep going, don't stop until the paramedics take over." |
 | 0:10 to 0:22 | Title card: "Under150. A practice 911 line." Caption: "Practice lines: 90 s recognition / 150 s instructions complete. Inspired by AHA system-level goals." | Narrator: "New call-takers get one shot at this call. This is a place to practice it." |
-| 0:22 to 0:35 | Back to the start of the same call. Red banner: "Training line. Not 911." | The disclaimer. Trainee: "911, what is the address of your emergency?" Teresa panics and doesn't answer. |
-| 0:35 to 1:05 | The live call, clock running. Released facts appear in the side panel as Teresa gives them up. | Trainee asks the address twice, the unit, a callback number, "Is he awake?", "Is he breathing normally?" Teresa: "He's making this snoring, gasping sound." |
+| 0:22 to 0:35 | Back to the start of the same call: the "Before the line rings" screen, "Got it, put the call through", the ring, Answer. The "Training line. Not 911." banner stays on top of every page. | The disclaimer. Trainee: "911, what is the address of your emergency?" Teresa panics and doesn't answer. |
+| 0:35 to 1:05 | The live call, clock running. Under the Clock, the "Facts still hidden" cards open as Teresa gives them up. | Trainee asks the address twice, the unit, a callback number, "Is he awake?", "Is he breathing normally?" Teresa: "He's making this snoring, gasping sound." |
 | 1:05 to 1:25 | **Moment 1:** the trainee says it. The recognition chip lands above the 1:30 line. | "That's not normal breathing. This is cardiac arrest." Then "Pull him off the bed onto the floor", "Heel of your hand in the center of his chest", "Push hard and fast, count out loud with me." Teresa starts counting. |
-| 1:25 to 1:40 | The End button. The end message. | "You hung up at (the clock's time). You recognized the arrest at (time), (N) seconds inside the 1:30 practice line. All the instructions were in by (time), ... Not a certified protocol." On the phone the same lines follow "Scenario over." |
-| 1:40 to 1:55 | **Moment 2:** the report page. The timeline ticks land in call order; a feedback card with its protocol line and the trainee's own words; one "I disagree" opened. | Narrator: "Code scores the call, not the model. Every note cites a card line and the moment you said it." |
-| 1:55 to 2:10 | **Moment 3, Drill the miss:** a second, slower take's report, "Retry this moment". The drill opens on the caller's gasping line; the trainee calls the arrest; the before and after panel. | Narrator: "Missed it? Retry just that moment, on the same engine and the same clock." The before and after times are whatever the two takes produce. |
+| 1:25 to 1:40 | The End call button. The end message. | "You hung up at (the clock's time). You recognized the arrest at (time), (N) seconds inside the 1:30 practice line. All the instructions were in by (time), ... Not a certified protocol." On the phone the same lines follow "Scenario over." |
+| 1:40 to 1:55 | **Moment 2:** the report page. The two times on their 0:00 to 3:00 bars; a Debrief note with its protocol line and the trainee's own words; one "I disagree" opened. | Narrator: "Code scores the call, not the model. Every note cites a card line and the moment you said it." |
+| 1:55 to 2:10 | **Moment 3, Drill the miss:** a second, slower take's report, "Retry this moment". The drill opens on the caller's gasping line; the trainee calls the arrest; the drill clock with "First try" beside it. | Narrator: "Missed it? Retry just that moment, on the same engine and the same clock." The before and after times are whatever the two takes produce. |
 | 2:10 to 2:22 | The number tables below, 3 s each: run_evals, the harness, the re-score audit. | Narrator: "The language model only writes the caller's lines. Rules find the steps, a clock times them, and every stored call re-scores the same." |
 | 2:22 to 2:30 | The landing page, "Take a practice call". | "Free and open source. Practice tonight." |
 
-Drill rehearsal: a late take is seed case `s1-slow` (recognition at 1:52). In a browser test on Dec 14, the drill of a late take was done 7 s after the cue against 80 s on the first try; on camera, show whatever the takes produce.
+Drill rehearsal: a late take is seed case `s1-slow` (recognition at 1:52 in `evals/seed_cases.jsonl`). On camera, show whatever the takes produce; no saved command measures a drill take (TBD).
 
-Cuts if long: drop Moment 3 to its before and after panel; drop 0:10 to 0:22 to one caption over the call; shorten 0:35 to 1:05 to the breathing question and answer.
+Cuts if long: drop Moment 3 to its drill clock; drop 0:10 to 0:22 to one caption over the call; shorten 0:35 to 1:05 to the breathing question and answer.
 
-## Numbers (run before recording; paste the output, not these lines, if they differ; checked Dec 15, 2026 UTC, after round 7)
+## Numbers (run before recording; paste the output, not these lines, if they differ; re-run Dec 15, 2026 UTC on main d324ea5)
 
-| Shown at | Command | Output on Dec 14, 2026 |
+| Shown at | Command | Output on Dec 15, 2026 |
 |---|---|---|
 | 2:10 | `uv run python scripts/run_evals.py --engine src` | **PASS**: 88 calls, 419 trainee turns, recall 0.998, precision 0.988, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
-| 2:13 | `uv run python scripts/harness/run_harness.py` (writes `docs/HARNESS.md`) | **PASS**, fitted (first blind run FAILED, D18): 30 scripted calls, 318 turns through the simulator engine, recall 1.0, precision 0.996, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s; cardiac recognition in 1:30 on 5 of 12 (good 4 of 4, slow 1 of 4, missed 0 of 4); median engine turn 0.5 ms |
+| 2:13 | `uv run python scripts/harness/run_harness.py` (writes `docs/HARNESS.md`) | **PASS**, fitted (first blind run FAILED, D18): 30 scripted calls, 318 turns through the simulator engine, recall 1.0, precision 0.977, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s; cardiac recognition in 1:30 on 5 of 12 (good 4 of 4, slow 1 of 4, missed 0 of 4); median engine turn 0.5 ms |
 | 2:16 | `uv run python scripts/rescore_evals.py` | 123 of 123 scripted calls re-score identically (events, rule ids, clock) |
 | 1:25 | `uv run pytest -q tests/test_harness.py` | 0:38 and 1:04 for `s1-good` through the simulator engine |
 
