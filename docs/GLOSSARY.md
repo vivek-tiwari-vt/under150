@@ -15,7 +15,7 @@ Use these words in code, copy and docs. One word per idea.
 | Fact | One piece of hidden truth the caller knows, with the events that release it | `Fact.revealed_by` |
 | Hidden truth | The rule that the caller only says what the state machine has released | `domain/scenario.py` |
 | Trap | A known failure cause built into a scenario: gasping, patient on a bed, missing apartment | `Scenario.traps` |
-| Panic | Caller distress 0 to 3; drops on clear commands | `CallerState.panic` |
+| Panic | Caller distress 0 to 3; drops as calming points build (clear commands most, calm questions and reassurance too, D28) | `CallerState.panic`, `Scenario.calm_needs` |
 | Utterance | One turn, with `t_ms` since scenario start | `Utterance` |
 | Heard text | The part of a caller line spoken before the trainee interrupted | `Utterance.heard_text` |
 | Protocol event | One step the trainee did, found in their words | `ProtocolEvent`, `EventType` |

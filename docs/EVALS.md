@@ -15,7 +15,9 @@ For every trainee turn and every event type: did the detector find the events th
 Why false credits and not misses are the hard bar: a missed event shows up on the report and the trainer can contest it; an invented one quietly rewards the wrong habit.
 
 ## Files
-- `evals/seed_cases.jsonl`: 66 labelled calls, 367 trainee turns (Dec 14): 15 cardiac arrest calls (s1 to s3), one good and one collision call per scenario pack (`ch-`, `st-`, `od-`, `fi-`, `dv-`), a cardiac cross-talk call (`pack-cross`) the turns a blind held-out set got wrong (`holdout-r1`, D2), and the turns blind sets A, B and C got wrong (`blindA-`, `blindB-`, `blindC-`, D17; these carry the caller's line in a `caller` field). Pack events are checked by `pack_false_credits` (bar 0) but stay unscored (D11). Fields: `id, scenario, script (good|slow|missed_gasp|negation), why, turns[{t_s, text, events[], caller?}]`. Includes speech-to-text misspellings (`s1-stt-noise`), negation (`s1-negation`, `s1-dont-move`), a question that is not recognition (`s1-question`), recognition shown only by a CPR instruction (`s1-implicit`), and two calls with no recognition at all.
+- `evals/seed_cases.jsonl`: 93 labelled calls, 439 trainee turns (Dec 15): 15 cardiac arrest calls (s1 to s3), one good and one collision call per scenario pack (`ch-`, `st-`, `od-`, `fi-`, `dv-`), a cardiac cross-talk call (`pack-cross`) the turns a blind held-out set got wrong (`holdout-r1`, D2), and the turns blind sets A, B and C got wrong (`blindA-`, `blindB-`, `blindC-`, D17; these carry the caller's line in a `caller` field). Pack events are checked by `pack_false_credits` (bar 0) but stay unscored (D11). Fields: `id, scenario, script (good|slow|missed_gasp|negation), why, turns[{t_s, text, events[], caller?}]`. Includes speech-to-text misspellings (`s1-stt-noise`), negation (`s1-negation`, `s1-dont-move`), a question that is not recognition (`s1-question`), recognition shown only by a CPR instruction (`s1-implicit`), and two calls with no recognition at all.
+- `evals/blind_packs_E.jsonl`, `evals/blind_packs_F.jsonl`: 30 pack calls each (255 and 242 turns), written apart from the rules (D17). Both were relabeled after the first runs, so they are no longer blind. Run with `--cases`: E passes the bar; F does not (Dec 15: recall 0.826, 1 false credit, 8 pack false credits), kept as the next fitting target.
+- `evals/curveball_cases.jsonl`: 5 scripted curveball calls (28 turns) for s4 to s6, used by `tests/test_curveballs.py` and `scripts/rescore_evals.py`, not by `run_evals.py`.
 - `evals/citation_queries.jsonl` + `evals/alt_card_example.csv`: the citation spike (D5).
 - `evals/harness_scripts.jsonl`: 30 typed scripts (set D, D18) run offline through the simulator engine by `scripts/harness/run_harness.py`, table in `docs/HARNESS.md`. Not phone calls.
 - `evals/harness_calls.jsonl`: **to build in Phase 4.** 30 real calls placed by the trainee bot (`scripts/harness/bot_twiml.py`) from a second number: 10 good, 10 slow, 10 missed gasp. Same format, with `t_s` taken from real `prompt` arrival times. This is the held-out set.
@@ -29,8 +31,11 @@ uv run python scripts/bench/spike_detector.py       # all four strategies side b
 ```
 Exit code 1 below the bar. CI and `/verify-proof` use the exit code.
 
-## Baseline (ran Sun Dec 13, 2026, spike engine "hybrid")
-`turns 133, recall 1.000, precision 1.000, false_credits 0, interval_mismatches 0, max_timer_error_s 0.0` -> **PASS**. The `--engine src` path raises `NotImplementedError` until Phase 2 ports the detector. See `DECISIONS.md` D2 for the four-way comparison and the honest limit (rules and cases share an author; the harness is the real test).
+## Current numbers (Dec 15, 2026)
+- `--engine src`: 93 calls, 439 turns, recall 0.998, precision 0.989, false credits 0, pack false credits 0, interval mismatches 0, timer error 0.0 s -> **PASS**.
+- `--engine spike`: 19 cardiac calls without caller lines, 155 turns, recall 0.972, precision 1.0, false credits 0 -> **PASS**.
+
+The first baseline (Sun Dec 13, spike "hybrid", 15 calls): `turns 133, recall 1.000, precision 1.000, false_credits 0` -> PASS. See `DECISIONS.md` D2 for the four-way comparison and the honest limit (rules and cases share an author; the harness is the real test).
 
 ## Harness table for the README and video (Phase 4, fill with real numbers only)
 | Metric | Target | Result |

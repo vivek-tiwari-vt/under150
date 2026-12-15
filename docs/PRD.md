@@ -30,7 +30,7 @@ Evidence rating from the Reddit and X check (Dec 13): **SUPPORTED**. Read the fo
 - **Judge** (Feb 4 to 16): may not call. Must understand it from the video, or press Ring me, or use the browser simulator.
 
 ## 4. User stories with acceptance criteria
-Each story maps to one test file `tests/test_usN_*.py` and a roadmap phase. US12 and US13 get theirs when their phase starts; until then `tests/test_call_types.py` and `tests/test_qa_review.py` pin the pack data and the QA review.
+US1 to US12 each have a test file `tests/test_usN_*.py`. US13 has none of its own: `tests/test_call_types.py` and `tests/test_qa_review.py` pin the pack data and the QA review.
 
 **US1. Dial in.** (Phase 1)
 - A signed POST to `/twiml/voice` returns TwiML: `<Say>` disclaimer, then `<Connect><ConversationRelay>` with `scenario_id` as a `<Parameter>`. No `welcomeGreeting`: the trainee speaks first.
@@ -44,7 +44,7 @@ Each story maps to one test file `tests/test_usN_*.py` and a roadmap phase. US12
 **US3. Hidden-truth caller.** (Phase 1)
 - A fact is released only by one of its `revealed_by` events. The street needs a second ask; the apartment needs its own question; gasping only comes out when breathing is asked.
 - Compressions start only when every `compressions_require` instruction has been given and the patient is on the floor.
-- Panic drops by 1 on a clear command (recognition or an instruction), rises by 1 after two turns with no protocol event.
+- Panic drops by 1 once calming points in a row reach twice the scenario's `calm_needs` (a confident clear command or recognition 2 points, a confident protocol question or reassurance 1, D28); it rises by 1 after two turns with no protocol event and no reassurance.
 
 **US4. Interrupts.** (Phase 1)
 - On an `interrupt` frame, the caller's last line keeps `heard_text = utteranceUntilInterrupt`. The state machine treats only heard facts as told.
@@ -70,7 +70,7 @@ Each story maps to one test file `tests/test_usN_*.py` and a roadmap phase. US12
 
 **US10. Memory (must-have, D13).** (Phase 3)
 - The next call for a trainee (hashed number) picks the scenario that tests their most-missed trap.
-- Teresa's opening line on a repeat call may refer to the last call in character ("You again? Please, it's my dad..."); the debrief says which trap was picked and why ("last two calls missed the gasping").
+- Not built: a repeat-call opening line that refers to the last call ("You again? Please, it's my dad..."), and a debrief line saying which trap was picked and why. The pick itself is built (`domain/pick.py`, `repo.weakest_cue`).
 - Nothing but the hashed number, scenario ids, events and times is stored.
 
 **US12. Browser call (D12).** (Phase 4)

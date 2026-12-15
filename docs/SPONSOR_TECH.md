@@ -84,17 +84,8 @@ return Response(xml, media_type="text/xml")
 
 Unverified until a live call: the bare-URL handshake signature; whether `end` right after the break-character `text` cuts that line off (covered either way: `/twiml/after` says it again, D19); the empty closing `text` token; that `reportInputDuringAgentSpeech="any"` (set in our TwiML because the default became `none` in May 2025) delivers a `*` or a real-emergency phrase while the caller is counting. A silent open line is ended by the socket's own timer at 6:00 (`max_duration`).
 
-### Ring me (Phase 3 shape)
-```python
-from under150.domain.safety import validate_ring_target
-
-to = validate_ring_target(payload["to"], allowlist=s.ring_me_allowlist or None)
-r = await http.post(f"/Accounts/{s.twilio_account_sid}/Calls.json",
-                    data={"To": to, "From": s.twilio_phone_number,
-                          "Url": f"{s.public_base_url}/twiml/voice?kind=ring_me", "Record": "true"})
-r.raise_for_status(); call_sid = r.json()["sid"]
-```
-Create `http = httpx.AsyncClient(base_url="https://api.twilio.com/2010-04-01", auth=(sid, token))` once.
+### Ring me
+`/api/ring-me` checks the access code, then `safety.validate_ring_target` (full E.164, no emergency or short codes, the allowlist when set), then `TwilioVoice.ring` in `adapters/twilio/voice.py`: `POST /Accounts/{sid}/Calls.json` with `To`, `From`, `Url=https://HOST/twiml/voice?kind=ring_me` and `Method=POST`. It sends no `Record`.
 
 ## Doc lookups before writing sponsor code
 Context7 for FastAPI, Pydantic, httpx; the Twilio pages below for everything Twilio:
