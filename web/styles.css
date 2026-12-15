@@ -176,7 +176,7 @@ pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .
 .pick[aria-pressed="true"]::before { border-color: var(--text); background: radial-gradient(var(--text) 0 3px, transparent 4px); }
 .pick .pick-t { display: block; font-weight: 600; line-height: 1.15; }   /* a heading can't sit inside a button; the group label is the h2 */
 .pick-list .group-h h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: inherit; }
-.pick .who { color: var(--muted); font-size: .875rem; margin: 0; }
+.pick .who { display: block; color: var(--muted); font-size: .875rem; margin: 0; }
 .go-bar { position: sticky; bottom: 0; padding-block: 16px; background: var(--bg); border-top: 1px solid var(--line); margin-top: 16px; z-index: 2; }
 .side .panel { padding: 20px; }
 .side .panel + .panel { margin-top: 16px; }
