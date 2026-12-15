@@ -30,7 +30,16 @@ from under150.domain.clock import compute_intervals
 from under150.domain.debrief import END_CUE, NOT_SCORED, _line, tagged_feedback, uncited, voice_debrief
 from under150.domain.drill import Moment, achieves, drill_feedback, pick_moment, replay, upto
 from under150.domain.identity import trainee_id
-from under150.domain.models import CallType, EventType, FeedbackItem, Intervals, Scenario, Speaker, Utterance
+from under150.domain.models import (
+    CallType,
+    EventType,
+    FeedbackItem,
+    Intervals,
+    ProtocolEvent,
+    Scenario,
+    Speaker,
+    Utterance,
+)
 from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
 from under150.domain.protocol import card_path, load_card, parse_card
 from under150.domain.safety import BREAK_CHARACTER, NOT_A_PROTOCOL, validate_ring_target
@@ -607,6 +616,16 @@ async def sim_start(payload: dict):
     }
 
 
+def _pin(ses: CallSession, e: ProtocolEvent) -> dict:
+    """A live pin. `answered` (when the event can bring out a fact): False while the caller has not given
+    what was asked, so a dodged address does not read as done. Scoring is unchanged: it counts the ask."""
+    pin = {"type": e.type.value, "t_ms": e.t_ms, "rule_id": e.rule_id}
+    facts = [f.id for f in ses.scenario.facts if e.type in f.revealed_by]
+    if facts:
+        pin["answered"] = any(f in ses.state.revealed for f in facts)
+    return pin
+
+
 async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None):
     """One trainee turn: a "turn" frame (events, clock, facts released) at once, then each "say" chunk
     of the caller's reply (filler first), then "done". If the browser drops the stream (the trainee cut
@@ -625,7 +644,7 @@ async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None
             "badge": SIM_BADGE,
             "ended": a.kind == "end",
             "end": {"reason": a.reason, "say": a.say} if a.kind == "end" else None,
-            "events": [{"type": e.type.value, "t_ms": e.t_ms, "rule_id": e.rule_id} for e in ses.events[before:]],
+            "events": [_pin(ses, e) for e in ses.events[before:]],
             "clock": iv.model_dump(),
             "panic": ses.state.panic,
             "compressing": ses.state.compressing,

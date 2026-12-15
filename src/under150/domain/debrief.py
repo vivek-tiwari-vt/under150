@@ -8,6 +8,7 @@ from collections.abc import Callable
 
 from under150.domain.citations import NO_MATCHING_LINE
 from under150.domain.clock import RECOGNITION_SIGNALS, fmt_mmss, seconds
+from under150.domain.detector import detect
 from under150.domain.models import (
     COMPRESSION_TARGET_MS,
     RECOGNITION_TARGET_MS,
@@ -40,7 +41,7 @@ E = EventType
 # rules can miss a step that was said; the trainee can contest it on the report.
 MISSED_SAY = {
     E.ASKED_ADDRESS: "I didn't hear you get the address. Get it first, every call: nobody rolls without it.",
-    E.ASKED_APARTMENT: "I didn't hear you ask for the unit. A street with no door number costs the crew minutes.",
+    E.ASKED_APARTMENT: "I didn't hear you ask for the apartment or unit number. Without it the crew loses minutes finding the door.",
     E.ASKED_CALLBACK: "I didn't hear you get a callback number. If the line drops, you can't get them back.",
     E.ASKED_CONSCIOUS: "I didn't hear you ask if they were awake. That's one of the two questions that find an arrest.",
     E.ASKED_BREATHING_NORMALLY: "I didn't hear you ask if the breathing was normal. Ask for normal: gasping gets a yes to 'breathing'.",
@@ -70,6 +71,28 @@ MISSED_SAY = {
     E.ASKED_INJURIES: "I didn't hear you ask if anyone was hurt.",
     E.ASKED_OTHERS_PRESENT: "I didn't hear you ask who else is there, kids included.",
 }
+# The apartment miss when the caller never gave the street either (s1 dodges the first address ask).
+APARTMENT_NO_STREET = (
+    "You never got the street address, and I didn't hear you ask for the apartment or unit number. "
+    "Ask again until you have both."
+)
+
+
+def _street_given(s: Scenario, events: list[ProtocolEvent]) -> bool:
+    """The caller said the address: enough address asks for a fact it reveals (two for a dodged first ask)."""
+    facts = [f for f in s.facts if EventType.ASKED_ADDRESS in f.revealed_by]
+    asks = sum(e.type is EventType.ASKED_ADDRESS for e in events)
+    return not facts or any(asks >= (2 if f.repeat_needed else 1) for f in facts)
+
+
+def _quote(ev: ProtocolEvent, words: int = 8) -> str:
+    """The words that earned the event: the first comma part, else sentence, the detector hears it in.
+    "Help is coming. I need you to start CPR." quotes “I need you to start CPR”, not the first sentence."""
+    for sent in re.split(r"(?<=[.?!])\s+", ev.utterance.strip()):
+        for part in [*re.split(r",\s*", sent), sent]:
+            if ev.type in {x.type for x in detect(part, ev.t_ms)}:
+                return _q(part, words)
+    return _q(ev.utterance, words)
 
 
 def _q(text: str, words: int = 8) -> str:
@@ -116,6 +139,8 @@ def _time_items(
 ) -> list[FeedbackItem | str | None]:
     out: list[FeedbackItem | str | None] = []
     rec = _first(events, RECOGNITION_SIGNALS) if iv.recognition_ms is not None else None
+    if rec is not None:  # said and inferred in one turn: "You called it" (same moment, so the same time)
+        rec = _first([e for e in events if e.t_ms == rec.t_ms], {EventType.RECOGNIZED_ARREST}) or rec
     last = next(
         (
             e
@@ -143,7 +168,7 @@ def _time_items(
                 card,
                 "clock",
                 kind,
-                f"{source} at {fmt_mmss(rec.t_ms)}: {_q(rec.utterance)}. "
+                f"{source} at {fmt_mmss(rec.t_ms)}: {_quote(rec)}. "
                 + (
                     f"Inside {fmt_mmss(RECOGNITION_TARGET_MS)}, that's the job."
                     if kind == "met"
@@ -168,7 +193,7 @@ def _time_items(
                 card,
                 "clock",
                 kind,
-                f"Required instructions complete at {fmt_mmss(last.t_ms)}: {_q(last.utterance)}. "
+                f"Required instructions complete at {fmt_mmss(last.t_ms)}: {_quote(last)}. "
                 + (
                     f"Under {fmt_mmss(COMPRESSION_TARGET_MS)}, good."
                     if kind == "met"
@@ -313,7 +338,7 @@ def tagged_feedback(
     scenario: Scenario, events: list[ProtocolEvent], intervals: Intervals, card: dict[str, ProtocolLine]
 ) -> list[tuple[FeedbackItem, str | None]]:
     """build_feedback plus the trap each item shows, for the store and trainee memory."""
-    by_message = {MISSED_SAY.get(e): e for e in MISSED_SAY}
+    by_message = {MISSED_SAY.get(e): e for e in MISSED_SAY} | {APARTMENT_NO_STREET: EventType.ASKED_APARTMENT}
     out = []
     for f in build_feedback(scenario, events, intervals, card):
         ev = by_message.get(f.message) if f.kind == "missed" else None
@@ -356,7 +381,10 @@ def _build(
             continue
         if cardiac and e is EventType.RECOGNIZED_ARREST and intervals.recognition_ms is None:
             continue  # already said by the recognition time item
-        items.append(_item(card, e.value, "missed", MISSED_SAY.get(e)))
+        say = MISSED_SAY.get(e)
+        if e is EventType.ASKED_APARTMENT and not _street_given(scenario, events):
+            say = APARTMENT_NO_STREET
+        items.append(_item(card, e.value, "missed", say))
     items += _trap_items(scenario, events, card, set(missed)) if cardiac else _second_ask(scenario, events, card)
     return [i for i in items if i is not None]
 
