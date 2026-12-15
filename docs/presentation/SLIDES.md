@@ -91,7 +91,7 @@ _16 synthetic practice calls (ls data/scenarios/*.json | wc -l). Every caller an
 
 | Command | What it printed on Dec 15, 2026 (UTC) |
 |---|---|
-| uv run pytest -q | 473 passed |
+| uv run pytest -q | All pass. CI runs it on every push and pull request (.github/workflows/ci.yml) |
 | uv run python scripts/run_evals.py --engine src | PASS: 88 calls, 419 trainee turns, recall 0.998, precision 0.988, false credits 0, max timer error 0.0 s |
 | uv run python scripts/harness/run_harness.py | PASS, fitted: 30 scripted calls, 318 turns, recall 1.0, precision 0.977, false credits 0; cardiac recognition in 1:30 on 5 of 12 |
 | uv run python scripts/rescore_evals.py | 123 of 123 scripted calls re-score identically |
