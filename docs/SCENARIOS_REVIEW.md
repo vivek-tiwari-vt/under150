@@ -25,13 +25,12 @@
 | Web QA: no report link on two "s4_panicked_recliner" runs | No such scenario id exists: `/api/sim/start` answers 400, so no call was made. The recliner scenario is `s4_hard_to_calm`; it ends in a report through the API (JSON and streaming) and through `practice.html` in a browser | Not a code bug. `tests/test_sim_api.py` now checks that every listed scenario ends in a report and that an unknown id is refused at start |
 | Web QA: a strong trainee's weakest trap read "address withheld first ask" | Correct. s1's street is `repeat_needed`: the first ask gets a plea, and that script asked for the address once, then the apartment. The caller gave "Apartment 3B" and never the street, so the trap was hit | None |
 | s1 one address ask, st1 one last-known-normal ask | The report page already had the note ("They dodged the address…", "You asked once… took the first answer"); the spoken debrief, which reads out only misses, sounded clean. The review above misread that as a clean debrief | The spoken debrief reads misses, then notes, two at most within 70 words (`voice_debrief`; test in `tests/test_sim_api.py`, red first) |
+| No opening complaint: "What's going on?" got only a plea on every call; st2's downplay was never said; fi1's fire detail came on a second address ask | New event `asked_what_happened` (detector rule `what_happened`, on no card, never scored). Every scenario has a `complaint` fact it releases: "It's my dad, he just collapsed, please", st2 "she's just tired I think, she's acting a little off". fi1's stove detail now answers "what's burning?" | Tests in `tests/test_scenario_lines.py` (red first, including "what's the emergency address?" as a non-ask). 15 eval turns that ask it relabelled, 3 calls added; numbers in DECISIONS D2 |
 
 ## Not fixed (listed for after the freeze)
 
 | Scenario | What a trainer hears | Why it is not fixed here |
 |---|---|---|
-| All | "What's going on?" gets only a plea. No scenario states its chief complaint, so st2's "she's just tired" downplay is never said | Needs a new "asked what happened" event: detector change, seed rows and a spike rerun |
-| fi1 | A second "what's the address?" gets "The kitchen, the stove, it's going up the wall"; "What's burning?" gets nothing | Same missing event: the fire detail rides on the second address ask |
 | ch2 | Back blows ordered while she is still coughing and talking get "I'm hitting her back" and later "It's out" | The obstruction is never reached if nobody re-asks; needs a timed release |
 | dv2 "Is anyone hurt?", od2 "Did he take anything?", st1 "What unit?" | A plea instead of an answer | No fact for it; each is a data addition |
 | Cardiac calls | "Where is he right now?" fires `asked_suspect_location` (a DV event) and releases no position | Detector change, seed row and spike rerun |

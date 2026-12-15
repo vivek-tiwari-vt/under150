@@ -69,3 +69,62 @@ def test_every_caller_can_give_a_callback_number(sid):
     """s2, s3, s4, od2, dv1 and st2 answered "What's your callback number?" with "What do I do? What do I do?"."""
     s = load_scenario(sid)
     assert any(EventType.ASKED_CALLBACK in f.revealed_by for f in s.facts), sid
+
+
+def _asked_what_happened(text: str) -> bool:
+    from under150.domain.detector import detect
+
+    return any(e.type.value == "asked_what_happened" for e in detect(text, 0))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "911, what's going on?",
+        "911, what's your emergency?",
+        "Tell me exactly what happened.",
+        "What happened to him?",
+        "What's the matter, what happened?",
+        "Okay, what's on fire?",
+        "What's burning?",
+        "What's wrong?",
+    ],
+)
+def test_the_opening_complaint_question_is_heard(text):
+    assert _asked_what_happened(text), text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "911, what is the address of your emergency?",
+        "Is he breathing normally?",
+        "Don't tell me what happened yet, what's the address?",
+        "What happens next is the ambulance comes.",
+        "911, what's the emergency address?",
+    ],
+)
+def test_other_lines_are_not_the_opening_complaint(text):
+    assert not _asked_what_happened(text), text
+
+
+@pytest.mark.parametrize("sid", ALL)
+def test_every_caller_says_what_happened_when_asked_first(sid):
+    """'What's going on?' got only a plea on every call: no scenario had an opening complaint."""
+    s = load_scenario(sid)
+    act = CallSession(scenario=s, card=load_card(), state=initial_state(s)).on_prompt("911, what's going on?", 2000)
+    assert act.released_facts, sid
+
+
+def test_the_downplaying_roommate_says_she_is_just_tired():
+    s = load_scenario("st2_says_just_tired")
+    act = CallSession(scenario=s, card=load_card(), state=initial_state(s)).on_prompt("What's going on?", 2000)
+    assert "just tired" in " ".join(act.released_facts)
+
+
+def test_the_kitchen_fire_detail_answers_what_is_burning_not_a_second_address_ask():
+    s = load_scenario("fi1_kitchen_fire_grandfather")
+    sess = CallSession(scenario=s, card=load_card(), state=initial_state(s))
+    sess.on_prompt("What's the address?", 2000)
+    assert not any("stove" in f for f in sess.on_prompt("Say the address again?", 9000).released_facts)
+    assert any("stove" in f for f in sess.on_prompt("What's burning?", 16000).released_facts)

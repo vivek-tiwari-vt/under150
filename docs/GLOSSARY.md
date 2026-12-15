@@ -40,6 +40,8 @@ Use these words in code, copy and docs. One word per idea.
 ## Event names (exact)
 `asked_address`, `asked_apartment`, `asked_callback`, `asked_conscious`, `asked_breathing`, `asked_breathing_normally`, `asked_position`, `recognized_arrest`, `instructed_floor`, `instructed_hands`, `instructed_push`, `instructed_count`, `instructed_continue`.
 
+Opening complaint (every call type, on no card, never scored): `asked_what_happened` ("what's going on?", "tell me what happened") releases the caller's first complaint.
+
 Pack events (not scored yet, D11): `asked_caller_safe`, `asked_safe_to_talk`, `asked_suspect_location`, `asked_weapons`, `asked_injuries`, `asked_others_present`, `instructed_stay_on_line`, `asked_can_speak`, `instructed_back_blows`, `instructed_abdominal_thrusts`, `instructed_alternate`, `asked_last_known_well`, `asked_face`, `asked_arm`, `asked_speech`, `asked_substance`, `instructed_naloxone`, `asked_anyone_inside`, `instructed_get_out`, `instructed_close_doors`, `instructed_stay_out`.
 
 ## Words we never use

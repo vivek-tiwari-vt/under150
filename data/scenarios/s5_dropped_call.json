@@ -16,6 +16,13 @@
   },
   "facts": [
     {
+      "id": "complaint",
+      "text": "My dad, he collapsed, he's on the floor",
+      "revealed_by": [
+        "asked_what_happened"
+      ]
+    },
+    {
       "id": "street",
       "text": "907 Ellery Court",
       "revealed_by": [

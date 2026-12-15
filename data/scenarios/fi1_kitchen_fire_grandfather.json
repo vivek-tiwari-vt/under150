@@ -10,19 +10,18 @@
   },
   "facts": [
     {
+      "id": "what",
+      "text": "The kitchen, the stove, it's going up the wall",
+      "revealed_by": [
+        "asked_what_happened"
+      ]
+    },
+    {
       "id": "street",
       "text": "63 Cobbler's Way",
       "revealed_by": [
         "asked_address"
       ]
-    },
-    {
-      "id": "what",
-      "text": "The kitchen, the stove, it's going up the wall",
-      "revealed_by": [
-        "asked_address"
-      ],
-      "repeat_needed": true
     },
     {
       "id": "callback",

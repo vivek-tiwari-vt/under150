@@ -17,6 +17,13 @@
   },
   "facts": [
     {
+      "id": "complaint",
+      "text": "My husband, something's wrong with him since he got up",
+      "revealed_by": [
+        "asked_what_happened"
+      ]
+    },
+    {
       "id": "street",
       "text": "2716 Oriel Avenue",
       "revealed_by": [

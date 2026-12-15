@@ -17,6 +17,13 @@
   },
   "facts": [
     {
+      "id": "complaint",
+      "text": "My roommate, something's really wrong with him",
+      "revealed_by": [
+        "asked_what_happened"
+      ]
+    },
+    {
       "id": "street",
       "text": "1530 Tamsin Street",
       "revealed_by": [

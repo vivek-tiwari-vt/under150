@@ -17,6 +17,13 @@
   },
   "facts": [
     {
+      "id": "complaint",
+      "text": "My coworker, something went down wrong when he was eating",
+      "revealed_by": [
+        "asked_what_happened"
+      ]
+    },
+    {
       "id": "street",
       "text": "Juniper Diner, 880 Marlowe Street",
       "revealed_by": [

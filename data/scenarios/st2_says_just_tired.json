@@ -17,6 +17,13 @@
   },
   "facts": [
     {
+      "id": "complaint",
+      "text": "My roommate, she's just tired I think, she's acting a little off",
+      "revealed_by": [
+        "asked_what_happened"
+      ]
+    },
+    {
       "id": "street",
       "text": "9 Fenwick Lane",
       "revealed_by": [

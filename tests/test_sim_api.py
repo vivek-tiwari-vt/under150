@@ -37,7 +37,7 @@ async def _turn(c, sid, text, t_ms, **kw):
 async def test_full_call_ends_in_a_report_with_revealed_facts():
     async with _client() as c:
         st = await _start(c)
-        assert st["badge"] == "Simulator, not a phone call" and st["hidden_facts"] == 6 and len(st["session_id"]) == 16
+        assert st["badge"] == "Simulator, not a phone call" and st["hidden_facts"] == 7 and len(st["session_id"]) == 16
         sid = st["session_id"]
         r = (await _turn(c, sid, "911, what is the address of your emergency?", 2000)).json()
         assert [e["type"] for e in r["events"]] == ["asked_address"] and r["caller"] and r["released"] == []

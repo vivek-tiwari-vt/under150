@@ -43,7 +43,7 @@ def main() -> int:
     else:
         name = "hybrid"
     cases = spike_detector.load_cases(Path(a.cases))
-    skipped = echo_skipped = 0
+    skipped = echo_skipped = complaint_labels = 0
     if a.engine == "spike":  # the bench strategies predate the packs and the echo rule: cardiac card, no caller line
         from under150.domain.models import CallType
         from under150.domain.scenario import load_scenario
@@ -52,10 +52,17 @@ def main() -> int:
         skipped, cases = len(cases) - len(kept), kept
         kept = [c for c in cases if not any("caller" in t for t in c["turns"])]
         echo_skipped, cases = len(cases) - len(kept), kept
+        # nor the opening complaint (asked_what_happened, Dec 15): off every card and never scored
+        cases = [{**c, "turns": [dict(t) for t in c["turns"]]} for c in cases]
+        for t in (t for c in cases for t in c["turns"]):
+            complaint_labels += "asked_what_happened" in t["events"]
+            t["events"] = [e for e in t["events"] if e != "asked_what_happened"]
     res = spike_detector.evaluate(name, cases)
     res.pop("false_credit_examples", None)
     res["engine"] = a.engine
     res["calls"], res["pack_calls_skipped"], res["caller_line_calls_skipped"] = len(cases), skipped, echo_skipped
+    if a.engine == "spike":
+        res["complaint_labels_skipped"] = complaint_labels
     print(json.dumps(res, indent=2))
     ok = (
         res["false_credits"] == BAR["false_credits"]

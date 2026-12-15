@@ -10,6 +10,13 @@
   },
   "facts": [
     {
+      "id": "complaint",
+      "text": "He's really angry, I locked myself in the bathroom",
+      "revealed_by": [
+        "asked_what_happened"
+      ]
+    },
+    {
       "id": "street",
       "text": "77 Calder Row",
       "revealed_by": [
