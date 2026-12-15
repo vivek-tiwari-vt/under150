@@ -192,7 +192,8 @@ What these numbers are, and are not:
 - Pack checklists are not scored (DECISIONS D17); their false credits are shown here for the record. The own-card column also counts the unscored lines every card shares (`asked_callback`, `instructed_count`, `instructed_continue`).
 - Recognition and first compression are the report's own times on the cardiac calls (the clock is the script's seconds): "in time" means under 1:30 and 2:30.
 - A set's first run is the blind one; once a rule is fixed against it the set is fitted. First runs are logged in `docs/DECISIONS.md` (D18 for `evals/harness_scripts.jsonl`).
-- Blind pack G (`evals/blind_packs_G.jsonl`, typed, not run through this harness): 20 cardiac calls written by a fresh agent that read only the glossary and the protocol card. Its one run on Dec 15, 2026 FAILED: recall 0.881, 2 false credits, 5 interval mismatches (`docs/EVALS.md`, DECISIONS D32). It stays blind: no rule is fitted to it.
+- Blind pack G (`evals/blind_packs_G.jsonl`, typed, not run through this harness): 20 cardiac calls written by a fresh agent that read only the glossary and the protocol card. Its one run on Dec 15, 2026 FAILED: recall 0.881, 2 false credits, 5 interval mismatches (`docs/EVALS.md`, DECISIONS D32). Seen since: its misses named the categories of the D33 training set, so it is no longer blind.
+- Blind pack H (`evals/blind_packs_H.jsonl`, typed, not run through this harness): 20 cardiac calls by a third fresh agent (glossary and card only), written after the D33 rules. Its one run on Dec 15, 2026 FAILED: recall 0.949, 6 false credits, 1 interval mismatch, timer error 8.0 s. Recorded as is (D33). For comparison, seen pack G after D33: recall 0.974, 0 false credits, 3 interval mismatches.
 - The phone part of #19 (real calls through Twilio speech-to-text) is not run here: `--live --case <id>` places one, once `.env` has the Twilio settings.
 
 False credits (scored and own-card pack), first 12:
