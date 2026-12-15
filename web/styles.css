@@ -25,7 +25,7 @@ img, svg { display: block; max-width: 100%; }
 a { color: var(--text); text-underline-offset: 3px; text-decoration-color: var(--muted); }
 a:hover { text-decoration-color: var(--text); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
-h1[tabindex="-1"]:focus { outline: none; }   /* focus moves to each screen's heading for screen readers */
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }   /* focus moves to each screen's heading for screen readers */
 h1, h2, h3 { font-weight: 600; line-height: 1.15; letter-spacing: -.011em; margin: 0 0 12px; text-wrap: balance; }
 /* 1.25 scale from 16 px: 20, 25, 31.25, 39 */
 h1 { font-size: clamp(1.953rem, 4.6vw, 2.441rem); }
