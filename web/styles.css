@@ -359,6 +359,8 @@ pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .
 
 /* ---------- Trainer view ---------- */
 .gate { display: grid; gap: 8px; max-width: 28rem; padding: 20px; margin-top: 24px; }
+.gate-preview { margin: 32px 0 0; max-width: 56rem; }
+.gate-preview img { display: block; width: 100%; height: auto; margin-top: 8px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .tv-sec { margin-top: 40px; }
 .tv-scroll { overflow-x: auto; }
 .tv-table { width: 100%; border-collapse: collapse; font-size: .94rem; font-variant-numeric: tabular-nums; }
