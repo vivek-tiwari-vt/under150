@@ -178,7 +178,7 @@ const Console = (() => {
         done({ heard_text: interrupted ? text.slice(0, heard).trimEnd() : text, interrupted, spoken: true });
       };
       u.onend = () => finish(u.cut === true);   // Chrome reports cancel() as end, Safari as error
-      u.onerror = () => finish(true);
+      u.onerror = () => finish(u.cut === true);   // speech refused (no voices, no user gesture) is not the trainee cutting in
       speechSynthesis.speak(u);
     });
   }

@@ -44,7 +44,7 @@
         body: JSON.stringify({ access_code: $("code").value }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || r.status);
-      st.textContent = ""; $("gate").hidden = true; render(d);
+      st.textContent = ""; $("gate").hidden = true; $("gate-preview").hidden = true; render(d);
       $("rates-h").focus();   // the button that had focus is gone; land keyboard users on the first table
     } catch (err) { st.textContent = `Can't open the trainer view: ${err.message}.`; st.classList.add("err"); }
   };

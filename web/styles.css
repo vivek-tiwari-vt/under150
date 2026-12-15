@@ -24,6 +24,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var
 img, svg { display: block; max-width: 100%; }
 [hidden] { display: none !important; }   /* .btn and grid rules would otherwise un-hide elements */
 a { color: var(--text); text-underline-offset: 3px; text-decoration-color: var(--muted); }
+.linklike { font: inherit; color: var(--text); background: none; border: 0; padding: 4px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--muted); }
 a:hover { text-decoration-color: var(--text); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }   /* focus moves to each screen's heading for screen readers */
@@ -151,7 +152,7 @@ section.block { padding-block: 64px; border-top: 1px solid var(--line); }
 .sample .row:first-of-type { border-top: 0; }
 .sample .ok { color: var(--green); } .sample .over { color: var(--red); }
 .sample .cite { display: block; color: var(--muted); margin-top: 6px; }
-pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin: 0 0 16px; }
+pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .82rem/1.6 var(--mono); margin: 0 0 16px; }   /* wrap: a clipped example row looks broken */
 .ringme form { padding: 24px; display: grid; gap: 16px; }
 .safety { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin: 0; }
 .safety dt { font-weight: 600; margin-bottom: 4px; }
@@ -319,6 +320,7 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
   .steps { grid-template-columns: 1fr; gap: 20px; }
   .safety { grid-template-columns: 1fr 1fr; }
   .console { grid-template-columns: 1fr; }
+  .console [aria-labelledby="caller-h"] { order: 1; }   /* one column: the clock pins come right after the transcript */
   .topbar nav { gap: 16px; }
   section.block { padding-block: 48px; }
   .hero { padding-block: 32px 48px; }
@@ -358,6 +360,8 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
 
 /* ---------- Trainer view ---------- */
 .gate { display: grid; gap: 8px; max-width: 28rem; padding: 20px; margin-top: 24px; }
+.gate-preview { margin: 32px 0 0; max-width: 56rem; }
+.gate-preview img { display: block; width: 100%; height: auto; margin-top: 8px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .tv-sec { margin-top: 40px; }
 .tv-scroll { overflow-x: auto; }
 .tv-table { width: 100%; border-collapse: collapse; font-size: .94rem; font-variant-numeric: tabular-nums; }

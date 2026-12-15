@@ -36,6 +36,11 @@
     return body.map((r) => ({ line_id: (r[id] || "").trim(), text: (r[tx] || "").trim() })).filter((l) => l.line_id);
   }
 
+  $("use-example").addEventListener("click", async () => {
+    try { $("card-csv").value = await (await fetch("/example-card.csv")).text(); } catch { return; }
+    if (!$("card-name").value) $("card-name").value = "Example card (fictional)";
+    $("card-csv").focus();
+  });
   $("card-file").addEventListener("change", async (e) => {
     const f = e.target.files[0]; if (!f) return;
     $("card-csv").value = await f.text();

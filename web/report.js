@@ -133,7 +133,7 @@ const Report = (() => {
 
   async function boot() {
     callId = new URLSearchParams(location.search).get("id");
-    if (!callId) return state('No call picked. Your debrief shows up here after a <a href="/practice.html">practice call</a>.');
+    if (!callId) return state('No call picked. Your debrief shows up here after a <a href="/practice.html">practice call</a>, or read the <a href="/report.html?id=sample">sample report</a>.');
     state("Loading your report…");
     let d;
     sample = callId === "sample";   // shortcut: a saved copy of one /api/report response; regenerate it if the report shape changes
