@@ -321,6 +321,23 @@ TRAP_LINE_TRAPS = {
 }
 
 
+# Why this call (US10): said only when the weakest-trap pick chose the scenario. Keys are every trap the
+# memory can return (MISSED_TRAP, TRAP_LINE_TRAPS); a test holds them together.
+TRAP_PICKED = {
+    "agonal_breathing": "This call tested gasping that sounds like breathing, your most missed trap lately.",
+    "breathing_yes_but_agonal": "This call tested a caller who says he's breathing when it's gasping, "
+    "your most missed trap lately.",
+    "unsure_breathing": "This call tested a caller who isn't sure he's breathing, your most missed trap lately.",
+    "missing_apartment": "This call tested the missing apartment number, your most missed trap lately.",
+    "patient_on_bed": "This call tested a patient left on the bed, your most missed trap lately.",
+    "address_withheld_first_ask": "This call tested the address dodged on the first ask, your most missed trap lately.",
+}
+
+
+def picked_line(trap: str) -> str:
+    return TRAP_PICKED.get(trap, f"This call tested the trap {trap.replace('_', ' ')}, your most missed lately.")
+
+
 def trap_of(scenario: Scenario, item: FeedbackItem, missed_event: EventType | None = None) -> str | None:
     """Which of the scenario's traps a feedback item shows the trainee fell for, if any."""
     names = (
@@ -414,11 +431,13 @@ def _against(ms: int, line_ms: int) -> str:
     return f"right on {line}" if gap == 0 else f"{seconds(abs(gap))} {'past' if gap > 0 else 'inside'} {line}"
 
 
-def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: bool = True, uncited: int = 0) -> str:
+def voice_debrief(
+    intervals: Intervals, feedback: list[FeedbackItem], timed: bool = True, uncited: int = 0, picked: str | None = None
+) -> str:
     """Short spoken scorecard read in the neutral system voice after the scenario ends.
     Two times, at most two misses or notes (misses first), then NOT_A_PROTOCOL. Under 25 seconds spoken (under
     70 words). A note counts: "they dodged the address and you let it go" is as serious as a miss."""
-    parts = [END_CUE.strip()]
+    parts = [END_CUE.strip(), *([picked_line(picked)] if picked else [])]
     if timed:
         rec, comp = intervals.recognition_ms, intervals.first_compression_ms
         parts.append(

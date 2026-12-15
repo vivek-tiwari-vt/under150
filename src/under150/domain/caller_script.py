@@ -97,6 +97,11 @@ def _pick(rng: Random, pool: list[str], avoid: str) -> str:
     return rng.choice(fresh or pool)
 
 
+# A known trainee calling back (US10): her first line knows the voice and nothing else. No fact, no detail of
+# an earlier call: the scenario is new each time.
+REPEAT_OPENERS = ("You again? Okay, okay.", "Oh, it's you again. Okay.", "You again. Okay, I'm here.")
+
+
 def filler(panic: int, rng: Random) -> str:
     """Spoken at once while the real line is generated (DECISIONS D3)."""
     return rng.choice(_FILLER[panic])

@@ -243,7 +243,13 @@ def close_call(
     repo.finish_call(conn, call_id, iv, end_reason)
     if drill is not None:
         return " ".join([*(f.message for f, _ in tagged), *missing, NOT_A_PROTOCOL])
-    return voice_debrief(iv, [f for f, _ in tagged], timed=s.call_type is CallType.CARDIAC_ARREST, uncited=len(missing))
+    return voice_debrief(
+        iv,
+        [f for f, _ in tagged],
+        timed=s.call_type is CallType.CARDIAC_ARREST,
+        uncited=len(missing),
+        picked=repo.get_pick(conn, call_id),
+    )
 
 
 async def _signed_form(request: Request, settings: config.Settings) -> dict[str, str] | None:
@@ -315,13 +321,15 @@ async def twiml_voice(request: Request) -> Response:
     tid = trainee_id(settings.server_salt, phone) if settings.server_salt and phone else None
     conn = db()
     # Ring me names one in its URL; a browser call in its device.connect params (sent as POST fields).
-    scenario_id = _phone_id(request.query_params.get("scenario") or form.get("scenario_id"), kind)
+    scenario_id, weakest = _phone_id(request.query_params.get("scenario") or form.get("scenario_id"), kind), None
     if scenario_id is None:
         rotation = _phone_rotation(settings)
         weakest = repo.weakest_cue(conn, tid) if tid else None
         traps = {sid: load_scenario(sid).traps for sid in rotation} if weakest else None
         scenario_id = pick_scenario(next(_rotation), rotation, weakest_trap=weakest, traps_by_scenario=traps)
-    repo.create_call(conn, scenario_id, kind, tid, form.get("CallSid") or None)
+    call_id = repo.create_call(conn, scenario_id, kind, tid, form.get("CallSid") or None)
+    if weakest and weakest in load_scenario(scenario_id).traps:  # the pick narrowed to scenarios with this trap
+        repo.save_pick(conn, call_id, weakest)
     params = {"scenario_id": scenario_id, "call_kind": kind}
     base = settings.public_base_url.rstrip("/")
     try:
@@ -386,8 +394,10 @@ async def relay(ws: WebSocket) -> None:
         conn = db()
         row = repo.call_by_sid(conn, setup.callSid) if setup.callSid else None
         param = setup.customParameters.get("scenario_id", "")
+        repeat = False
         if row is not None:
             call_id, scenario_id = row["id"], row["scenario_id"]
+            repeat = bool(row["trainee_id"]) and repo.called_before(conn, row["trainee_id"], call_id)
         else:  # no /twiml/voice row (a test call, a restart): store it now
             scenario_id = param if param in PHONE_IDS else DEFAULT_ROTATION[0]
             kind = setup.customParameters.get("call_kind", "dial_in")
@@ -396,7 +406,11 @@ async def relay(ws: WebSocket) -> None:
             )
         s = load_scenario(scenario_id)
         return CallSession(
-            scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s), seed=call_id
+            scenario=s,
+            card=load_card(card_path(s.call_type.value)),
+            state=initial_state(s),
+            seed=call_id,
+            repeat_caller=repeat,
         )
 
     def finish(ses: CallSession) -> None:
