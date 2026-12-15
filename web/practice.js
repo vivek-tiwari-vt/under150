@@ -13,7 +13,8 @@
  *   Console.addLine({speaker, text, t_ms, heard_text}) -> the line element (replaceWith it to update a line)
  *                                speaker: "caller" | "trainee" | "system". For an interrupted caller
  *                                line pass heard_text: the unheard rest of text shows struck through.
- *   Console.addEvent({type, t_ms, rule_id})   Pins a chip on the clock track: green before the line, amber after.
+ *   Console.addEvent({type, t_ms, rule_id, answered?})   Pins a chip on the clock track: green before the line, amber after,
+ *                                            grey "not given yet" when answered is false.
  *                                Compression events are measured against 150 s, all others against 90 s.
  *   Console.setPanic(n)          0..3 (Scenario.caller.start_panic scale).
  *   Console.setSpeaking(bool)    Animates the caller waveform.
@@ -141,14 +142,22 @@ const Console = (() => {
       if (ok || H >= 3000) return;
     }
   }
-  function addEvent({ type, t_ms, rule_id }) {
+  // answered === false: the caller dodged what was asked (s1's first address ask). Not green, and the words say it.
+  function paint(chip, pending) {
+    const { t, type, rule } = chip.dataset, late = +t >= U150.limitFor(type, Console.scenario?.call_type);
+    const label = `${U150.fmt(+t)} ${type.replace(/_/g, " ")}${pending ? ", not given yet" : ""}`;
+    chip.className = `evt ${pending ? "pending" : late ? "late" : "ok"}`;
+    chip.textContent = label;
+    chip.title = label + (rule ? ` (rule ${rule})` : "");
+    if (!pending) chip.insertAdjacentHTML("beforeend", `<span class="visually-hidden">, ${late ? "late" : "in time"}</span>`);   // the ✓ ! marks are CSS only; pending says it in words
+  }
+  function addEvent({ type, t_ms, rule_id, answered }) {
     $("ev-empty")?.remove();
+    // A later ask that gets the answer settles the earlier dodged ones of the same kind.
+    if (answered === true) $("track").querySelectorAll(".evt.pending").forEach((c) => c.dataset.type === type && paint(c, false));
     const chip = document.createElement("span");
-    chip.className = `evt ${t_ms < U150.limitFor(type, Console.scenario?.call_type) ? "ok" : "late"}`;
-    chip.dataset.t = t_ms;
-    chip.textContent = `${U150.fmt(t_ms)} ${type.replace(/_/g, " ")}`;
-    chip.title = chip.textContent + (rule_id ? ` (rule ${rule_id})` : "");
-    chip.insertAdjacentHTML("beforeend", `<span class="visually-hidden">, ${chip.classList.contains("ok") ? "in time" : "late"}</span>`);   // the ✓ and ! marks are CSS only
+    Object.assign(chip.dataset, { t: t_ms, type, rule: rule_id || "" });
+    paint(chip, answered === false);
     $("track").append(chip);
     layoutChips(); mini();
   }
@@ -164,8 +173,9 @@ const Console = (() => {
   function mini() {
     const pin = $("track").querySelector(".evt:last-of-type"), left = $("locked").querySelectorAll("li:not(.open):not(.none)").length;
     $("mini-caller").textContent = `${speaking ? `${Console.scenario?.caller.name || "Caller"} is talking` : "Caller is quiet"}, ${$("panic-label").textContent.toLowerCase()}.`;
-    $("mini-pin").textContent = pin ? `Last pin: ${pin.firstChild.textContent}${pin.classList.contains("ok") ? "" : " (late)"}.` : "No pins yet.";
-    $("mini-facts").textContent = `Facts hidden: ${left}.`;
+    $("mini-pin").textContent = pin ? `Last pin: ${pin.firstChild.textContent}${pin.classList.contains("late") ? " (late)" : ""}.` : "No pins yet.";
+    const open = [...new Set([...$("track").querySelectorAll(".evt.pending")].map((c) => c.dataset.type.replace(/^asked_/, "").replace(/_/g, " ")))];
+    $("mini-facts").textContent = `${open.length ? `Asked, not given yet: ${open.join(", ")}. ` : ""}Facts hidden: ${left}.`;
   }
   function setSpeaking(on) {
     speaking = !!on;
