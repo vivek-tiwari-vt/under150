@@ -31,7 +31,8 @@
       if (!r.ok) { go.disabled = false; return say(body.error || "The browser call isn't switched on for this server yet.", "err"); }
       await loadSdk().catch(() => { throw "sdk"; });
       device = new Twilio.Device(body.token, { closeProtection: true });
-      call = await device.connect();
+      const s = typeof Console !== "undefined" ? Console.scenario : null;   // the scenario picked on this page
+      call = await device.connect(s && U150.phoneOk(s) ? { params: { scenario_id: s.id } } : {});
       starred = false; hang.textContent = "End call *";
       say("Connecting. You'll hear the disclaimer first.", "ok");
       hang.hidden = false;

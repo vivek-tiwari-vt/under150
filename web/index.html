@@ -164,6 +164,11 @@ L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,You
             <label for="ring-code">Access code</label>
             <input id="ring-code" name="access_code" autocomplete="off" required>
           </div>
+          <div>
+            <label for="ring-scn">Scenario</label>
+            <select id="ring-scn" name="scenario_id"><option value="">Let the line pick</option></select>
+            <p class="dim small" id="ring-sim" hidden></p>
+          </div>
           <button class="btn primary" type="submit">Ring my phone</button>
           <p class="status" id="ring-status" role="status" aria-live="polite"></p>
         </form>
