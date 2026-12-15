@@ -4,7 +4,8 @@ against each turn's labels with the run_evals definitions. Writes the metrics ta
 
     uv run python scripts/harness/run_harness.py                       # evals/harness_scripts.jsonl -> docs/HARNESS.md
     uv run python scripts/harness/run_harness.py --cases evals/seed_cases.jsonl --out /tmp/t.md
-    uv run python scripts/harness/run_harness.py --live                # real phone calls: needs Twilio, not built
+    uv run python scripts/harness/run_harness.py --live --dry-run      # one real call: the plan, no network (live.py)
+    uv run python scripts/harness/run_harness.py --live --case s1-good # one real call through Twilio, scored
 
 What the numbers are: events come from the session code the browser call runs, and the caller lines
 the echo rule sees are the simulator's own replies (fixed fallback lines, no LLM). The phone socket
@@ -30,9 +31,6 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts" / "bench")]
 
 BAR = "scored false credits 0, pack false credits 0, recall >= 0.95, interval mismatches 0, timer error <= 2 s"
-LIVE_MSG = ("--live places real calls from a second Twilio number with bot_twiml.py and needs TWILIO_ACCOUNT_SID, "
-            "TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER, a second number and a public URL. Not built: no Twilio keys yet. "
-            "Offline run: drop --live.")
 
 
 async def run_case(client, case: dict, n: int) -> dict:
@@ -156,7 +154,7 @@ What these numbers are, and are not:
 - Pack checklists are not scored (DECISIONS D17); their false credits are shown here for the record. The own-card column also counts the unscored lines every card shares (`asked_callback`, `instructed_count`, `instructed_continue`).
 - Recognition and first compression are the report's own times on the cardiac calls (the clock is the script's seconds): "in time" means under 1:30 and 2:30.
 - A set's first run is the blind one; once a rule is fixed against it the set is fitted. First runs are logged in `docs/DECISIONS.md` (D18 for `evals/harness_scripts.jsonl`).
-- The phone part of #19 (30 real calls through Twilio speech-to-text, `evals/harness_calls.jsonl`) is not run: `--live` needs Twilio credentials.
+- The phone part of #19 (real calls through Twilio speech-to-text) is not run here: `--live --case <id>` places one, once `.env` has the Twilio settings.
 
 False credits (scored and own-card pack), first 12:
 {ex}
@@ -178,15 +176,44 @@ async def run_all(cases: list[dict]) -> list[dict]:
     return out
 
 
+def live_main(case_id: str, dry_run: bool) -> int:
+    """Exit 0: the call passed the bar. 1: it ran and failed, or could not finish. 2: settings missing or bad case."""
+    sys.path.insert(0, str(ROOT / "scripts" / "harness"))
+    import live
+    from bot_twiml import bot_twiml
+    cases = {c["id"]: c for c in map(json.loads, (ROOT / "evals" / "seed_cases.jsonl").read_text().splitlines()) if c}
+    if case_id not in cases:
+        print(f"no case {case_id} in evals/seed_cases.jsonl")
+        return 2
+    case, env = cases[case_id], live.env_from_dotenv(ROOT)
+    twiml = bot_twiml(case)
+    print(live.plan(case, len(twiml), env))
+    if dry_run:
+        return 0
+    if gone := live.missing(env):
+        print(f"Not placing a call: {', '.join(gone)} missing. Set them in .env (names in .env.example), or add --dry-run.")
+        return 2
+    try:
+        got = asyncio.run(live.run_live(case, twiml, env))
+    except (RuntimeError, ValueError) as e:
+        print(f"FAIL: {e}")
+        return 1
+    m = live.score_live(case, got["report"])
+    print(json.dumps({"line_call_suffix": got["line_call"][-4:], "report_id": got["report"]["call_id"], **m}, indent=2))
+    print(f"Bar ({BAR}, no unsafe caller line): {'PASS' if m['pass'] else 'FAIL'}")
+    return 0 if m["pass"] else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cases", default="evals/harness_scripts.jsonl")
     ap.add_argument("--out", default="docs/HARNESS.md")
-    ap.add_argument("--live", action="store_true")
+    ap.add_argument("--live", action="store_true", help="one real call through Twilio (scripts/harness/live.py)")
+    ap.add_argument("--case", default="s1-good", help="--live: the evals/seed_cases.jsonl case the bot speaks")
+    ap.add_argument("--dry-run", action="store_true", help="--live: print the plan and the missing settings, place nothing")
     a = ap.parse_args()
     if a.live:
-        print(LIVE_MSG)
-        return 2
+        return live_main(a.case, a.dry_run)
     tmp = tempfile.mkdtemp(prefix="u150-harness-")
     os.environ.update(DATABASE_PATH=f"{tmp}/harness.db", LLM_API_KEY="", LLM_BASE_URL="", CALLER_MODEL_ID="")  # before any config.load()
     cases = [json.loads(line) for line in (ROOT / a.cases).read_text().splitlines() if line.strip()]
