@@ -49,8 +49,8 @@ Counted from the moment you answer. Gray is normal; color only ever marks a line
 
 ## 5. Every right question pins to the clock (screen)
 
-![Mid-call at 0:13. She dodged the address, so its pin is gray: asked, not given yet.](screens/console-gray-pin.png)
-![In the recorded call, a later ask gets the address and the same pin turns green.](screens/clock-green-pin.png)
+![Mid-call at 0:13. She dodged the address, so its pin is gray: asked, not given yet.](screens/console-gray-pin.jpg)
+![In the recorded call, a later ask gets the address and the same pin turns green.](screens/clock-green-pin.jpg)
 
 > Speaker notes: Alt text, left: the practice console mid-call, transcript on the left (the caller answers the address question with 'Please, you have to hurry'), the clock on the right with a gray dashed pin '0:01 asked address, not given yet' and green pins for conscious at 0:05 and breathing at 0:09. Right: the clock from the recorded call, the 0:03 address pin now green after a second ask at 0:16. Both are synthetic simulator calls (docs/media/console.webp and frame 50 of docs/media/practice-call.webp); screens.py cuts them.
 
@@ -72,14 +72,14 @@ Counted from the moment you answer. Gray is normal; color only ever marks a line
 
 ## 7. How a call is scored (screen)
 
-![From the landing page. The dashed step is the only one a language model runs, and nothing it writes can earn a point.](screens/scoring-flow.png)
+![From the landing page. The dashed step is the only one a language model runs, and nothing it writes can earn a point.](screens/scoring-flow.jpg)
 
 > Speaker notes: Alt text: five boxes left to right. Twilio: you talk. Fixed rules: your words are scored (rule detector, clock, hidden-facts state machine). Language model, dashed: the caller answers from the facts released so far. Fixed rules: safety guards check every caller line. Fixed rules: your report cites a card line and the second. Captured from web/index.html on a local server.
 
 ## 8. The report shows the time and the card line behind it (screen)
 
-![Opens with a result line, then both times on the call clock.](screens/report-result.png)
-![Each note quotes the card line it is checked against and what you said, at the second you said it.](screens/report-cited-line.png)
+![Opens with a result line, then both times on the call clock.](screens/report-result.jpg)
+![Each note quotes the card line it is checked against and what you said, at the second you said it.](screens/report-cited-line.jpg)
 
 > Speaker notes: Alt text, left: the report for the synthetic s1 call: 'Both practice lines met. Recognition at 0:17, inside 1:30; all required instructions at 0:24, inside 2:30. Still to tighten: 1 missed card line', then the two times with 1:13 and 2:06 to spare. Right: a debrief note, 'Good. You called it at 0:17', quoting protocol line L12 and the trainee's words. From docs/media/report.webp and report-citations.webp.
 
