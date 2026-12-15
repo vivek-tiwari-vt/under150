@@ -5,8 +5,7 @@
   const out = document.getElementById("readout"), fill = document.getElementById("fill"), dot = document.getElementById("dot");
   const FULL = 180, END = 150, SWEEP_MS = 6000;
   const set = (s) => {
-    const at = `${(s / FULL) * 100}%`;
-    fill.style.setProperty("--at", at); dot.style.setProperty("--at", at);
+    fill.style.setProperty("--k", s / FULL); dot.style.setProperty("--k", s / FULL);
     out.textContent = U150.fmt(s * 1000);
     out.classList.toggle("past90", s >= 90 && s < 150);
     out.classList.toggle("past150", s >= 150);
