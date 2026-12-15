@@ -110,11 +110,12 @@
 
         <div class="panel col mid">
           <h2>Transcript</h2>
-          <!-- Phones only: the caller and clock panels sit below the transcript, so their latest state is mirrored here. -->
-          <p class="mini" id="mini" aria-hidden="true"><span id="mini-caller">Caller is quiet.</span> <span id="mini-pin">No pins yet.</span> <span id="mini-facts"></span></p>
           <div class="transcript" id="transcript" role="log" aria-live="polite" aria-label="Call transcript">
             <p class="line system" id="tx-empty">Pick up and start talking. Everything you and the caller say shows here.</p>
           </div>
+          <!-- Phones only: the caller and clock panels sit below the transcript, so their latest state is mirrored
+               right above the input, which focus keeps on screen. -->
+          <p class="mini" id="mini" aria-hidden="true"><span id="mini-caller">Caller is quiet.</span> <span id="mini-pin">No pins yet.</span> <span id="mini-facts"></span></p>
           <form class="talk" id="talk">
             <button type="button" class="btn mic" id="mic" aria-pressed="false" title="Hold to talk (or hold Space)">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>
