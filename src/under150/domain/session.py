@@ -27,6 +27,8 @@ from under150.domain.scenario import CLEAR_COMMANDS, moved, step, unrevealed_tex
 
 # A hedged command does not calm a panicked caller (STT keeps fillers like "um").
 HEDGES = re.compile(r"\b(maybe|i think|i guess|kind of|sort of|try to|if you can|perhaps|um+|uh+)\b", re.I)
+# Dropped-call curveball: the trainee says they are calling the caller back (the simulator has no dial pad).
+CALL_BACK = re.compile(r"\b(call|calling|ring|ringing|dial|dialing|dialling)\b.{0,20}\bback\b|\bcall(ing)? (the|that|your) (number|cell|phone)\b", re.I)
 FALLBACK_LINES = ["I don't know, I don't know, please!", "Please, just tell me what to do!", "What? Say that again!"]
 
 
@@ -39,6 +41,7 @@ def curveball_lines(s: Scenario) -> dict[str, str]:
     if cb.kind == "dropped_call":
         return {"dead_line": "The line is silent. The call has dropped.",
                 "reconnect_called_back": "Hello? Hello! It cut off, I'm here, I'm still here!",
+                "no_number": "You have no callback number for this caller, so you can't call back. The line stays dead.",
                 "reconnect_redial": "Hello? It's me again, it cut off! Are you there?"}
     return {"handover": f"Hello? This is {cb.bystander.name}, her {cb.bystander.relation}. "
                         "She can't talk right now, she gave me the phone."}
@@ -101,8 +104,8 @@ class CallSession:
         if over := self.tick(t_ms):
             return over
         lines, opener = curveball_lines(self.scenario), None
-        if dead := self._dead_line(t_ms):
-            if dead == "dead_line":   # talking to a dead line: nobody hears it, nothing is scored
+        if dead := self._dead_line(text, t_ms):
+            if dead in ("dead_line", "no_number"):   # talking to a dead line: nobody hears it, nothing is scored
                 return Action(kind="speak", say=lines[dead], system=True, panic=self.state.panic)
             opener = lines[dead]      # the line is back: this turn is heard, after the caller's hello
         speaker = self.state.speaker
@@ -115,9 +118,10 @@ class CallSession:
         return Action(kind="speak", released_facts=[f.text for f in released], panic=self.state.panic, opener=opener,
                       compressing=self.state.compressing, commanded=any(e.type in CLEAR_COMMANDS for e in found))
 
-    def _dead_line(self, t_ms: int) -> str | None:
+    def _dead_line(self, text: str, t_ms: int) -> str | None:
         """Dropped-call curveball: the turn after `after_fact` is out, the line drops. It stays dead until the
-        callback number is known (the call-taker calls back, next turn) or the caller redials `redial_ms` later."""
+        trainee calls back with the callback number they took, or the caller redials `redial_ms` after the drop.
+        Calling back without the number gets the fixed no_number line."""
         cb, st = self.scenario.curveball, self.state
         if cb is None or cb.kind != "dropped_call" or st.line_back:
             return None
@@ -126,12 +130,13 @@ class CallSession:
                 return None
             self.state = st.model_copy(update={"dropped_at": t_ms})
             return "dead_line"
-        if "callback" in st.revealed:
+        calling = bool(CALL_BACK.search(text))
+        if calling and "callback" in st.revealed:
             back = "reconnect_called_back"
         elif t_ms - st.dropped_at >= cb.redial_ms:
             back = "reconnect_redial"
         else:
-            return "dead_line"
+            return "no_number" if calling else "dead_line"
         self.state = st.model_copy(update={"line_back": True})
         return back
 

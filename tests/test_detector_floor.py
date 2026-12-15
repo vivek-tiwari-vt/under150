@@ -15,3 +15,14 @@ def test_long_floor_instruction_counts(text):
                                   "Is he off the bed, on the floor already?"])
 def test_a_question_about_the_floor_is_not_an_instruction(text):
     assert E.INSTRUCTED_FLOOR not in {e.type for e in detect(text, 1000)}
+
+
+@pytest.mark.parametrize("text", ["Spray it in one nostril.", "Put the nozzle in his other nostril and press the plunger."])
+def test_how_to_give_naloxone_is_the_naloxone_instruction_not_a_substance_question(text):
+    found = {e.type for e in detect(text, 1000)}
+    assert E.INSTRUCTED_NALOXONE in found and E.ASKED_SUBSTANCE not in found
+
+
+def test_a_question_about_the_nose_is_neither():
+    found = {e.type for e in detect("Did he spray anything up his nose before this?", 1000)}
+    assert not found & {E.INSTRUCTED_NALOXONE, E.ASKED_SUBSTANCE}

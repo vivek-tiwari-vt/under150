@@ -13,7 +13,7 @@ Judges may only see the video, so open on the call itself: the clock running and
 | 0:22 to 0:35 | Back to the start of the same call. Red banner: "Training line. Not 911." | The disclaimer. Trainee: "911, what is the address of your emergency?" Teresa panics and doesn't answer. |
 | 0:35 to 1:05 | The live call, clock running. Released facts appear in the side panel as Teresa gives them up. | Trainee asks the address twice, the unit, a callback number, "Is he awake?", "Is he breathing normally?" Teresa: "He's making this snoring, gasping sound." |
 | 1:05 to 1:25 | **Moment 1:** the trainee says it. The recognition chip lands above the 1:30 line. | "That's not normal breathing. This is cardiac arrest." Then "Pull him off the bed onto the floor", "Heel of your hand in the center of his chest", "Push hard and fast, count out loud with me." Teresa starts counting. |
-| 1:25 to 1:40 | The End button. The spoken debrief text. | "Scenario over. Recognition at (the clock's time), practice target 1:30. Required instructions complete at (time), practice target 2:30. ... Not a certified protocol." |
+| 1:25 to 1:40 | The End button. The end message. | "You hung up at (the clock's time). You recognized the arrest at (time), (N) seconds inside the 1:30 practice line. All the instructions were in by (time), ... Not a certified protocol." On the phone the same lines follow "Scenario over." |
 | 1:40 to 1:55 | **Moment 2:** the report page. The timeline ticks land in call order; a feedback card with its protocol line and the trainee's own words; one "I disagree" opened. | Narrator: "Code scores the call, not the model. Every note cites a card line and the moment you said it." |
 | 1:55 to 2:10 | **Moment 3, Drill the miss:** a second, slower take's report, "Retry this moment". The drill opens on the caller's gasping line; the trainee calls the arrest; the before and after panel. | Narrator: "Missed it? Retry just that moment, on the same engine and the same clock." The before and after times are whatever the two takes produce. |
 | 2:10 to 2:22 | The number tables below, 3 s each: run_evals, the harness, the re-score audit. | Narrator: "The language model only writes the caller's lines. Rules find the steps, a clock times them, and every stored call re-scores the same." |
@@ -23,13 +23,13 @@ Drill rehearsal: a late take is seed case `s1-slow` (recognition at 1:52). In a 
 
 Cuts if long: drop Moment 3 to its before and after panel; drop 0:10 to 0:22 to one caption over the call; shorten 0:35 to 1:05 to the breathing question and answer.
 
-## Numbers (run before recording; paste the output, not these lines, if they differ; checked Dec 15, 2026 UTC)
+## Numbers (run before recording; paste the output, not these lines, if they differ; checked Dec 15, 2026 UTC, after the round-6 fixes)
 
 | Shown at | Command | Output on Dec 14, 2026 |
 |---|---|---|
-| 2:10 | `uv run python scripts/run_evals.py --engine src` | **PASS**: 67 calls, 372 trainee turns, recall 0.997, precision 0.997, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
+| 2:10 | `uv run python scripts/run_evals.py --engine src` | **PASS**: 68 calls, 377 trainee turns, recall 0.997, precision 0.997, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
 | 2:13 | `uv run python scripts/harness/run_harness.py` (writes `docs/HARNESS.md`) | **PASS**, fitted (first blind run FAILED, D18): 30 scripted calls, 318 turns through the simulator engine, recall 1.0, precision 0.996, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s; cardiac recognition in 1:30 on 5 of 12 (good 4 of 4, slow 1 of 4, missed 0 of 4); median engine turn 0.5 ms |
-| 2:16 | `uv run python scripts/rescore_evals.py` | 101 of 101 scripted calls re-score identically (events, rule ids, clock) |
+| 2:16 | `uv run python scripts/rescore_evals.py` | 103 of 103 scripted calls re-score identically (events, rule ids, clock) |
 | 1:25 | `uv run pytest -q tests/test_harness.py` | 0:38 and 1:04 for `s1-good` through the simulator engine |
 
 Say out loud, or caption, what the harness numbers are: typed scripts through the simulator engine, not real phone calls. Do not call them "real calls" until the phone part of #19 has run.

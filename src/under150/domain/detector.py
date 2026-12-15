@@ -69,7 +69,8 @@ P = {
                             r"|\b(took|taken|using) (any )?(anything|something|drugs?|pills?)\b|^take anything\b"),  # not "does he take anything for his heart"
     "naloxone_q": re.compile(r"\b(naloxone|narcan)\b"),
     "naloxone": re.compile(r"\b(use|give|get|grab|spray|bring)\b.{0,30}\b(naloxone|narcan|the kit|nasal spray)\b"
-                           r"|\b(use|spray) it\b.{0,25}\b(package|directed|directions|instructions)\b|\bdo what the package says\b"),
+                           r"|\b(use|spray) it\b.{0,25}\b(package|directed|directions|instructions)\b|\bdo what the package says\b"
+                           r"|\b(spray|put|insert|push)\b.{0,30}\b(in|into|up) (one|each|the other|his|her|their|his other|her other|their other) nostril\b"),
     # structure fire, FI3-FI7
     "inside": re.compile(r"\b(anyone|anybody|someone|somebody|people|everyone|everybody)\b.{0,20}\b(inside|in there|in the (house|building)|still in|left in|upstairs)\b"
                          r"|\bis (everyone|everybody) out\b|\bwho (else )?is (still )?(inside|in there)\b"),
