@@ -40,6 +40,12 @@ Use these words in code, copy and docs. One word per idea.
 ## Event names (exact)
 `asked_address`, `asked_apartment`, `asked_callback`, `asked_conscious`, `asked_breathing`, `asked_breathing_normally`, `asked_position`, `recognized_arrest`, `instructed_floor`, `instructed_hands`, `instructed_push`, `instructed_count`, `instructed_continue`.
 
+Breathing questions (D34, card L4 "Ask for normal breathing, not just breathing"): an open question about how the patient breathes is `asked_breathing_normally`: "how is he breathing?", "what does his breathing sound like?", "describe the breathing", "is she still snoring?", "is he still gasping?". A bare yes/no "is he breathing?" is `asked_breathing` only.
+
+Recognition must commit (D34): "this is cardiac arrest", "he's not breathing normally, we start CPR now", "I think his heart has stopped" are `recognized_arrest`. A hedge earns nothing: "might be cardiac arrest", "could be", "maybe it's his heart", "I'm not sure", "I think it's an arrest but I'm not sure".
+
+Floor (D34): "let's get him on the floor", "get him down on the floor" are `instructed_floor`. A first-person plan ("let me get him on the floor first", "I'll have you move him in a second") or a negated or deferred line is not: when it is unclear whether the caller was told to act now, it earns nothing.
+
 "Keep pushing" (and "keep pumping", "don't stop pushing") is `instructed_continue`, never `instructed_push`: the push needs "hard", "fast" or "down" in the line (D33).
 
 Opening complaint (every call type, on no card, never scored): `asked_what_happened` ("what's going on?", "tell me what happened") releases the caller's first complaint.
