@@ -53,6 +53,9 @@
       try { body = await r.json(); } catch { /* non-JSON error page */ }
     } catch { btn.disabled = false; return say("up-status", "The server didn't answer. Check your connection and try again.", "err"); }
     btn.disabled = false;
+    // The server's parse error names model internals; a trainer needs the columns instead.
+    if (r.status === 400 && /^not a protocol card/.test(body.error || "")) return say("up-status",
+      "We couldn't read that as a card. The first row must be the headings line_id,step,text,event,source, and each line_id looks like L1 or CH2.", "err");
     if (!r.ok) return say("up-status", body.error ? `${body.error[0].toUpperCase()}${body.error.slice(1)}.` :
       r.status === 413 ? "That card is too big. The limit is 64 KB." : "Card upload isn't switched on for this server yet.", "err");
     cardId = body.card_id;
