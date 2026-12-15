@@ -228,3 +228,19 @@ def test_bad_scenario_id_types_and_huge_t_ms_are_400_not_500():
     )
     sid = c.post("/api/sim/start", json={"scenario_id": "s1_gasping_bed"}).json()["session_id"]
     assert c.post("/api/sim/turn", json={"session_id": sid, "text": "hello", "t_ms": 10**20}).status_code == 400
+
+
+async def test_every_listed_scenario_ends_in_a_report_and_an_unknown_id_is_refused_at_start():
+    """Web QA saw no report link on two runs of "s4_panicked_recliner": no such id exists, so /start refused it
+    and no call was made. Every scenario the page lists ends in a report, the recliner one (s4) included."""
+    async with _client() as c:
+        assert (await c.post("/api/sim/start", json={"scenario_id": "s4_panicked_recliner"})).status_code == 400
+        listed = [s["id"] for s in (await c.get("/api/scenarios")).json()]
+        assert "s4_hard_to_calm" in listed
+        for sc in listed:
+            sid = (await _start(c, sc))["session_id"]
+            for i, text in enumerate(("What's the address?", "This is cardiac arrest. Get him on the floor.")):
+                assert (await _turn(c, sid, text, 2000 + 8000 * i)).status_code == 200
+            end = (await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 20_000})).json()
+            assert end["report_id"], (sc, end)
+            assert (await c.get(f"/api/report/{end['report_id']}")).status_code == 200, sc
