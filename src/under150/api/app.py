@@ -16,6 +16,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 
 from under150 import config
 from under150.adapters.llm.caller import caller_reply
@@ -738,5 +739,19 @@ async def trainer_page() -> FileResponse:
     return FileResponse(WEB / "trainer.html")
 
 
+# File names carry no content hash, so scripts and styles get an hour, not a year, and pages revalidate every time
+# (an ETag 304) so a deploy shows at once. API, TwiML and /ws/relay are routes above, never this mount.
+CACHE_BY_SUFFIX = {".html": "no-cache", ".json": "no-cache", ".js": "public, max-age=3600",
+                   ".css": "public, max-age=3600", ".webp": "public, max-age=86400", ".jpg": "public, max-age=86400"}
+
+
+class _WebFiles(StaticFiles):
+    def file_response(self, full_path, *args, **kwargs) -> Response:
+        response = super().file_response(full_path, *args, **kwargs)
+        if cache := CACHE_BY_SUFFIX.get(Path(full_path).suffix.lower()):
+            response.headers["Cache-Control"] = cache
+        return response
+
+
 if WEB.exists():
-    app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
+    app.mount("/", GZipMiddleware(_WebFiles(directory=WEB, html=True), minimum_size=500), name="web")
