@@ -287,6 +287,10 @@ const Console = (() => {
     });
     rove(radios[0]);
     if (wanted) pick(wanted);
+    if (wanted && !Console.scenario) {   // a stale or mistyped link: say so instead of silently selecting nothing
+      const note = Object.assign(document.createElement("p"), { className: "dim", textContent: `This link asks for a scenario called “${wanted}”, which isn't in the library. Pick one below.` });
+      note.setAttribute("role", "status"); list.before(note);
+    }
     $("card-note").hidden = !card;
     $("pick-go").addEventListener("click", disclaimer);
   }
