@@ -75,7 +75,7 @@
     reply = me;
     me.done = (async () => {
       const chunks = [], voiced = [];
-      let panic = 0, at = null, el = null, voice = Promise.resolve(), who = "caller";
+      let panic = 0, at = null, el = null, voice = Promise.resolve(), who = "caller", finished = false;
       // The caller's line shows as it arrives and is redrawn in place (struck out where cut off).
       // Only the final draw reaches the screen reader: once, and after the caller's voice has stopped.
       const draw = (heard_text = null, final = false) => {
@@ -95,7 +95,8 @@
             panic = f.panic;
             if (f.system_line) who = "system";   // curveball: the line dropped
             if (f.ended) return finish(f.end);
-          } else if (f.type === "say") {
+          } else if (f.type === "done") finished = true;
+          else if (f.type === "say") {
             chunks.push(f.text);
             at ??= C.now();
             draw();
@@ -113,9 +114,12 @@
       }
       await voice;
       if (!chunks.length) return;
+      // heard_text: a prefix of the line the server stored (its pieces joined by one space, as here), like
+      // ConversationRelay's. Cut before "done", the server may hold pieces that never arrived: send what did,
+      // even when it was all voiced (speech off or refused), so the report strikes the rest.
       const text = chunks.join(" "), got = voiced.join(" ").trim();
-      const cutAt = got.length < text.length ? got : null;   // a prefix of the stored line, like ConversationRelay's
-      if (cutAt != null) heard = cutAt;
+      const cutAt = got.length < text.length || !finished ? got : null;
+      if (cutAt != null && who === "caller") heard = cutAt;   // a dropped-line system message is not the caller's line
       draw(cutAt, true);
     })();
     await me.done;
