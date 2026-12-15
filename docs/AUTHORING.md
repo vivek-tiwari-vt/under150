@@ -1,9 +1,10 @@
 # Writing your own scenario
 
 A scenario is one JSON file in `data/scenarios/`. The app reads that folder when it starts, so a new file
-appears in the browser practice list after a restart. The phone line rotates through a fixed list
-(`DEFAULT_ROTATION` in `src/under150/domain/pick.py`). There is no upload page: you write the file, run the
-check, and restart.
+appears in the browser practice list after a restart. On the phone, Ring me and the browser call can name it
+(`scenario_id`), and a plain dial-in rotates through `PHONE_ROTATION` (a comma list in `.env`; default the
+three cardiac calls). Scenarios with a curveball stay simulator only. There is no upload page: you write the
+file, run the check, and restart.
 
 ```bash
 uv run python scripts/check_scenario.py data/scenarios/my_scenario.json
@@ -47,7 +48,8 @@ not the time he was last known normal.
   `stroke`, `overdose`, `domestic_violence` or `structure_fire`.
 - `start_panic` runs from 0 (calm) to 3 (terrified). Questions and commands calm the caller; two turns in a
   row with neither raise panic again (DECISIONS D28). Add `"calm_needs": 2` for a caller who calms half as fast.
-- `voice_env` names an environment variable for the caller's voice. The app does not read it yet.
+- `voice_env` picks the phone voice: `CALLER_VOICE_ID` or `CALLER_VOICE_ID_2`, whose values in `.env` are
+  voice ids for your `TTS_PROVIDER`. Only those two names are allowed: a free name could point at a secret.
 
 ```json
   "facts": [

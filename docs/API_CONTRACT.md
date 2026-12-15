@@ -6,7 +6,9 @@ All routes are in `src/under150/api/app.py`. JSON unless noted.
 
 ### `POST /twiml/voice` (form-encoded, Twilio Voice URL)
 - Header `X-Twilio-Signature`: HMAC-SHA1 of the full URL plus sorted form params, base64, keyed by the Auth Token. Invalid: **403**.
-- Form fields used: `CallSid`, `From`, `To`, `Direction`.
+- Form fields used: `CallSid`, `From`, `To`, `Direction`, and `scenario_id` (a browser call's `device.connect({params})`, which the Voice JS SDK sends as POST parameters: twilio.com/docs/voice/sdks/javascript/twiliodevice, read Dec 15, 2026).
+- Scenario: `?scenario=<id>` (Ring me) or the `scenario_id` field, when it names a library scenario without a curveball (D22). Otherwise the call takes the next id of `PHONE_ROTATION` (comma list; default `s1_gasping_bed,s2_speakerphone,s3_says_breathing`), or the trainee's weakest-trap scenario among them. An unknown id is logged and dropped; the caller still gets a call.
+- `voice` on `<ConversationRelay>` is the scenario's `voice_env` value, `CALLER_VOICE_ID` or `CALLER_VOICE_ID_2` (falls back to `CALLER_VOICE_ID`).
 - Response `200 text/xml`:
 ```xml
 <Response>
@@ -45,7 +47,7 @@ Never sent: `sendDigits`.
 ## Our routes
 
 ### `POST /api/ring-me`
-- Body `{ "to": "+13125550100", "access_code": "..." }`
+- Body `{ "to": "+13125550100", "access_code": "...", "scenario_id": "st1_woke_up_this_way" }` (`scenario_id` optional; a known phone scenario is added to the call URL as `&scenario=`, anything else is logged and left out)
 - 200 `{ "ok": true, "call_sid_suffix": "a1b2" }` | 400 `{ "error": "refused: emergency or short code" }` | 403 wrong code | 429 rate limited (3 per 10 min per code).
 
 ### `POST /api/voice-token` (US12, needs a live check)

@@ -31,6 +31,7 @@ class Settings:
     twilio_api_key_sid: str = ""  # browser call (US12): an API key signs the access token
     twilio_api_key_secret: str = ""
     twilio_twiml_app_sid: str = ""  # TwiML App whose Voice URL is /twiml/voice?kind=browser
+    phone_rotation: str = ""  # comma list of scenario ids a plain dial-in rotates through; empty: s1, s2, s3
     retention_days: int = (
         0  # 0 keeps everything (the default through judging, D27); N purges calls older than N days at startup
     )
@@ -58,6 +59,7 @@ def load() -> Settings:
         server_salt=g("SERVER_SALT"),
         database_path=g("DATABASE_PATH", "./under150.db"),
         sms_enabled=g("SMS_ENABLED", "false").lower() == "true",
+        phone_rotation=g("PHONE_ROTATION"),
         relay_capture_dir=g("RELAY_CAPTURE_DIR"),
         twilio_api_key_sid=g("TWILIO_API_KEY_SID"),
         twilio_api_key_secret=g("TWILIO_API_KEY_SECRET"),

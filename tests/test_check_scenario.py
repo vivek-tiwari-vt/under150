@@ -115,3 +115,8 @@ def test_the_script_prints_pass_fail_and_exits_1_on_a_fail(tmp_path):
     bad.write_text(json.dumps(data))
     out = subprocess.run([sys.executable, ROOT / "scripts" / "check_scenario.py", bad], capture_output=True, text=True)
     assert out.returncode == 1 and "FAIL adult_patient" in out.stdout
+
+
+def test_voice_env_names_only_a_configured_caller_voice():
+    """A scenario file could otherwise name any variable, a secret included, and send it to Twilio."""
+    assert "schema" in _bad("s1_gasping_bed", lambda d: d["caller"].update(voice_env="TWILIO_AUTH_TOKEN"))

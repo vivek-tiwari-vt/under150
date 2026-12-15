@@ -227,7 +227,8 @@ class Patient(BaseModel):
 class Caller(BaseModel):
     name: str
     relation: str
-    voice_env: str
+    # Which configured voice speaks this caller on the phone. A closed set: a free name could point at a secret.
+    voice_env: Literal["CALLER_VOICE_ID", "CALLER_VOICE_ID_2"]
     start_panic: int = Field(ge=0, le=3)
 
 
