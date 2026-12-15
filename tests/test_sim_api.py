@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 
 import httpx
 import pytest
@@ -37,7 +38,7 @@ async def _turn(c, sid, text, t_ms, **kw):
 async def test_full_call_ends_in_a_report_with_revealed_facts():
     async with _client() as c:
         st = await _start(c)
-        assert st["badge"] == "Simulator, not a phone call" and st["hidden_facts"] == 6 and len(st["session_id"]) == 16
+        assert st["badge"] == "Simulator, not a phone call" and st["hidden_facts"] == 7 and len(st["session_id"]) == 16
         sid = st["session_id"]
         r = (await _turn(c, sid, "911, what is the address of your emergency?", 2000)).json()
         assert [e["type"] for e in r["events"]] == ["asked_address"] and r["caller"] and r["released"] == []
@@ -228,3 +229,75 @@ def test_bad_scenario_id_types_and_huge_t_ms_are_400_not_500():
     )
     sid = c.post("/api/sim/start", json={"scenario_id": "s1_gasping_bed"}).json()["session_id"]
     assert c.post("/api/sim/turn", json={"session_id": sid, "text": "hello", "t_ms": 10**20}).status_code == 400
+
+
+async def test_every_listed_scenario_ends_in_a_report_and_an_unknown_id_is_refused_at_start():
+    """Web QA saw no report link on two runs of "s4_panicked_recliner": no such id exists, so /start refused it
+    and no call was made. Every scenario the page lists ends in a report, the recliner one (s4) included."""
+    async with _client() as c:
+        assert (await c.post("/api/sim/start", json={"scenario_id": "s4_panicked_recliner"})).status_code == 400
+        listed = [s["id"] for s in (await c.get("/api/scenarios")).json()]
+        assert "s4_hard_to_calm" in listed
+        for sc in listed:
+            sid = (await _start(c, sc))["session_id"]
+            for i, text in enumerate(("What's the address?", "This is cardiac arrest. Get him on the floor.")):
+                assert (await _turn(c, sid, text, 2000 + 8000 * i)).status_code == 200
+            end = (await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 20_000})).json()
+            assert end["report_id"], (sc, end)
+            assert (await c.get(f"/api/report/{end['report_id']}")).status_code == 200, sc
+
+
+async def _spoken(c, scenario, lines):
+    sid = (await _start(c, scenario))["session_id"]
+    for i, text in enumerate(lines):
+        assert (await _turn(c, sid, text, 2000 + 7000 * i)).status_code == 200
+    return (await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 60_000})).json()["debrief"]
+
+
+async def test_the_spoken_debrief_says_when_a_withheld_answer_was_never_pulled_out():
+    """s1 withholds the street on the first ask; st1 gives the time she noticed before the last-known-normal
+    time. A trainee who asked once heard a clean spoken debrief: the note was only on the report page."""
+    async with _client() as c:
+        s1 = await _spoken(
+            c,
+            "s1_gasping_bed",
+            [
+                "911, what's the address of your emergency?",
+                "What's the apartment number?",
+                "Is he awake?",
+                "Is he breathing normally?",
+                "This is cardiac arrest. Get him onto the floor.",
+                "Hands in the center of his chest.",
+                "Push hard and fast.",
+            ],
+        )
+        assert "dodged the address" in s1, s1
+        st1 = await _spoken(
+            c,
+            "st1_woke_up_this_way",
+            [
+                "What's the address?",
+                "Ask him to smile, is one side drooping?",
+                "Raise both arms, does one drift?",
+                "Is his speech slurred?",
+                "When was he last known normal?",
+            ],
+        )
+        assert "took the first answer" in st1, st1
+
+
+async def test_the_compression_count_carries_on_across_turns():
+    """It restarted at "One" every turn, and the tired lines jumped from ten-twelve back to seven-nine."""
+    from under150.domain.caller_script import _NUMBERS as words
+
+    async with _client() as c:
+        sid = (await _start(c, "s3_says_breathing"))["session_id"]
+        lines = ["This is cardiac arrest.", "Put your hands in the center of his chest.", "Push hard and fast."]
+        lines += ["Keep going."] * 3
+        said = []
+        for i, text in enumerate(lines):
+            said.append((await _turn(c, sid, text, 2000 + 5000 * i)).json()["caller"].lower())
+    nums = [[words.index(w) + 1 for w in re.findall(r"[a-z]+(?:-[a-z]+)?", line) if w in words] for line in said[2:]]
+    assert nums[0][0] == 1, said
+    flat = [n for turn in nums for n in turn]
+    assert flat == list(range(1, len(flat) + 1)), said

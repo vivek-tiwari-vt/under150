@@ -10,6 +10,13 @@
   },
   "facts": [
     {
+      "id": "complaint",
+      "text": "There's a fire, my house is on fire",
+      "revealed_by": [
+        "asked_what_happened"
+      ]
+    },
+    {
       "id": "street",
       "text": "418 Bramble Street",
       "revealed_by": [

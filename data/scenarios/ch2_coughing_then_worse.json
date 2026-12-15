@@ -17,6 +17,13 @@
   },
   "facts": [
     {
+      "id": "complaint",
+      "text": "My mom, she was eating and something went down wrong",
+      "revealed_by": [
+        "asked_what_happened"
+      ]
+    },
+    {
       "id": "street",
       "text": "41 Wren Hollow Road",
       "revealed_by": [

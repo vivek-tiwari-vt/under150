@@ -164,6 +164,11 @@ P = {
         r"\b(are|is|were|was|did) (you|anyone|anybody|someone|he|she|they)( \w+)? (hurt|injured|bleeding)\b|\bget hurt\b"
         r"|\binjur(y|ies|ed)\b|\bneeds? (an ambulance|medical)\b|\b(anyone|anybody|someone|you) hurt\b"
     ),
+    # every call type: the opening complaint ("what happens next" is not an ask)
+    "what_happened": re.compile(
+        r"\bwhat('s| is)? (going on|happening|wrong)\b|\bwhat (has )?happened\b"
+        r"|\bwhat('s| is) (your|the) (emergency|problem|matter)\b(?! (address|location))|\bwhat('s| is) (on fire|burning)\b"
+    ),
     "others": re.compile(
         r"\b(anyone|anybody|someone|somebody) else\b|\bwho else\b|\b(kids|children|child|baby|babies)\b"
         r"|\b(are )?you alone\b|\b(anyone|anybody|someone|somebody)\b.{0,20}\b(with you|besides you)\b"
@@ -194,6 +199,7 @@ PACK_RULES = [  # (rule, event, when): "q" needs a question, "cmd" needs a state
     ("weapons", E.ASKED_WEAPONS, "any"),
     ("injuries", E.ASKED_INJURIES, "any"),
     ("others", E.ASKED_OTHERS_PRESENT, "any"),
+    ("what_happened", E.ASKED_WHAT_HAPPENED, "any"),
 ]
 # Echo-backs: "okay, so he has a knife" restates the caller and asks nothing (issue: echo false credits).
 WH_START = re.compile(r"^(what|where|when|who|whose|why|how|can|could|will|would|do|any|anything|anyone|anybody)\b")

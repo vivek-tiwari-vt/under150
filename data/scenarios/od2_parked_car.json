@@ -17,6 +17,13 @@
   },
   "facts": [
     {
+      "id": "complaint",
+      "text": "It's my brother, he's passed out in his car",
+      "revealed_by": [
+        "asked_what_happened"
+      ]
+    },
+    {
       "id": "street",
       "text": "the lot behind Pell's Hardware on Ashby Road",
       "revealed_by": [

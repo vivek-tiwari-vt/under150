@@ -155,7 +155,7 @@ sequenceDiagram
     TW->>S: dtmf "*"
     S-->>TW: end {handoffData: trainee_ended}
     TW->>S: POST /twiml/after (HandoffData)
-    S-->>TW: Say debrief (two times, two misses, not a certified protocol), Hangup
+    S-->>TW: Say debrief (two times, two misses or notes, not a certified protocol), Hangup
 ```
 
 ## 4. Failure modes

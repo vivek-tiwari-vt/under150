@@ -6,12 +6,12 @@ Bar (scored false credits 0, pack false credits 0, recall >= 0.95, interval mism
 
 | Group | Calls | Turns | Recall | Precision | Scored false credits | Checklist false credits (own card, unscored lines) | Interval mismatches | Max timer error (s) | Recognition: median, in 1:30 | First compression: median, in 2:30 | Median turn (ms) | p95 turn (ms) | Caller lines failing the guard | Calls ended early |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| kind: good | 10 | 100 | 1.0 | 0.99 | 0 | 0 | 0 | 0.0 | 0:31, 4 of 4 in time, 0 never | 0:56, 4 of 4 in time, 0 never | 0.5 | 0.6 | 0 | 0 |
-| kind: missed | 10 | 95 | 1.0 | 0.923 | 0 | 0 | 0 | 0.0 | none, 0 of 4 in time, 4 never | none, 0 of 4 in time, 4 never | 0.5 | 0.6 | 0 | 0 |
-| kind: slow | 10 | 123 | 1.0 | 1.0 | 0 | 0 | 0 | 0.0 | 1:35, 1 of 4 in time, 0 never | 2:22, 2 of 4 in time, 0 never | 0.5 | 0.6 | 0 | 0 |
-| cardiac (scored) | 12 | 143 | 1.0 | 0.967 | 0 | 0 | 0 | 0.0 | 0:54, 5 of 12 in time, 4 never | 1:25, 6 of 12 in time, 4 never | 0.5 | 0.6 | 0 | 0 |
-| other call types (checklist, unscored) | 18 | 175 | 1.0 | 0.985 | 0 | 0 | 0 | 0.0 | - | - | 0.5 | 0.6 | 0 | 0 |
-| **all** | 30 | 318 | 1.0 | 0.977 | 0 | 0 | 0 | 0.0 | 0:54, 5 of 12 in time, 4 never | 1:25, 6 of 12 in time, 4 never | 0.5 | 0.6 | 0 | 0 |
+| kind: good | 10 | 100 | 1.0 | 0.99 | 0 | 0 | 0 | 0.0 | 0:31, 4 of 4 in time, 0 never | 0:56, 4 of 4 in time, 0 never | 0.6 | 0.8 | 0 | 0 |
+| kind: missed | 10 | 95 | 1.0 | 0.924 | 0 | 0 | 0 | 0.0 | none, 0 of 4 in time, 4 never | none, 0 of 4 in time, 4 never | 0.6 | 0.7 | 0 | 0 |
+| kind: slow | 10 | 123 | 1.0 | 1.0 | 0 | 0 | 0 | 0.0 | 1:35, 1 of 4 in time, 0 never | 2:22, 2 of 4 in time, 0 never | 0.5 | 0.7 | 0 | 0 |
+| cardiac (scored) | 12 | 143 | 1.0 | 0.967 | 0 | 0 | 0 | 0.0 | 0:54, 5 of 12 in time, 4 never | 1:25, 6 of 12 in time, 4 never | 0.5 | 0.7 | 0 | 0 |
+| other call types (checklist, unscored) | 18 | 175 | 1.0 | 0.986 | 0 | 0 | 0 | 0.0 | - | - | 0.6 | 0.8 | 0 | 0 |
+| **all** | 30 | 318 | 1.0 | 0.977 | 0 | 0 | 0 | 0.0 | 0:54, 5 of 12 in time, 4 never | 1:25, 6 of 12 in time, 4 never | 0.5 | 0.7 | 0 | 0 |
 
 What these numbers are, and are not:
 - Scripted trainee turns typed into the real browser-simulator engine (`/api/sim/*` in process, a temp database, no LLM key, so the caller speaks its fixed fallback lines). The echo rule sees those caller lines.

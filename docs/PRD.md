@@ -54,7 +54,7 @@ Each story maps to one test file `tests/test_usN_*.py` and a roadmap phase. US12
 - `scripts/run_evals.py --engine src`: false credits 0, recall at least 0.95, interval mismatches 0, timer error at most 2 s.
 
 **US6. Debrief.** (Phase 3)
-- After the session ends (star, hang-up or 6-minute cap), the `<Connect action>` route speaks a debrief under 25 seconds: both times against target, at most two misses, then "Not a certified protocol".
+- After the session ends (star, hang-up or 6-minute cap), the `<Connect action>` route speaks a debrief under 25 seconds: both times against target, at most two misses or notes (misses first), then "Not a certified protocol".
 - The web report shows the times, a timeline with each event pinned to its second and the trainee's words, the recording, and feedback items that each quote a protocol line.
 
 **US7. Bring your own protocol card.** (Phase 3)

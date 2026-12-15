@@ -16,6 +16,13 @@
   },
   "facts": [
     {
+      "id": "complaint",
+      "text": "It's my husband, something's wrong with him",
+      "revealed_by": [
+        "asked_what_happened"
+      ]
+    },
+    {
       "id": "street",
       "text": "1188 Quillon Drive",
       "revealed_by": [

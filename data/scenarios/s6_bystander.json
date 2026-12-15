@@ -16,6 +16,13 @@
   },
   "facts": [
     {
+      "id": "complaint",
+      "text": "My father-in-law, he collapsed",
+      "revealed_by": [
+        "asked_what_happened"
+      ]
+    },
+    {
       "id": "callback",
       "text": "my cell",
       "revealed_by": [

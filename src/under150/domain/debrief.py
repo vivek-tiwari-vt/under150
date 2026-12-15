@@ -388,7 +388,8 @@ def _against(ms: int, line_ms: int) -> str:
 
 def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: bool = True, uncited: int = 0) -> str:
     """Short spoken scorecard read in the neutral system voice after the scenario ends.
-    Two times, at most two misses, then NOT_A_PROTOCOL. Under 25 seconds spoken (under 70 words)."""
+    Two times, at most two misses or notes (misses first), then NOT_A_PROTOCOL. Under 25 seconds spoken (under
+    70 words). A note counts: "they dodged the address and you let it go" is as serious as a miss."""
     parts = [END_CUE.strip()]
     if timed:
         rec, comp = intervals.recognition_ms, intervals.first_compression_ms
@@ -402,7 +403,7 @@ def voice_debrief(intervals: Intervals, feedback: list[FeedbackItem], timed: boo
             if comp is None
             else f"All the instructions were in by {fmt_mmss(comp)}, {_against(comp, 150_000)}."
         )
-    misses = [f.message for f in feedback if f.kind == "missed"][:2]
+    misses = [f.message for kind in ("missed", "note") for f in feedback if f.kind == kind][:2]
     tail = [NOT_A_PROTOCOL]
     if uncited:  # an uploaded card without a confirmed line for some notes (D5)
         tail.insert(0, f"{uncited} {'note has' if uncited == 1 else 'notes have'} {NO_MATCHING_LINE}.")

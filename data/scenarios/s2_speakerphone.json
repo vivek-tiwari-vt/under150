@@ -4,6 +4,7 @@
   "caller": {"name": "Marcus", "relation": "husband", "voice_env": "CALLER_VOICE_ID_2", "start_panic": 2},
   "patient": {"relation": "wife", "age": 54, "conscious": false, "breathing": "none", "position": "floor"},
   "facts": [
+    {"id": "complaint", "text": "It's my wife, she just went down", "revealed_by": ["asked_what_happened"]},
     {"id": "street", "text": "2209 West Ambrose Road", "revealed_by": ["asked_address"]},
     {"id": "apartment", "text": "house, side door", "revealed_by": ["asked_apartment"]},
     {"id": "callback", "text": "this is my cell", "revealed_by": ["asked_callback"]},

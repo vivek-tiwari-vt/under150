@@ -32,6 +32,7 @@ class EventType(StrEnum):
     ASKED_BREATHING = "asked_breathing"  # "is he breathing?" (incomplete question)
     ASKED_BREATHING_NORMALLY = "asked_breathing_normally"  # the AHA question
     ASKED_POSITION = "asked_position"
+    ASKED_WHAT_HAPPENED = "asked_what_happened"  # "what's going on?": releases the opening complaint, never scored
     RECOGNIZED_ARREST = "recognized_arrest"
     INSTRUCTED_FLOOR = "instructed_floor"
     INSTRUCTED_HANDS = "instructed_hands"

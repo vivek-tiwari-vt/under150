@@ -10,6 +10,13 @@
   },
   "facts": [
     {
+      "id": "complaint",
+      "text": "The couple next door, they're screaming and something just broke",
+      "revealed_by": [
+        "asked_what_happened"
+      ]
+    },
+    {
       "id": "street",
       "text": "210 Larch Terrace",
       "revealed_by": [

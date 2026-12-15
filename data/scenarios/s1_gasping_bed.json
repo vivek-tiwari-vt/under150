@@ -4,6 +4,7 @@
   "caller": {"name": "Teresa", "relation": "daughter", "voice_env": "CALLER_VOICE_ID", "start_panic": 3},
   "patient": {"relation": "father", "age": 67, "conscious": false, "breathing": "agonal", "position": "bed"},
   "facts": [
+    {"id": "complaint", "text": "It's my dad, he just collapsed, please", "revealed_by": ["asked_what_happened"]},
     {"id": "street", "text": "4120 North Larkhaven Avenue", "revealed_by": ["asked_address"], "repeat_needed": true},
     {"id": "apartment", "text": "apartment 3B", "revealed_by": ["asked_apartment"]},
     {"id": "callback", "text": "this phone", "revealed_by": ["asked_callback"]},

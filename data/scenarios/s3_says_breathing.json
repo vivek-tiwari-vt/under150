@@ -4,6 +4,7 @@
   "caller": {"name": "Ana", "relation": "neighbor", "voice_env": "CALLER_VOICE_ID", "start_panic": 2},
   "patient": {"relation": "neighbor", "age": 71, "conscious": false, "breathing": "agonal", "position": "floor"},
   "facts": [
+    {"id": "complaint", "text": "My neighbor, he fell down in his kitchen", "revealed_by": ["asked_what_happened"]},
     {"id": "street", "text": "5530 South Tolliver Street", "revealed_by": ["asked_address"]},
     {"id": "apartment", "text": "first floor, the front unit", "revealed_by": ["asked_apartment"]},
     {"id": "callback", "text": "my cell, this one", "revealed_by": ["asked_callback"]},
