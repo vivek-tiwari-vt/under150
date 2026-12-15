@@ -75,14 +75,11 @@
     reply = me;
     me.done = (async () => {
       const chunks = [], voiced = [];
-      let panic = 0, at = null, el = null, voice = Promise.resolve(), who = "caller", finished = false;
+      let panic = 0, at = null, el = null, voice = Promise.resolve(), who = "caller", finished = false, stored = null;
       // The caller's line shows as it arrives and is redrawn in place (struck out where cut off).
       // Only the final draw reaches the screen reader: once, and after the caller's voice has stopped.
-      const draw = (heard_text = null, final = false) => {
-        const p = C.addLine({ speaker: who, text: chunks.join(" "), t_ms: at, heard_text });
-        if (!final) p.setAttribute("aria-hidden", "true");
-        if (el) el.replaceWith(p);
-        el = p;
+      const draw = (heard_text = null, final = false, text = chunks.join(" ")) => {
+        el = C.addLine({ speaker: who, text, t_ms: at, heard_text, replace: el, hidden: !final });
       };
       try {
         const r = await post("/api/sim/turn", body, "application/x-ndjson", ac.signal);
@@ -95,7 +92,10 @@
             panic = f.panic;
             if (f.system_line) who = "system";   // curveball: the line dropped
             if (f.ended) return finish(f.end);
-          } else if (f.type === "done") finished = true;
+          } else if (f.type === "done") {
+            finished = true;
+            if (f.replaced && f.stored) stored = f.stored;   // the final check saved a fixed fallback: show what the report will
+          }
           else if (f.type === "say") {
             chunks.push(f.text);
             at ??= C.now();
@@ -114,6 +114,9 @@
       }
       await voice;
       if (!chunks.length) return;
+      // Replaced: the page shows the stored line, uncut, in the one announced draw. What was voiced came from
+      // the streamed text, so no part of it is a prefix of the stored line: no heard_text for this line.
+      if (stored != null) return draw(null, true, stored);
       // heard_text: a prefix of the line the server stored (its pieces joined by one space, as here), like
       // ConversationRelay's. Cut before "done", the server may hold pieces that never arrived: send what did,
       // even when it was all voiced (speech off or refused), so the report strikes the rest.

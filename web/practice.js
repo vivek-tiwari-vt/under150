@@ -10,7 +10,9 @@
  *   Console.onEnd(fn)            fn({reason, t_ms}) runs when the call ends (button, "*" or end()). It may
  *                                return (a promise of) {report_id, message} to fill in the ended screen.
  *   Console.onMic(fn)            fn(true|false) when hold-to-talk starts and stops.
- *   Console.addLine({speaker, text, t_ms, heard_text}) -> the line element (replaceWith it to update a line)
+ *   Console.addLine({speaker, text, t_ms, heard_text, replace, hidden}) -> the line element. `replace`: an earlier
+ *                                draft of this line to swap out in place; `hidden`: a draft screen readers skip.
+ *                                Either way the node enters the transcript log once, already marked.
  *                                speaker: "caller" | "trainee" | "system". For an interrupted caller
  *                                line pass heard_text: the unheard rest of text shows struck through.
  *   Console.addEvent({type, t_ms, rule_id, answered?})   Pins a chip on the clock track: green before the line, amber after,
@@ -109,7 +111,7 @@ const Console = (() => {
     }
   }
 
-  function addLine({ speaker, text, t_ms = now(), heard_text = null }) {
+  function addLine({ speaker, text, t_ms = now(), heard_text = null, replace = null, hidden = false }) {
     $("tx-empty")?.remove();
     const p = document.createElement("p");
     p.className = `line ${speaker}`;
@@ -120,7 +122,8 @@ const Console = (() => {
       body = `<span class="heard">${U150.esc(heard_text)}</span><del aria-label="interrupted, not heard">${U150.esc(rest)}</del>`;
     }
     p.innerHTML = `${who ? `<span class="who">${U150.esc(who)} <time>${U150.fmt(t_ms)}</time></span>` : ""}${body}`;
-    $("transcript").append(p);
+    if (hidden) p.setAttribute("aria-hidden", "true");
+    if (replace?.isConnected) replace.replaceWith(p); else $("transcript").append(p);
     $("transcript").scrollTop = $("transcript").scrollHeight;
     return p;
   }
