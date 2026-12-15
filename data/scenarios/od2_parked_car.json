@@ -31,6 +31,13 @@
       ]
     },
     {
+      "id": "callback",
+      "text": "my cell, the one I'm on",
+      "revealed_by": [
+        "asked_callback"
+      ]
+    },
+    {
       "id": "conscious",
       "text": "He's not answering, he's slumped over the wheel",
       "revealed_by": [

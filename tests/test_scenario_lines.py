@@ -1,0 +1,71 @@
+"""The scripted caller as a 911 trainer hears it (docs/SCENARIOS_REVIEW.md). Each test pins one line that was
+wrong when all 16 scenarios were run through the simulator with no LLM key."""
+
+import re
+from random import Random
+
+import pytest
+
+from under150.domain.caller_script import scripted_line
+from under150.domain.models import EventType
+from under150.domain.protocol import load_card
+from under150.domain.scenario import SCENARIOS, initial_state, load_scenario
+from under150.domain.session import CallSession
+
+ALL = sorted(p.stem for p in SCENARIOS.glob("*.json"))
+SEEDS = range(12)
+TYPES = ("cardiac_arrest", "choking", "overdose", "stroke", "structure_fire", "domestic_violence")
+ASKS_FOR_ORDERS = re.compile(r"what do i do|tell me what to do|what next|what else", re.I)
+
+
+@pytest.mark.parametrize("sid", ALL)
+def test_no_fact_opens_with_an_acknowledgement(sid):
+    """The filler already says "Okay": ch2 said "Got it. Okay, I've got my arms around her"."""
+    for f in load_scenario(sid).facts:
+        assert not re.match(r"(okay|ok|alright|got it|um)\b", f.text, re.I), (sid, f.id, f.text)
+
+
+def test_after_an_instruction_she_does_it_instead_of_asking_what_to_do():
+    """od1: "Get the naloxone and spray it in one nostril." got "Oh God. What do I do?"."""
+    s = load_scenario("od1_roommate_gurgling")
+    act = CallSession(scenario=s, card=load_card(), state=initial_state(s)).on_prompt(
+        "Get the naloxone and spray it in one nostril.", 30_000
+    )
+    assert act.instructed
+    for seed in SEEDS:
+        for panic in range(4):
+            for ct in TYPES:
+                line = scripted_line([], panic, False, Random(seed), commanded=True, instructed=True, call_type=ct)
+                assert not ASKS_FOR_ORDERS.search(line), (panic, ct, line)
+
+
+def test_recognition_alone_is_not_an_instruction():
+    s = load_scenario("s1_gasping_bed")
+    act = CallSession(scenario=s, card=load_card(), state=initial_state(s)).on_prompt("This is cardiac arrest.", 30_000)
+    assert act.commanded and not act.instructed
+
+
+def test_she_never_claims_an_action_nobody_ordered():
+    """ch1: "It came out! He's coughing" then, with no instruction, "I'm doing it. What else?"."""
+    for seed in SEEDS:
+        for panic in range(4):
+            for ct in TYPES:
+                for commanded in (False, True):
+                    line = scripted_line([], panic, False, Random(seed), commanded=commanded, call_type=ct)
+                    assert "doing it" not in line.lower(), (panic, ct, line)
+
+
+def test_a_caller_hiding_from_someone_never_shouts_a_fact():
+    """dv1 whispers from a locked bathroom; at panic 3 the repeat came out as "He's right out there!"."""
+    s = load_scenario("dv1_whispering_bathroom")
+    for f in s.facts:
+        for seed in SEEDS:
+            line = scripted_line([f.text], 3, False, Random(seed), call_type=s.call_type.value)
+            assert "!" not in line, line
+
+
+@pytest.mark.parametrize("sid", ALL)
+def test_every_caller_can_give_a_callback_number(sid):
+    """s2, s3, s4, od2, dv1 and st2 answered "What's your callback number?" with "What do I do? What do I do?"."""
+    s = load_scenario(sid)
+    assert any(EventType.ASKED_CALLBACK in f.revealed_by for f in s.facts), sid

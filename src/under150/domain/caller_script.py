@@ -43,7 +43,7 @@ _NOTHING_NEW = {
     ],
     2: ["I'm here, I'm here!", "What do I do? What do I do?", "I don't know! I don't know!"],
     1: ["I'm listening.", "Tell me what to do.", "I'm here. What do I do?"],
-    0: ["What next?", "I'm doing it. What else?", "I'm ready."],
+    0: ["What next?", "I'm here. What else?", "I'm ready."],
 }
 # After a clear command or "this is cardiac arrest": scared, but with the call-taker, never "I don't know!".
 _FOLLOWING = {
@@ -55,6 +55,14 @@ _FOLLOWING = {
     2: ["I'm listening. Tell me what to do.", "Oh God. What do I do?", "I'm here. What do I do next?"],
     1: ["I'm listening.", "What do I do next?", "Go on, I'm listening."],
     0: ["What next?", "I'm with you. What next?", "Go ahead."],
+}
+# After an instruction with nothing new to report: she is doing it, so she never asks what to do (od1 answered
+# "spray it in one nostril" with "What do I do?"). Fits "get out", "close the door" and "stay on the line" alike.
+_ACTING = {
+    3: ["I'm trying, I'm trying! Please hurry!", "Oh God. I'm trying, please!", "I'm doing it, please hurry!"],
+    2: ["I'm trying, I'm trying.", "I'm doing it. Please hurry.", "Right, right. I'm trying."],
+    1: ["Right, I'm doing it.", "I'm on it.", "Right. I'm with you."],
+    0: ["On it.", "Right. I'm with you.", "Doing it now."],
 }
 # A frightened lay person on each kind of call, at high panic. State-free on purpose: a line keyed by call
 # type must not assert anything a scenario hides or contradicts ("I can't talk loud" would answer the
@@ -93,10 +101,11 @@ def _sentence(text: str) -> str:
     return text if text.endswith((".", "!", "?", "...")) else text + "."
 
 
-def _say(fact: str, panic: int) -> str:
-    """At high panic she says the last fragment again, the way scared callers repeat themselves."""
+def _say(fact: str, panic: int, hiding: bool = False) -> str:
+    """At high panic she says the last fragment again, the way scared callers repeat themselves. A caller
+    hiding from someone (domestic violence) never shouts it."""
     last = fact.rsplit(",", 1)[-1].strip()
-    if panic < 3 or last == fact.strip():
+    if panic < 3 or hiding or last == fact.strip():
         return _sentence(fact)
     return f"{_sentence(fact)} {last[:1].upper() + last[1:]}!"
 
@@ -109,13 +118,17 @@ def scripted_line(
     tired: bool = False,
     commanded: bool = False,
     call_type: str = "cardiac_arrest",
+    instructed: bool = False,
 ) -> str:
     """The caller's line after the filler, from the facts released THIS turn. While compressing she counts
-    out loud. `commanded`: the trainee just gave a clear command, so she follows instead of floundering."""
+    out loud. `commanded`: the trainee just gave a clear command or called the arrest, so she follows instead of
+    floundering. `instructed`: it was an instruction, so she is doing it rather than asking what to do."""
     if released:
-        parts = [_say(f, panic) for f in released]
+        parts = [_say(f, panic, call_type == "domestic_violence") for f in released]
     elif compressing:
         parts = []  # nothing new to say: she just keeps counting
+    elif instructed:
+        parts = [rng.choice(_ACTING[panic])]
     elif commanded:
         parts = [rng.choice(_FOLLOWING[panic])]
     else:

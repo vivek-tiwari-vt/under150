@@ -24,6 +24,13 @@
       ]
     },
     {
+      "id": "callback",
+      "text": "this is my phone",
+      "revealed_by": [
+        "asked_callback"
+      ]
+    },
+    {
       "id": "talk",
       "text": "I can't really talk, he's right out there",
       "revealed_by": [
