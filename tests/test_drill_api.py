@@ -91,3 +91,31 @@ async def test_a_drill_of_an_uploaded_card_call_cites_that_card():
         end = (await c.post("/api/sim/end", json={"session_id": st["session_id"], "t_ms": 6000})).json()
         rep = (await c.get(f"/api/report/{end['report_id']}")).json()
     assert [f["protocol_line_id"] for f in rep["feedback"]] == ["L6"]
+
+
+async def test_a_safety_exit_leaves_no_card_or_drill_link():
+    from pathlib import Path
+    alt = Path(__file__).resolve().parents[1] / "evals" / "alt_card_example.csv"
+    async with _client() as c:
+        card = (await c.post("/api/cards?name=North", content=alt.read_bytes())).json()["card_id"]
+        await c.post(f"/api/cards/{card}/confirm", json={"mapping": {"L6": "recognized_arrest"}})
+        parent = await _late_call(c, card_id=card)
+        for start in ({"scenario_id": "s1_gasping_bed", "card_id": card}, {"drill_of": parent}):
+            sid = (await c.post("/api/sim/start", json=start)).json()["session_id"]
+            await c.post("/api/sim/turn", json={"session_id": sid, "text": "Are you a bot? Is this a real emergency?", "t_ms": 1000})
+            r = await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 2000})
+            assert r.status_code == 200 and r.json()["report_id"] is None
+            conn = appmod.db()
+            assert conn.execute("SELECT 1 FROM call_cards WHERE call_id = ?", (sid,)).fetchone() is None
+            assert conn.execute("SELECT 1 FROM drills WHERE call_id = ?", (sid,)).fetchone() is None
+
+
+async def test_a_drill_after_the_handover_names_the_neighbor():
+    async with _client() as c:
+        sid = (await c.post("/api/sim/start", json={"scenario_id": "s6_bystander"})).json()["session_id"]
+        for t, text in ((2_000, "What is the address?"), (9_000, "What apartment?"), (15_000, "Is he awake?"),
+                        (20_000, "Is he breathing normally?"), (100_000, "This is cardiac arrest.")):
+            await c.post("/api/sim/turn", json={"session_id": sid, "text": text, "t_ms": t})
+        await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 110_000})
+        st = (await c.post("/api/sim/start", json={"drill_of": sid})).json()
+    assert st["caller"]["name"] == "Ray"

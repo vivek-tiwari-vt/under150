@@ -397,12 +397,13 @@ def _drill_start(parent_id: object) -> JSONResponse | dict:
     card = _card(db(), s, card_id)
     session = replay(s, card, upto(transcript, m.cue_t_ms), seed=call_id)
     cue = m.cue_t_ms or 0
+    who = s.curveball.bystander if session.state.speaker == "bystander" else s.caller   # s6: the neighbor has the phone
     call = _new_sim(call_id, s.id, call_id, session, drill={"parent_id": parent_id, "moment": m}, t_offset=cue,
                     last_t_ms=cue, card_id=card_id)
     if call is None:
         return _bad("too many practice calls right now, try again in a few minutes", 503)
     return {"session_id": call_id, "badge": SIM_BADGE, "scenario_id": s.id, "panic": session.state.panic,
-            "caller": {"name": s.caller.name, "relation": s.caller.relation}, "hidden_facts": len(s.facts),
+            "caller": {"name": who.name, "relation": who.relation}, "hidden_facts": len(s.facts),
             "drill": _moment_json(s, m, transcript, card)}
 
 
@@ -511,14 +512,14 @@ async def sim_end(payload: dict):
         sim.SESSIONS.pop(sid, None)
         conn = db()
         cid = repo.create_call(conn, ses.scenario.id, "drill" if call.drill else "simulator", call_id=call.call_id)
+        if ses.ended == "break_character":   # a safety exit keeps the outcome only: no card, no drill link
+            _finish_safety_exit(conn, cid, ses)
+            return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None}
         if call.card_id:
             repo.save_call_card(conn, cid, call.card_id)
         if call.drill:
             m = call.drill["moment"]
             repo.save_drill(conn, cid, call.drill["parent_id"], m.target.value, m.cue_t_ms, m.before_ms)
-        if ses.ended == "break_character":
-            _finish_safety_exit(conn, cid, ses)
-            return {"badge": SIM_BADGE, "report_id": None, "reason": ses.ended, "debrief": None}
         for u in ses.transcript:
             repo.save_utterance(conn, cid, u.speaker.value, u.t_ms, u.text, u.heard_text)
         repo.save_events(conn, cid, ses.events)
@@ -688,7 +689,8 @@ async def trainer(payload: dict, request: Request):
     """{access_code} -> the trainer view (store/repo.py trainer_view). Gated like Ring me: the page lists call
     ids, and a call id is the only key to a report and its recording."""
     # shortcut: keyed by the socket's client IP; behind a tunnel every visitor shares one key, so a guesser there
-    # makes the trainer wait up to 30 s a try. Key on a forwarded IP from a trusted proxy if this goes past a demo.
+    # makes the trainer wait up to 30 s a try, and a script retrying on each opening can keep them out entirely.
+    # Key on a forwarded IP from a trusted proxy if this goes past a demo.
     key, now = f"trainer:{request.client.host if request.client else '?'}", _now()
     if _locked("trainer:*", now, TRAINER_GLOBAL_CAP):
         return _bad("too many wrong codes on this server: try again in 10 minutes", 429)
