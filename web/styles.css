@@ -369,7 +369,13 @@ pre.csv { padding: 16px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin:
 #drill-offer .panel p:last-child { margin-bottom: 0; }
 .range.mini { display: inline-block; vertical-align: middle; width: 72px; height: 4px; margin-left: 8px; }
 .range.mini .mark { top: -4px; bottom: -4px; }
-#recent .tv-table td { white-space: nowrap; }   /* the table scrolls sideways on a phone instead of breaking dates */
+#recent .tv-table td { white-space: nowrap; }
+@media (max-width: 600px) {   /* seven columns don't fit a phone: each call becomes a block of label/value rows */
+  #recent thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #recent .tv-table tr { display: block; padding-block: 8px; border-bottom: 1px solid var(--line); }
+  #recent .tv-table td { display: flex; align-items: center; gap: 8px; padding: 2px 0; border: 0; }
+  #recent .tv-table td::before { content: attr(data-label); margin-right: auto; padding-right: 8px; color: var(--muted); font-size: .875rem; }
+}
 .drill .status { min-height: 0; }   /* an empty live region should not leave a gap above the transcript */
 .drill-clock.untimed .mark.m90, .drill-clock.untimed .mark.m150 { background: var(--line); }   /* checklist steps have no line */
 .drill-clock.untimed .range-labels .l90, .drill-clock.untimed .range-labels .l150 { color: var(--muted); }
