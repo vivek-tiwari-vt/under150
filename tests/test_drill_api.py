@@ -20,8 +20,8 @@ def _client():
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=appmod.app), base_url="http://test")
 
 
-async def _late_call(c):
-    sid = (await c.post("/api/sim/start", json={"scenario_id": "s1_gasping_bed"})).json()["session_id"]
+async def _late_call(c, **start):
+    sid = (await c.post("/api/sim/start", json={"scenario_id": "s1_gasping_bed", **start})).json()["session_id"]
     for t, text in S1_CALL:
         assert (await c.post("/api/sim/turn", json={"session_id": sid, "text": text, "t_ms": t})).status_code == 200
     await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 150_000})
@@ -75,3 +75,19 @@ async def test_no_drill_for_unknown_unscored_or_safety_exit_calls():
         await c.post("/api/sim/turn", json={"session_id": sid, "text": "Are you a bot?", "t_ms": 1_000})
         await c.post("/api/sim/end", json={"session_id": sid, "t_ms": 2_000})
         assert (await c.post("/api/sim/start", json={"drill_of": sid})).status_code == 404
+
+
+async def test_a_drill_of_an_uploaded_card_call_cites_that_card():
+    from pathlib import Path
+    alt = Path(__file__).resolve().parents[1] / "evals" / "alt_card_example.csv"
+    async with _client() as c:
+        card = (await c.post("/api/cards?name=North", content=alt.read_bytes())).json()["card_id"]
+        await c.post(f"/api/cards/{card}/confirm", json={"mapping": {"L6": "recognized_arrest"}})
+        parent = await _late_call(c, card_id=card)
+        assert (await c.get(f"/api/report/{parent}")).json()["drill_moment"]["protocol_line_id"] == "L6"
+        st = (await c.post("/api/sim/start", json={"drill_of": parent})).json()
+        assert st["drill"]["protocol_line_id"] == "L6"
+        await c.post("/api/sim/turn", json={"session_id": st["session_id"], "text": "This is cardiac arrest.", "t_ms": 4000})
+        end = (await c.post("/api/sim/end", json={"session_id": st["session_id"], "t_ms": 6000})).json()
+        rep = (await c.get(f"/api/report/{end['report_id']}")).json()
+    assert [f["protocol_line_id"] for f in rep["feedback"]] == ["L6"]

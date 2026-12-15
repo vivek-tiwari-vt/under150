@@ -104,7 +104,7 @@ def close_call(conn: sqlite3.Connection, call_id: str, end_reason: str, card_id:
         repo.finish_call(conn, call_id, Intervals(), "failed" if "failed" in (end_reason, call["end_reason"]) else "no_speech")
         return NOT_SCORED
     iv = compute_intervals([e for e in events if e.detector.value != "llm"], s.compressions_require)
-    card = uploaded_card(conn, card_id) if card_id else load_card(card_path(s.call_type.value))
+    card = _card(conn, s, card_id)
     drill = repo.get_drill(conn, call_id)
     if drill is not None:   # a drill is scored on its one step only (Drill the miss)
         m = Moment(EventType(drill["target"]), drill["cue_t_ms"], drill["before_ms"])
@@ -370,8 +370,13 @@ def _moment(conn: sqlite3.Connection, call: sqlite3.Row | None) -> tuple[Scenari
     return (s, m, repo.load_utterances(conn, call["id"])) if m else None
 
 
-def _moment_json(s: Scenario, m: Moment, transcript: list[Utterance]) -> dict:
-    ln = _line(load_card(card_path(s.call_type.value)), m.target.value)
+def _card(conn: sqlite3.Connection, s: Scenario, card_id: str | None) -> dict:
+    """The card a call is scored against: an uploaded one (confirmed lines only) or the default for its type."""
+    return uploaded_card(conn, card_id) if card_id else load_card(card_path(s.call_type.value))
+
+
+def _moment_json(s: Scenario, m: Moment, transcript: list[Utterance], card: dict) -> dict:
+    ln = _line(card, m.target.value)
     cue = [u for u in upto(transcript, m.cue_t_ms) if u.speaker is Speaker.CALLER]
     return {"target": m.target.value, "cue_t_ms": m.cue_t_ms, "before_ms": m.before_ms,
             "protocol_line_id": ln.line_id if ln else None, "quoted_line": ln.text if ln else None,
@@ -387,16 +392,17 @@ def _drill_start(parent_id: object) -> JSONResponse | dict:
     if found is None:
         return _bad("nothing to drill on this call", 404)
     s, m, transcript = found
-    call_id = repo.new_call_id()
-    session = replay(s, load_card(card_path(s.call_type.value)), upto(transcript, m.cue_t_ms), seed=call_id)
+    call_id, card_id = repo.new_call_id(), repo.call_card(db(), parent_id)
+    card = _card(db(), s, card_id)
+    session = replay(s, card, upto(transcript, m.cue_t_ms), seed=call_id)
     cue = m.cue_t_ms or 0
     call = _new_sim(call_id, s.id, call_id, session, drill={"parent_id": parent_id, "moment": m}, t_offset=cue,
-                    last_t_ms=cue)
+                    last_t_ms=cue, card_id=card_id)
     if call is None:
         return _bad("too many practice calls right now, try again in a few minutes", 503)
     return {"session_id": call_id, "badge": SIM_BADGE, "scenario_id": s.id, "panic": session.state.panic,
             "caller": {"name": s.caller.name, "relation": s.caller.relation}, "hidden_facts": len(s.facts),
-            "drill": _moment_json(s, m, transcript)}
+            "drill": _moment_json(s, m, transcript, card)}
 
 
 @app.post("/api/sim/start")
@@ -504,6 +510,8 @@ async def sim_end(payload: dict):
         sim.SESSIONS.pop(sid, None)
         conn = db()
         cid = repo.create_call(conn, ses.scenario.id, "drill" if call.drill else "simulator", call_id=call.call_id)
+        if call.card_id:
+            repo.save_call_card(conn, cid, call.card_id)
         if call.drill:
             m = call.drill["moment"]
             repo.save_drill(conn, cid, call.drill["parent_id"], m.target.value, m.cue_t_ms, m.before_ms)
@@ -545,7 +553,7 @@ async def report(call_id: str):
                       "before_ms": drill["before_ms"], "after_ms": min(hits, default=None)}
     else:
         found = _moment(conn, call)
-        r["drill_moment"] = _moment_json(*found) if found else None
+        r["drill_moment"] = _moment_json(*found, _card(conn, found[0], repo.call_card(conn, call_id))) if found else None
     return r
 
 
