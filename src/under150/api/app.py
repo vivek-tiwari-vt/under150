@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import functools
 import hmac
+import math
 import itertools
 import json
 import logging
@@ -664,21 +665,39 @@ def uploaded_card(conn: sqlite3.Connection, card_id: str) -> dict:
     return apply_mapping(parse_card(card["csv"]), repo.confirmed_lines(conn, card_id))
 
 
-TRAINER_TRIES = 10   # wrong codes per 10 minutes per client before /api/trainer refuses even the right one
+# The trainer gate (D24): each client gets 3 free wrong codes per 10 minutes, then waits 1, 2, 4... seconds
+# (at most 30) between tries; across all clients, 100 wrong codes in 10 minutes closes the gate. A waiting or
+# capped try is refused before the code is checked, so waiting is never a free guess.
+TRAINER_FREE_TRIES, TRAINER_MAX_WAIT_S, TRAINER_GLOBAL_CAP = 3, 30, 100
 CARDIAC_IDS = sorted(i for i in SCENARIO_IDS if load_scenario(i).call_type is CallType.CARDIAC_ARREST)
+_now = time.monotonic   # tests move the clock
+
+
+def _trainer_wait(key: str, now: float) -> float:
+    """Seconds this client must still wait before its next try."""
+    q = _ring_log[key]
+    while q and now - q[0] >= RING_WINDOW_S:
+        q.popleft()
+    if len(q) < TRAINER_FREE_TRIES:
+        return 0.0
+    return max(0.0, q[-1] + min(2 ** (len(q) - TRAINER_FREE_TRIES), TRAINER_MAX_WAIT_S) - now)
 
 
 @app.post("/api/trainer")
 async def trainer(payload: dict, request: Request):
     """{access_code} -> the trainer view (store/repo.py trainer_view). Gated like Ring me: the page lists call
     ids, and a call id is the only key to a report and its recording."""
-    # shortcut: keyed by client IP; behind a tunnel every visitor shares one key, so a guesser locks everyone out
-    # for 10 minutes (the safe side). Key on a forwarded IP if the trainer view goes past a demo.
-    key, now = f"trainer:{request.client.host if request.client else '?'}", time.monotonic()
-    if _locked(key, now, TRAINER_TRIES):
-        return _bad("too many wrong codes: try again in 10 minutes", 429)
+    # shortcut: keyed by the socket's client IP; behind a tunnel every visitor shares one key, so a guesser there
+    # makes the trainer wait up to 30 s a try. Key on a forwarded IP from a trusted proxy if this goes past a demo.
+    key, now = f"trainer:{request.client.host if request.client else '?'}", _now()
+    if _locked("trainer:*", now, TRAINER_GLOBAL_CAP):
+        return _bad("too many wrong codes on this server: try again in 10 minutes", 429)
+    if wait := _trainer_wait(key, now):
+        return JSONResponse({"error": f"too many wrong codes: wait {math.ceil(wait)} s"}, status_code=429,
+                            headers={"Retry-After": str(math.ceil(wait))})
     if not _code_ok(config.load(), str(payload.get("access_code", ""))):
         _ring_log[key].append(now)
+        _ring_log["trainer:*"].append(now)
         return _bad("wrong access code", 403)
     return repo.trainer_view(db(), CARDIAC_IDS)
 
