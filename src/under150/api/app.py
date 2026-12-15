@@ -615,14 +615,23 @@ async def report_audio(call_id: str):
         await voice.aclose()
         return JSONResponse({"error": "no recording"}, status_code=404)
 
-    async def body():
-        try:
-            async for chunk in voice.stream(media):
-                yield chunk
-        finally:
-            await voice.aclose()
+    return _ClosingStream(voice.stream(media), voice.aclose, media_type="audio/mpeg",
+                          headers={"Cache-Control": "private, no-store"})
 
-    return StreamingResponse(body(), media_type="audio/mpeg", headers={"Cache-Control": "private, no-store"})
+
+class _ClosingStream(StreamingResponse):
+    """Runs `close` however the response ends. A browser that leaves before the first byte never starts the
+    body, so a `finally` inside the body generator would never run and the Twilio client would stay open."""
+
+    def __init__(self, content, close, **kw) -> None:
+        super().__init__(content, **kw)
+        self._close = close
+
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await self._close()
 
 
 @app.post("/api/report/{call_id}/contest")
