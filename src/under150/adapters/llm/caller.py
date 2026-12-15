@@ -193,6 +193,8 @@ async def caller_reply(
                     session.scenario.call_type.value,
                     action.instructed,
                     count_start(session.state.compress_turns),
+                    action.holding,
+                    _last_caller_line(session),
                 )
             )
             yield said[-1]
@@ -207,6 +209,10 @@ async def caller_reply(
             outcome,
             (time.perf_counter() - started) * 1000,
         )
+
+
+def _last_caller_line(session: CallSession) -> str:
+    return next((u.text for u in reversed(session.transcript) if u.speaker is Speaker.CALLER), "")
 
 
 async def _guarded(session: CallSession, it: AsyncIterator[str], t_ms: int) -> AsyncIterator[str]:

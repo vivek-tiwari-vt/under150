@@ -27,6 +27,9 @@
 | s1 one address ask, st1 one last-known-normal ask | The report page already had the note ("They dodged the address…", "You asked once… took the first answer"); the spoken debrief, which reads out only misses, sounded clean. The review above misread that as a clean debrief | The spoken debrief reads misses, then notes, two at most within 70 words (`voice_debrief`; test in `tests/test_sim_api.py`, red first) |
 | No opening complaint: "What's going on?" got only a plea on every call; st2's downplay was never said; fi1's fire detail came on a second address ask | New event `asked_what_happened` (detector rule `what_happened`, on no card, never scored). Every scenario has a `complaint` fact it releases: "It's my dad, he just collapsed, please", st2 "she's just tired I think, she's acting a little off". fi1's stove detail now answers "what's burning?" | Tests in `tests/test_scenario_lines.py` (red first, including "what's the emergency address?" as a non-ask). 15 eval turns that ask it relabelled, 3 calls added; numbers in DECISIONS D2 |
 | The compression count restarted at "One" every turn; tired counts jumped from 10-12 back to 7-9 | The scripted count carries on six numbers a turn from `compress_turns` and wraps after thirty; tired, she gasps mid-count. The LLM prompt says which number to carry on from | `tests/test_sim_api.py` and `tests/test_scenario_lines.py`, red first |
+| dv1, st1 never calmed under good questioning; fi1, fi2, od2 fell from panic 3 to 0 in three commands | Calm, specific questions and reassurance ("help is on the way, you're doing great") calm too, at half a command's weight; fire and overdose callers (fi1, fi2, od1, od2) take twice as long, set by `calm_needs` in their scenario files (D28). Scoring untouched: 126 rescored calls identical | `tests/test_scenario_lines.py`, red first |
+| The same plea came back to back ("Are they coming? Please, are they coming?" four turns running) | A scripted line never repeats a line from her previous turn | `tests/test_scenario_lines.py`, red first |
+| Web sweep: "Okay, stay on the line with me." got "I'm doing it" with nothing to do | A stay-on-the-line instruction alone gets "Okay. Okay, I'm here." and similar | `tests/test_scenario_lines.py`, red first |
 
 ## Not fixed (listed for after the freeze)
 
@@ -35,6 +38,3 @@
 | ch2 | Back blows ordered while she is still coughing and talking get "I'm hitting her back" and later "It's out" | The obstruction is never reached if nobody re-asks; needs a timed release |
 | dv2 "Is anyone hurt?", od2 "Did he take anything?", st1 "What unit?" | A plea instead of an answer | No fact for it; each is a data addition |
 | Cardiac calls | "Where is he right now?" fires `asked_suspect_location` (a DV event) and releases no position | Detector change, seed row and spike rerun |
-| All | The same plea can come back to back ("I'm here, I'm here!" twice), from pools of three | Needs per-call memory of the last line |
-| fi1, fi2, od2 | Panic falls from 3 to 0 in three clear commands; fi1 says "What next?" with her grandfather still upstairs | Calming rule (D-level decision), not a line |
-| dv1, st1 | Never calm below 3 even under good questioning: only commands calm, and these calls are mostly questions | Same calming rule |

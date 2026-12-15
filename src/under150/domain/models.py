@@ -255,6 +255,9 @@ class Scenario(BaseModel):
     synthetic: bool
     content_note: str
     curveball: Curveball | None = None  # simulator only: the phone line has one voice and no real drop
+    # Calming turns needed for each step down in panic: a command counts 2 points, a calm specific question
+    # or reassurance 1, and a step needs 2 * calm_needs points in a row (fire and overdose callers: 2).
+    calm_needs: int = Field(default=1, ge=1, le=3)
 
     @model_validator(mode="after")
     def _curveball_fits(self) -> "Scenario":

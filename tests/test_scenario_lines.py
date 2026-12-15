@@ -139,3 +139,108 @@ def test_the_llm_caller_is_told_where_to_carry_the_count_on_from():
         sess.on_prompt(text, 2000 + 5000 * i)
     assert sess.state.compressing and sess.state.compress_turns == 2
     assert "carry on from seven" in system_prompt(sess)
+
+
+def _session(sid):
+    s = load_scenario(sid)
+    return CallSession(scenario=s, card=load_card(), state=initial_state(s))
+
+
+@pytest.mark.parametrize(
+    ("sid", "lines"),
+    [
+        (
+            "dv1_whispering_bathroom",
+            [
+                "What's the address?",
+                "What apartment?",
+                "Are you safe to talk? Just say yes or no.",
+                "Where is he right now?",
+                "Does he have any weapons?",
+                "Help is on the way. You're doing great.",
+            ],
+        ),
+        (
+            "st1_woke_up_this_way",
+            [
+                "What's the address?",
+                "Ask him to smile. Does one side droop?",
+                "Have him raise both arms. Does one drift down?",
+                "Is his speech slurred?",
+                "Help is on the way. You're doing great.",
+            ],
+        ),
+    ],
+)
+def test_calm_specific_questions_and_reassurance_calm_a_caller_too(sid, lines):
+    """dv1 and st1 stayed at panic 3 through a good call: only commands calmed anyone."""
+    sess = _session(sid)
+    start = sess.state.panic
+    for i, text in enumerate(lines):
+        sess.on_prompt(text, 2000 + 7000 * i)
+    assert sess.state.panic < start, (sid, sess.state.panic)
+
+
+def test_a_hedged_question_calms_nobody():
+    sess = _session("dv1_whispering_bathroom")
+    for i in range(4):
+        sess.on_prompt("Um, maybe tell me the address, if you can?", 2000 + 7000 * i)
+    assert sess.state.panic == 3
+
+
+@pytest.mark.parametrize("sid", ["fi1_kitchen_fire_grandfather", "fi2_trapped_bedroom", "od1_roommate_gurgling"])
+def test_fire_and_overdose_callers_do_not_go_from_full_panic_to_none_in_three_commands(sid):
+    sess = _session(sid)
+    assert sess.state.panic == 3 and sess.scenario.calm_needs >= 2
+    for i, text in enumerate(
+        ["Get out of the house now.", "Close the doors behind you.", "Stay out, don't go back in."]
+        if sid.startswith("fi")
+        else ["Get the naloxone kit.", "Spray it in one nostril.", "Put him on his side."]
+    ):
+        sess.on_prompt(text, 2000 + 7000 * i)
+    assert sess.state.panic >= 2, (sid, sess.state.panic)
+
+
+def test_the_same_plea_never_comes_twice_in_a_row():
+    """'I'm here, I'm here!' came back verbatim on the next turn, from pools of three."""
+    from under150.adapters.llm.caller import caller_reply
+    from tests.test_caller_prompt import _settings
+    from under150.domain.caller_script import _FILLER
+    import asyncio
+
+    fillers = {f for v in _FILLER.values() for f in v}
+
+    async def run(seed):
+        sess = _session("s2_speakerphone")
+        sess.rng = lambda: Random(seed)  # noqa: E731
+        said = []
+        for i, text in enumerate(["Hello?", "Okay.", "Is she okay?", "Can you check on her?", "Okay.", "Hmm."]):
+            a = sess.on_prompt(text, 2000 + 7000 * i)
+            out = [x async for x in caller_reply(sess, a, 2000 + 7000 * i, _settings(), guard_log=None)]
+            said.append(" ".join(x for x in out if x not in fillers))
+        return said
+
+    for seed in SEEDS:
+        said = asyncio.run(run(seed))
+        assert all(a != b for a, b in zip(said, said[1:])), (seed, said)
+
+
+def test_stay_on_the_line_gets_an_acknowledgement_not_im_doing_it():
+    """Web sweep: 'Okay, stay on the line with me.' got 'I'm doing it' with no instruction to do."""
+    for sid in ("s1_gasping_bed", "dv1_whispering_bathroom", "fi2_trapped_bedroom"):
+        sess = _session(sid)
+        a = sess.on_prompt("Okay, stay on the line with me.", 2000)
+        for seed in SEEDS:
+            for panic in range(4):
+                line = scripted_line(
+                    a.released_facts,
+                    panic,
+                    False,
+                    Random(seed),
+                    commanded=a.commanded,
+                    call_type=sess.scenario.call_type.value,
+                    instructed=a.instructed,
+                    holding=a.holding,
+                )
+                low = line.lower()
+                assert "here" in low and "doing it" not in low and "trying" not in low, (sid, panic, line)
