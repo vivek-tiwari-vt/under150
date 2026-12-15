@@ -80,12 +80,12 @@ async def test_a_shared_tunnel_waits_seconds_not_ten_minutes(clock):
         for _ in range(40):                                                # a guesser behind the same tunnel
             await _try(c, "x")
             clock[0] += 0.5
-        clock[0] += appmod.TRAINER_MAX_WAIT_S
+        clock[0] += appmod.CODE_MAX_WAIT_S
         assert await _try(c, CODE) == 200                                  # the trainer gets in after at most 30 s
 
 
 async def test_a_global_cap_stops_guessing_from_many_addresses(clock):
-    for i in range(appmod.TRAINER_GLOBAL_CAP):
+    for i in range(appmod.CODE_GLOBAL_CAP):
         async with _from(f"10.1.{i // 250}.{i % 250}") as c:
             assert await _try(c, "x") == 403
     async with _from("10.2.0.1") as c:
@@ -119,3 +119,20 @@ async def test_trainer_page_is_served():
     async with _client() as c:
         r = await c.get("/trainer")
     assert r.status_code == 200 and "Trainer view" in r.text
+
+
+async def test_wrong_codes_on_ring_me_and_the_voice_token_count_against_the_same_gate(clock):
+    """One access code guards three routes: guessing through any of them must slow the guesser on all."""
+    async with _from("10.0.0.7") as c:
+        for route in ("/api/voice-token", "/api/ring-me", "/api/voice-token"):
+            assert (await c.post(route, json={"access_code": "x", "to": "+15550001111"})).status_code == 403
+        assert (await c.post("/api/voice-token", json={"access_code": "y"})).status_code == 429
+        assert await _try(c, CODE) == 429                      # the trainer view waits too
+
+
+async def test_wrong_codes_on_any_route_reach_the_global_cap(clock):
+    for i in range(appmod.CODE_GLOBAL_CAP):
+        async with _from(f"10.3.{i // 250}.{i % 250}") as c:
+            assert (await c.post("/api/ring-me", json={"access_code": "x", "to": "+15550001111"})).status_code == 403
+    async with _from("10.4.0.1") as c:
+        assert await _try(c, CODE) == 429

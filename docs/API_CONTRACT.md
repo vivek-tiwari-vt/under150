@@ -95,7 +95,7 @@ Streams the Twilio recording through our server (Twilio media URLs need account 
 ### `POST /api/trainer` and `GET /trainer`
 - Body `{ "access_code": str }` (the Ring me code: the view lists call ids, and a call id is the only key to a report) -> 200 `{ "rates", "missed_lines", "recent": {"sql", "params", "rows": [...]}, "weakest": {"source", "rows": [{"trainee_id", "weakest_trap"|null}]} }`. Each block carries the exact query behind its rows (`store/repo.py`).
 - `rates`: per call kind, cardiac scenarios only, scored calls only (ended, not `failed`/`no_speech`/`break_character`), drills left out: `calls`, `recognized_by_90s`, `compressions_by_150s`. `missed_lines`: top 5 missed card lines with their quoted text. `recent`: last 20 calls without safety exits. `weakest`: `weakest_cue` per hashed trainee id (phone calls only).
-- 403 wrong code | 429 while the client must wait (3 free wrong codes per 10 minutes, then 1, 2, 4... s, at most 30 s; `Retry-After` set) or once 100 wrong codes from all clients land within 10 minutes. A refused try never checks the code.
+- 403 wrong code | 429 while the client must wait (3 free wrong codes per 10 minutes, then 1, 2, 4... s, at most 30 s; `Retry-After` set) or once 100 wrong codes from all clients land within 10 minutes. A refused try never checks the code. The same gate, with shared counts, guards `/api/ring-me` and `/api/voice-token`.
 - `GET /trainer` serves `web/trainer.html`.
 
 ### `GET /healthz`
