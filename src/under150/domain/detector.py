@@ -14,30 +14,32 @@ from rapidfuzz import fuzz, process
 
 from under150.domain.models import Detector, EventType as E, ProtocolEvent
 
-NEGATORS = re.compile(r"\b(don'?t|do not|never|not yet|no need to|wait|wouldn'?t|shouldn'?t|won'?t|not going to)\b")
+NEGATORS = re.compile(r"\b(don'?t|do not|never|not yet|no need to|wait|wouldn'?t|shouldn'?t|won'?t|not going to|can'?t|cannot)\b")
 QUESTION_START = re.compile(r"^(is|was|does|did|has|have|are|were)\b")
 VOCAB = ["address", "conscious", "normally", "normal", "floor", "breathing", "apartment", "emergency",
          "center", "chest", "awake", "compressions", "cardiac", "arrest"]
 
 R = {
-    "addr": re.compile(r"\baddress\b|\bwhere('s| is) (your|the) emergency\b|\bcross street\b|\bwhat (city|street)\b|\blandmark\b|\blocation of (your|the) emergency\b|\bwhere are you\b(?! (now|right now|in the|inside|standing))|\bwhat('s| is) (your|the) location\b|\bwhere('s| is) the fire\b"),
+    "addr": re.compile(r"\baddress\b|\bwhere('s| is) (your|the) emergency\b|\bcross street\b|\bwhat (city|street)\b|\blandmark\b|\blocation of (your|the) emergency\b|\bwhere are you\b(?! (now|right now|in the|inside|standing))|\bwhat('s| is) (your|the) location\b|\bwhere('s| is) the fire\b|\bwhere('re| are)? you at\b"),
     # addr: "where are you now / right now / inside" asks where the caller stands (a fire), not the address.
     # shortcut: the lookahead is unconditional, so an opening "Where are you right now?" loses address credit; gate on call moment if a harness call shows it
     # an ask for the unit, not the word: "stay in your apartment" is not one
     "apt": re.compile(r"\b(what|which)('s| is)?( the| your)? (apartment|unit)\b|\b(apartment|unit) (number|or)\b|\bhouse or\b"
                       r"|\bis (it|that|this) an? apartment\b"),
     "cb": re.compile(r"\bcalling from\b|\bcall ?back\b|\bphone number\b|\breach you\b|\bnumber (to|i can) (call|reach)\b|\bget your number\b"
-                    r"|\bwhat('s| is) (a |your |a good )?(good )?number\b|\bnumber (for you|if we)\b|^number$|^(and )?your number$|^number you('re| are) (on|calling from)$"),
+                    r"|\bwhat('s| is) (a |your |a good )?(good )?number\b|\bnumber (for you|if we)\b|^number$|^number you('re| are) (on|calling from)$|\byour (phone )?number\b|\bnumber you('re| are) on\b"
+                    r"|\bwhat number (are you on|can i|should (we|i)|do (we|i))\b|\bnumber,? phone\b|\bphone,? you got a number\b|\byou got a number\b"),
     "consc": re.compile(r"\b(awake|conscious|responsive|answering you)\b|\b(will|does|can|is) (he|she|they) answer(ing)? (you|me)\b"),
     "breath_norm_q": re.compile(r"\bbreath\w*\b.*\bnormal\w*\b|\bnormal\w*\b.*\bbreath\w*\b|\bhow('s| is) (he|she|they) breathing\b"
                                 r"|\b(snoring|gasping)\b|\bdescribe the breathing\b|^is it normal\b"),
-    "breath_q": re.compile(r"\bbreath(ing|e)\b"),
+    "breath_q": re.compile(r"\bbreath(ing|e)\b|\bgetting (any )?air\b"),
     "recog": re.compile(r"\bnot (breathing normally|normal breathing)\b|\b(isn't|aren't|is not|are not|that's not|thats not|not) normal breathing\b"
-                        r"|\bcardiac arrest\b|\bheart (has )?stopped\b|\btreat it as not breathing\b"
+                        r"|\bcardiac arrest\b|\b(that'?s|this is) (an )?arrest\b|\bheart (has )?stopped\b|\btreat it as not breathing\b"
                         r"|\b(start|starting|begin|do|doing) (cpr|chest compressions|compressions)\b|\b(how to do|through|start) cpr\b"),
     "floor": re.compile(r"\b(get|pull|move|drag|slide|lift) (him|her|them) off the \w+\b.{0,40}\b(floor|ground)\b|"
                         r"\b(get|pull|put|move|lay|lower|drag|slide)\b.{0,30}\b(floor|ground)\b|\b(be|onto|to) (on )?the (floor|ground)\b|\b(need|want) (him|her|them) (down )?on the (floor|ground)\b"
-                       r"|\b(get|pull|put|lay|roll)\b.{0,15}\bflat on (his|her|their) back\b"),
+                       r"|\b(get|pull|put|lay|roll)\b.{0,15}\bflat on (his|her|their) back\b|\b(lay|put|get) (him|her|them)( down)? flat\b"
+                       r"|^flat on (his|her|their) back$|\bonto the (pavement|ground|floor)\b"),
     "hands": re.compile(r"\b(center|centre|middle) of (the |his |her |their )?chest\b|\bhands? on (his|her|their|the) chest\b|\bother hand on top\b"),
     "push": re.compile(r"\b(push|press|pump)(ing)?\b(\s+\w+){0,3}?\s+(hard|fast|down)\b|\bpush hard\b|\bkeep (pushing|pressing)\b"),
     "count": re.compile(r"\bcount\b|\bone two three\b"),
@@ -50,46 +52,49 @@ P = {
     "can_speak": re.compile(rf"\b(can|could|is|are|was|were) {SUBJ} (still |even |able to )?(talk|talking|speak|speaking"
                             r"|cough|coughing|say anything|make (a |any )?(sound|noise))\b(?! (normal|clear|strange|funny|right(?! now)|okay|ok|well))"),
     "back_blows": re.compile(r"\bback blows?\b|\bblows? (on|to|between) (his|her|their|the) (back|shoulder)"
-                             r"|\b(hit|slap|strike|thump|pound)\b.{0,20}\b(his|her|their|the) back\b|\bbetween (the|his|her|their) shoulder blades\b"),
+                             r"|\b(hit|slap|strike|thump|pound)\b.{0,20}\b(his|her|their|the) back\b|\bbetween (the|his|her|their) shoulder blades\b|\bback then (belly|thrusts?)\b"),
     "abd": re.compile(r"\babdominal thrusts?\b|\b(5|five) thrusts\b|\bback blows? (and|then) (five |5 )?thrusts\b|\bheimlich\b|\b(above|over) (the|his|her|their) (belly button|navel)\b"
-                      r"|\b(in and up|inward and upward|up and in)\b"),
-    "alternate": re.compile(r"\balternat\w*\b|\bback and forth\b|\bswitch(ing)? between\b|\bkeep (doing|giving|repeating) (that|it|this|them|those)\b.{0,30}\buntil\b|\bkeep repeating\b|\bover and over\b"),
+                      r"|\b(in and up|inward and upward|up and in)\b|\bback then (belly|thrusts?)\b"),
+    "alternate": re.compile(r"\balternat\w*\b|\bback and forth\b|\bswitch(ing)? between\b|\bkeep (doing|giving|repeating) (that|it|this|them|those)\b.{0,30}\buntil\b|\bkeep repeating\b|\bover and over\b|\bkeep (swapping|switching)\b|\bback then (belly|thrusts?)\b"),
     # stroke, ST3-ST6
     "face": re.compile(r"\bsmile\b|\bdroop\w*\b|\bone side of (the|his|her|their) (face|mouth)\b|\b(his|her|their) face\b"),
     "arm": re.compile(r"\b(raise|lift|hold|put up|stretch out)\b.{0,25}\barms?\b|\barms?\b.{0,20}\b(drift\w*|drop\w*|weak\w*|numb\w*)\b"
                       r"|\b(drift\w*|weak\w*|numb\w*)\b.{0,20}\barms?\b|\bone drift\w*\b"),
-    "speech": re.compile(r"\bspeech\b|\bslur\w*\b|\b(repeat|say) (after me|a (simple )?(sentence|phrase))\b"
+    "speech": re.compile(r"\bspeech\b|\bslur\w*\b|\b(repeat|say) (after me|a (simple )?(sentence|phrase))\b|\b(have|get) (him|her|them) (to )?say\b"
                          r"|\b(talk\w*|speak\w*) (normal\w*|clear\w*|strange\w*|funny)\b"),
     "lkw": re.compile(r"\blast (known|seen)\b|\blast\b.{0,15}\b(normal|her usual|his usual|their usual)\b|\blast time (he|she|they) (was|were) (normal|fine|okay|ok|well)\b"
                       r"|\bwhen was (he|she|they) (last )?(normal|fine|okay|ok|well|himself|herself)\b|\b(before|when) (he|she|they) went to (bed|sleep)\b|\bwhen did (he|she|they) go to (bed|sleep)\b"
-                      r"|\blast (see|saw) (him|her|them) (fine|normal|okay|ok|well)\b"),
+                      r"|\blast (see|saw) (him|her|them) (fine|normal|okay|ok|well)\b|\blast time you saw (him|her|them) (fine|normal|okay|ok|well)\b"),
     # overdose, OD6-OD7
     "substance": re.compile(r"\bwhat (did |might |could |has |have |do you think )?(he|she|they) (take|took|taken|use|used|swallow\w*)\b"
                             r"|\b(did|has|have) (he|she|they) (take|taken|use|used) (any )?(anything|something|drugs?|pills?)\b"
                             r"|\b(took|taken|using) (any )?(anything|something|drugs?|pills?)\b|^take anything\b"),  # not "does he take anything for his heart"
     "naloxone_q": re.compile(r"\b(naloxone|narcan)\b"),
     "naloxone": re.compile(r"\b(use|give|get|grab|spray|bring)\b.{0,30}\b(naloxone|narcan|the kit|nasal spray)\b"
-                           r"|\b(use|spray) it\b.{0,25}\b(package|directed|directions|instructions)\b|\bdo what the package says\b"
+                           r"|\b(use|spray) it\b.{0,25}\b(package|directed|directions|instructions)\b|\bdo what the package says\b|\bfollow the (box|package|instructions|directions)\b"
                            r"|\b(spray|put|insert|push)\b.{0,30}\b(in|into|up) (one|each|the other|his|her|their|his other|her other|their other) nostril\b"),
     # structure fire, FI3-FI7
     "inside": re.compile(r"\b(anyone|anybody|someone|somebody|people|everyone|everybody)\b.{0,20}\b(inside|in there|in the (house|building)|still in|left in|upstairs)\b"
-                         r"|\bis (everyone|everybody) out\b|\bwho (else )?is (still )?(inside|in there)\b"),
-    "get_out": re.compile(r"\bget (everyone |everybody |yourself )?out(side)?\b|\b(go|leave|evacuate)\b.{0,15}\b(outside|the house|the building)\b|\bstay low\b|\bcrawl\b"),
+                         r"|\bis (everyone|everybody) out\b|\bwho (else )?is (still )?(inside|in there)\b"
+                         r"|\b(anyone|anybody|someone|somebody)\b.{0,20}\b(in the (apartment|home|unit)|with you|besides you)\b"),
+    "get_out": re.compile(r"\bget (everyone |everybody |yourself )?out(side)?\b|\b(go|leave|evacuate)\b.{0,15}\b(outside|the house|the building)\b|\bstay low\b.{0,30}\b(smoke|floor|out|outside|exit|door|stairs)\b|\bcrawl\b|^(everybody|everyone) out\b"),
     "close_doors": re.compile(r"\b(close|shut)\b.{0,25}\bdoors?\b|\bdoors? (closed|shut)\b"),
     "stay_out": re.compile(r"\bstay out\w*\b|\b(don'?t|do not|never) go back( in\w*)?\b"),
-    "stay_on_line": re.compile(r"\b(stay|staying|keep you) on the (line|phone)\b|\b(don'?t|do not) hang up\b|\bstay with me\b"),
+    "stay_on_line": re.compile(r"\b(stay|staying|keep you|hang) on the (line|phone)\b|\b(don'?t|do not) hang up\b|\bstay with me\b"
+                                r"|\bstay on (with me|till|until)\b"),
     # domestic violence, DV2-DV7
     "safe_to_talk": re.compile(r"\b(safe|free|okay|ok) (for you )?to (talk|speak)\b|\b(are|were) you (okay|ok|able) to (talk|speak)\b|\b(talk|speak) freely\b|\byes or no\b"
                                r"|\b(can|could) you (talk|speak)\b"),
     "caller_safe": re.compile(r"\bare you (somewhere |in a )?safe\b(?! to)|\b(somewhere|someplace|a place) safe\b|\bsafe (place|location|room|spot)\b"
                               r"|\block (the |your )?door\b|\b(don'?t|do not) go (over|next door)\b"),
     "suspect": re.compile(r"\bwhere('s| is) (he|she|they)( right)? now\b|\bwhere('s| is) (the (suspect|person|man|woman|guy|attacker)|your (partner|boyfriend|husband|wife|girlfriend|ex))\b"
-                          r"|^(and )?where('s| is) (he|she|they)( now)?$|\b(is|are) (he|she|they|the (man|woman|guy|person)) still (there|in|inside|home|here|around)\b|\bwhich room is (he|she|they)\b|\bdid (he|she|they) leave\b|\bwhere did (he|she|they) go\b"),
+                          r"|^(and )?where('s| is) (he|she|they)( now)?$|\b(is|are) (he|she|they|the (man|woman|guy|person)) still (there|in|inside|home|here|around)\b|\bwhich room is (he|she|they)\b|\bdid (he|she|they) leave\b|\bwhere did (he|she|they) go\b"
+                          r"|\bwhere('s| is) (he|she|they) at\b|\bwhere the (man|woman|guy|person|suspect) is\b"),
     "weapons": re.compile(r"\bweapons?\b|\bguns?\b|\bknife\b|\bknives\b|\bfirearms?\b|\barmed\b"),
     "injuries": re.compile(r"\b(are|is|were|was|did) (you|anyone|anybody|someone|he|she|they)( \w+)? (hurt|injured|bleeding)\b|\bget hurt\b"
-                           r"|\binjur(y|ies|ed)\b|\bneed (an ambulance|medical)\b"),
+                           r"|\binjur(y|ies|ed)\b|\bneeds? (an ambulance|medical)\b|\b(anyone|anybody|someone|you) hurt\b"),
     "others": re.compile(r"\b(anyone|anybody|someone|somebody) else\b|\bwho else\b|\b(kids|children|child|baby|babies)\b"
-                         r"|\bare you alone\b"),
+                         r"|\b(are )?you alone\b|\b(anyone|anybody|someone|somebody)\b.{0,20}\b(with you|besides you)\b"),
 }
 # Instructions a negator would wrongly cancel: "don't hang up" IS the instruction.
 NEGATIVE_FORM = {"stay_out", "stay_on_line", "caller_safe"}
@@ -115,9 +120,10 @@ COMMAND_START = re.compile(r"^(i need you to|i want you to|you need to|you have 
 ASK_FRAME = re.compile(r"\b(tell me|i need to know|let me know|check (if|whether)|see if|find out|ask (him|her|them)|have (him|her|them)|can you)\b")
 # "you're doing back blows" acknowledges, it does not instruct ("you need to", "you're going to" still do)
 STATUS = re.compile(r"^(you('re| are|'ve| have)?|(he|she|they)('s|'re| is| are)?) (?!(going|gonna|got to)\b)(\w+ing|\w+ed|got|gave|did|put|shut|done|given|used)\b")
+ASK_ABOUT = re.compile(r"^(do you want( me)? to|would you like|should (i|we)|want me to|shall (i|we))\b")
 NEG_START = re.compile(r"^(don'?t|do not|never|not yet)\b")
 # "if he stops breathing we start CPR", "we'll get her on the floor in a minute": not done now, so no credit
-NOT_NOW = re.compile(r"^(if|unless|in case)\b|\bin a (minute|sec|second|moment|bit)\b|\blater\b")
+NOT_NOW = re.compile(r"^(if|unless|in case)\b|\bin a (minute|sec|second|moment|bit)\b|\blater\b|\b(is|are) next\b")
 ECHO_FILLER = re.compile(r"^((okay|ok|so|alright|all right|right|got it|i understand|i see|you said|understood|yeah|yes|good|oh|um+|uh+|and|well|now)\b ?)+")
 STOP = set("a an the and or but so to of in on at for with is are was were be been it it's its that this there there's he she they him her them "
            "his their he's she's they're i i'm me my you you're your we our just still now okay ok yeah got right all".split())
@@ -183,13 +189,17 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
         echo = not is_q and _is_echo(c, said)  # restating the caller asks and instructs nothing
         q_like = is_q or bool(WH_START.match(body) or ASK_FRAME.search(body))   # "just tell me is she awake"
         asks = q_like or bool(COMMAND_START.match(body))
-        status, neg, not_now = bool(STATUS.match(body)), bool(NEG_START.match(body)), cond or bool(NOT_NOW.search(body))
+        status, neg = bool(STATUS.match(body)), bool(NEG_START.match(body))
+        about = bool(ASK_ABOUT.match(body))   # "should I have him smile?" asks the caller nothing
+        not_now = cond or bool(NOT_NOW.search(body)) or about
         hit = lambda k: R[k].search(c)  # noqa: E731
         if hit("addr") and not echo and not not_now:
             found.setdefault(E.ASKED_ADDRESS, "addr")
         if hit("apt") and not echo and not not_now:
             found.setdefault(E.ASKED_APARTMENT, "apt")
-        if hit("cb") and not echo and not not_now and not OTHERS_PHONE.search(c):
+        m = hit("cb")
+        where_from = m and m.group(0) == "calling from" and (hit("apt") or hit("addr") or "where" in c)
+        if m and not where_from and not echo and not not_now and not OTHERS_PHONE.search(c):
             found.setdefault(E.ASKED_CALLBACK, "cb")
         if q_like and hit("consc"):
             found.setdefault(E.ASKED_CONSCIOUS, "consc")
@@ -217,7 +227,7 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
             found.setdefault(E.INSTRUCTED_CONTINUE, "cont")
         for key, ev, when in PACK_RULES:
             m = P[key].search(c)
-            if not m or echo or (when == "q" and not is_q) or (when == "any" and (neg or not asks)):
+            if not m or echo or (when == "q" and not is_q) or (when == "any" and (neg or not asks or (not_now and not cond))):
                 continue
             if when == "cmd" and (status or not_now):
                 continue
