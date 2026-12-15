@@ -266,6 +266,8 @@ pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .
 .track .evt.ok::before { content: "✓ "; }
 .track .evt.late { color: var(--amber); border-color: #6a4c1f; }
 .track .evt.late::before { content: "! "; }
+.track .evt.pending { color: var(--muted); border-color: var(--line); border-style: dashed; white-space: normal; }   /* the words carry it: never cut them off */
+.track .evt.pending::before { content: "? "; }
 @media (prefers-reduced-motion: no-preference) { .track .evt { animation: fade var(--med) ease-out; } }
 .locked { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; list-style: none; padding: 0; margin: 0; }
 .locked li { padding: 6px 8px; font-size: .8rem; border: 1px dashed var(--line); border-radius: 4px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
