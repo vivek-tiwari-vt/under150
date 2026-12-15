@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import secrets
 import sqlite3
+import time
 from collections import Counter
 
 from under150.domain.models import (
@@ -119,6 +120,49 @@ def connect(path: str) -> sqlite3.Connection:
         conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
     return conn
+
+
+RATE_KEEP_S = 86_400  # rate-limit rows older than a day count for no window (the longest in api/app.py is 10 minutes)
+_CALL_TABLES = ("contests", "call_cards", "feedback", "events", "utterances")  # contests point at events
+
+
+def purge(conn: sqlite3.Connection, days: int, now: float) -> dict[str, int]:
+    """Delete calls started more than `days` days before `now` (unix seconds), with their transcript, events,
+    feedback, contests, card link and recording id; drill calls of a purged call go with it. Also trainees left
+    with no call and rate-limit rows older than RATE_KEEP_S. Uploaded cards stay. days <= 0: nothing, {}.
+    One transaction. Returns rows deleted per table."""
+    if days <= 0:
+        return {}
+    cutoff = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(now - days * 86_400))
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        conn.execute("CREATE TEMP TABLE IF NOT EXISTS purge_ids (id TEXT PRIMARY KEY)")
+        conn.execute("DELETE FROM purge_ids")
+        conn.execute("INSERT INTO purge_ids SELECT id FROM calls WHERE started_at < ?", (cutoff,))
+        conn.execute(  # drills of drills too: repeat until no new child is found
+            "WITH RECURSIVE kids(id) AS (SELECT id FROM purge_ids UNION SELECT d.call_id FROM drills d JOIN kids "
+            "ON d.parent_id = kids.id) INSERT OR IGNORE INTO purge_ids SELECT id FROM kids"
+        )
+        gone = {
+            t: conn.execute(f"DELETE FROM {t} WHERE call_id IN (SELECT id FROM purge_ids)").rowcount
+            for t in _CALL_TABLES
+        }
+        gone["drills"] = conn.execute(
+            "DELETE FROM drills WHERE call_id IN (SELECT id FROM purge_ids) OR parent_id IN (SELECT id FROM purge_ids)"
+        ).rowcount
+        gone["calls"] = conn.execute("DELETE FROM calls WHERE id IN (SELECT id FROM purge_ids)").rowcount
+        gone["trainees"] = conn.execute(
+            "DELETE FROM trainees WHERE first_seen < ? AND id NOT IN (SELECT trainee_id FROM calls "
+            "WHERE trainee_id IS NOT NULL)",
+            (cutoff,),
+        ).rowcount
+        gone["rate_hits"] = conn.execute("DELETE FROM rate_hits WHERE t < ?", (now - RATE_KEEP_S,)).rowcount
+        conn.execute("DELETE FROM purge_ids")
+    except BaseException:
+        conn.rollback()
+        raise
+    conn.commit()
+    return gone
 
 
 def hits(conn: sqlite3.Connection, key: str, since: float) -> list[float]:

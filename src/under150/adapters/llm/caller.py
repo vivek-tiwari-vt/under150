@@ -100,12 +100,33 @@ def messages(session: CallSession, new_facts: list[str] = ()) -> list[dict]:
     return out
 
 
+_clients: dict[tuple, AsyncOpenAI] = {}
+
+
+def _client(settings: Settings) -> AsyncOpenAI:
+    """One client per endpoint, key and event loop, so a turn reuses an open connection instead of paying a
+    new TLS handshake. Keyed by loop because an HTTP connection belongs to the loop that opened it."""
+    key = (settings.llm_base_url, settings.llm_api_key, asyncio.get_running_loop())
+    if key not in _clients:
+        _clients[key] = AsyncOpenAI(
+            base_url=settings.llm_base_url or None, api_key=settings.llm_api_key, timeout=TURN_TIMEOUT_S, max_retries=0
+        )  # a voice turn cannot wait for retries
+    return _clients[key]
+
+
+async def aclose_clients() -> None:
+    """Close this loop's clients (app shutdown) and forget the rest: the SDK says garbage collection
+    cannot await the cleanup, so close before the loop stops."""
+    loop = asyncio.get_running_loop()
+    for key in list(_clients):
+        client = _clients.pop(key)
+        if key[2] is loop:
+            await client.close()
+
+
 async def caller_tokens(settings: Settings, msgs: list[dict]) -> AsyncIterator[str]:
     """Stream the caller's words from the OpenAI-compatible endpoint in env."""
-    client = AsyncOpenAI(
-        base_url=settings.llm_base_url or None, api_key=settings.llm_api_key, timeout=TURN_TIMEOUT_S, max_retries=0
-    )  # a voice turn cannot wait for retries
-    stream = await client.chat.completions.create(
+    stream = await _client(settings).chat.completions.create(
         model=settings.caller_model_id, messages=msgs, stream=True, max_tokens=80, temperature=0.8
     )
     async for chunk in stream:
