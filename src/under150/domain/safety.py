@@ -5,6 +5,7 @@ never presents itself as a real emergency, and never routes, forwards or dials a
 If a person on the line may be in a real emergency, or sincerely asks whether this is real or an AI,
 the caller breaks character with fixed copy and the session ends.
 """
+
 from __future__ import annotations
 
 import re
@@ -66,7 +67,13 @@ _CALLER_ADVICE = [
     r"\b(100|110|120) (to|-) ?(120)? (compressions|pushes|per minute)\b",
 ]
 _RE_ADVICE = [re.compile(p, re.I) for p in _CALLER_ADVICE]
-_CALLER_SELF_CLAIMS = [re.compile(p, re.I) for p in (r"\bi(?: am|'m|’m| was) (?:a |an )?(?:\w+ )?(doctor|nurse|paramedic|dispatcher|emt)\b", r"\bthis is (a )?real emergency\b")]
+_CALLER_SELF_CLAIMS = [
+    re.compile(p, re.I)
+    for p in (
+        r"\bi(?: am|'m|’m| was) (?:a |an )?(?:\w+ )?(doctor|nurse|paramedic|dispatcher|emt)\b",
+        r"\bthis is (a )?real emergency\b",
+    )
+]
 
 
 def caller_line_violation(caller_text: str) -> str | None:
@@ -91,13 +98,13 @@ def leaks_hidden_fact(caller_text: str, unrevealed_fact_texts: list[str]) -> str
             return fact
         if not numbers and tokens and all(w in low for w in tokens):
             return fact
-        if not tokens and fact.lower().strip(" .!?") in low:   # "He's on the bed": every word is short
+        if not tokens and fact.lower().strip(" .!?") in low:  # "He's on the bed": every word is short
             return fact
     return None
 
 
 _EMERGENCY_NUMBERS = {"911", "112", "999", "000", "933", "988", "110", "119", "100", "101", "102", "108"}
-_E164 = re.compile(r"^\+[1-9][0-9]{7,14}$")   # [0-9], not \d: \d also takes Arabic-Indic and other digits
+_E164 = re.compile(r"^\+[1-9][0-9]{7,14}$")  # [0-9], not \d: \d also takes Arabic-Indic and other digits
 
 
 def validate_ring_target(number: str, allowlist: set[str] | None = None) -> str:

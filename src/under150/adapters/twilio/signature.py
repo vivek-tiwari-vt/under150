@@ -2,6 +2,7 @@
 on Dec 13, 2026 (scripts/bench/check_signature_vs_sdk.py). ConversationRelay signs the initial
 WebSocket handshake the same way as a webhook (onboarding docs, verified Dec 13): URL + no params.
 """
+
 from __future__ import annotations
 
 import base64

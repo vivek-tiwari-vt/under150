@@ -1,4 +1,5 @@
 """US2: 'Ring me' calls a tester's phone, behind an access code, never an emergency number."""
+
 import httpx
 
 from under150.api.app import app
@@ -35,7 +36,6 @@ async def test_places_call(monkeypatch):
 
 
 async def test_allowlist_rate_limit_and_ring_url(monkeypatch):
-    from under150.api import app as appmod
     monkeypatch.setenv("RING_ME_ACCESS_CODE", "code-b")
     monkeypatch.setenv("RING_ME_ALLOWLIST", "+13125550100")
     monkeypatch.setenv("PUBLIC_BASE_URL", "https://line.example")
@@ -46,7 +46,7 @@ async def test_allowlist_rate_limit_and_ring_url(monkeypatch):
         return "CA_fake1234"
 
     monkeypatch.setattr("under150.adapters.twilio.voice.TwilioVoice.ring", fake_ring)
-    assert (await _ring({"to": "+13125550111", "access_code": "code-b"})).status_code == 400   # not allowlisted
+    assert (await _ring({"to": "+13125550111", "access_code": "code-b"})).status_code == 400  # not allowlisted
     codes = [(await _ring({"to": "+13125550100", "access_code": "code-b"})).status_code for _ in range(4)]
     assert codes == [200, 200, 200, 429]
     assert urls[0] == "https://line.example/twiml/voice?kind=ring_me"
@@ -65,6 +65,7 @@ async def test_twilio_rest_call_shape():
         return httpx.Response(201, json={"sid": "CA0123456789"})
 
     from under150.adapters.twilio.voice import TwilioVoice
+
     v = TwilioVoice("AC_test", "tok", "+13125550199", transport=httpx.MockTransport(handler))
     assert await v.ring("+13125550100", "https://line.example/twiml/voice?kind=ring_me") == "CA0123456789"
     assert seen["url"].endswith("/Accounts/AC_test/Calls.json")

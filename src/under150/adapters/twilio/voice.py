@@ -1,5 +1,6 @@
 """Outbound Twilio REST calls: 'Ring me' (outbound call) and recordings. Network code.
 Every target passes domain.safety.validate_ring_target first (no emergency or short codes)."""
+
 from __future__ import annotations
 
 import httpx
@@ -8,8 +9,9 @@ API = "https://api.twilio.com/2010-04-01"
 
 
 class TwilioVoice:
-    def __init__(self, account_sid: str, auth_token: str, from_number: str,
-                 transport: httpx.AsyncBaseTransport | None = None) -> None:
+    def __init__(
+        self, account_sid: str, auth_token: str, from_number: str, transport: httpx.AsyncBaseTransport | None = None
+    ) -> None:
         self._sid, self._from = account_sid, from_number
         self._http = httpx.AsyncClient(base_url=API, auth=(account_sid, auth_token), timeout=10, transport=transport)
 

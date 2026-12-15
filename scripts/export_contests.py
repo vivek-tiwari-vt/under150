@@ -1,7 +1,8 @@
 """Print every contested event as a JSONL eval case to relabel (the red-first loop, issue #11).
 
-    uv run python scripts/export_contests.py >> evals/contested_cases.jsonl
+uv run python scripts/export_contests.py >> evals/contested_cases.jsonl
 """
+
 from __future__ import annotations
 
 import sys

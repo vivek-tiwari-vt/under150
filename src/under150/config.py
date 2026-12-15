@@ -1,4 +1,5 @@
 """All env reads live here. Domain code never reads env."""
+
 from __future__ import annotations
 
 import os
@@ -26,10 +27,10 @@ class Settings:
     server_salt: str
     database_path: str
     sms_enabled: bool
-    relay_capture_dir: str = ""   # set for the first real call: saves one redacted frame per type
-    twilio_api_key_sid: str = ""      # browser call (US12): an API key signs the access token
+    relay_capture_dir: str = ""  # set for the first real call: saves one redacted frame per type
+    twilio_api_key_sid: str = ""  # browser call (US12): an API key signs the access token
     twilio_api_key_secret: str = ""
-    twilio_twiml_app_sid: str = ""    # TwiML App whose Voice URL is /twiml/voice?kind=browser
+    twilio_twiml_app_sid: str = ""  # TwiML App whose Voice URL is /twiml/voice?kind=browser
 
 
 def load() -> Settings:

@@ -1,4 +1,5 @@
 """Green now: the models enforce Law 1 (traceability) and synthetic-only scenarios."""
+
 import pytest
 
 from under150.domain.models import Detector, EventType, FeedbackItem, ProtocolEvent, Scenario, Scorecard, Intervals
@@ -6,8 +7,14 @@ from under150.domain.models import Detector, EventType, FeedbackItem, ProtocolEv
 
 def test_feedback_needs_protocol_line():
     with pytest.raises(ValueError):
-        FeedbackItem(kind="late", message="Recognition was late", protocol_line_id="", quoted_line="x",
-                     evidence_t_ms=1000, evidence_text="he is gasping")
+        FeedbackItem(
+            kind="late",
+            message="Recognition was late",
+            protocol_line_id="",
+            quoted_line="x",
+            evidence_t_ms=1000,
+            evidence_text="he is gasping",
+        )
 
 
 def test_late_feedback_needs_call_evidence():
@@ -16,7 +23,9 @@ def test_late_feedback_needs_call_evidence():
 
 
 def test_missed_feedback_may_have_no_moment():
-    f = FeedbackItem(kind="missed", message="Apartment never asked", protocol_line_id="L1", quoted_line="Get the address...")
+    f = FeedbackItem(
+        kind="missed", message="Apartment never asked", protocol_line_id="L1", quoted_line="Get the address..."
+    )
     assert f.evidence_t_ms is None
 
 
@@ -40,6 +49,7 @@ def test_scorecard_is_always_training(s1):
 
 def test_all_scenarios_load():
     from under150.domain.scenario import SCENARIOS, load_scenario
+
     ids = [p.stem for p in SCENARIOS.glob("*.json")]
     assert len(ids) >= 3
     for i in ids:
@@ -50,9 +60,11 @@ def test_harness_bot_twiml_speaks_every_turn_and_ends_with_star():
     import json
     import sys
     from pathlib import Path
+
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root / "scripts" / "harness"))
     from bot_twiml import bot_twiml
+
     case = json.loads((root / "evals" / "seed_cases.jsonl").read_text().splitlines()[0])
     x = bot_twiml(case)
     assert x.count("<Say") == len(case["turns"]) and x.rstrip().endswith("</Response>") and 'digits="*"' in x

@@ -1,4 +1,5 @@
 """US11 (nice, gated on A2P 10DLC approval): the SMS scorecard is short and links the report."""
+
 import json
 import logging
 
@@ -13,8 +14,14 @@ from under150.domain.safety import NOT_A_PROTOCOL
 
 
 def test_sms_is_short_with_link():
-    fb = [FeedbackItem(kind="missed", message="Apartment never asked", protocol_line_id="L1", quoted_line="Get the address...")]
-    body = sms_scorecard(Intervals(recognition_ms=112_000, first_compression_ms=151_000), fb, "https://example.test/r/abc")
+    fb = [
+        FeedbackItem(
+            kind="missed", message="Apartment never asked", protocol_line_id="L1", quoted_line="Get the address..."
+        )
+    ]
+    body = sms_scorecard(
+        Intervals(recognition_ms=112_000, first_compression_ms=151_000), fb, "https://example.test/r/abc"
+    )
     assert len(body) <= 320 and "1:52" in body and "https://example.test/r/abc" in body and "Training" in body
 
 
@@ -25,7 +32,7 @@ def test_both_sms_times_say_practice_target_like_the_voice_debrief():
 
 # --- #23 offline part: the text carries the full disclaimer, and the sender is gated and safe ---
 
-_SHORT_FORM = "Not a certified protocol."   # the training-line-safety skill's short form (rule 5)
+_SHORT_FORM = "Not a certified protocol."  # the training-line-safety skill's short form (rule 5)
 _LINK = "https://under150.onrender.com/report.html?id=c_0123456789abcdef"
 
 
@@ -60,13 +67,22 @@ def test_sms_is_plain_gsm_text():
 
 def _settings(enabled: bool, allow: frozenset[str] = frozenset()) -> Settings:
     blank = {f: "" for f in Settings.__dataclass_fields__}
-    return Settings(**{**blank, "twilio_account_sid": "AC" + "0" * 32, "twilio_auth_token": "tok",
-                       "twilio_phone_number": "+13125550100", "ring_me_allowlist": allow, "sms_enabled": enabled})
+    return Settings(
+        **{
+            **blank,
+            "twilio_account_sid": "AC" + "0" * 32,
+            "twilio_auth_token": "tok",
+            "twilio_phone_number": "+13125550100",
+            "ring_me_allowlist": allow,
+            "sms_enabled": enabled,
+        }
+    )
 
 
 def _no_network():
     def handler(request):
         raise AssertionError(f"no request expected, got {request.url}")
+
     return httpx.MockTransport(handler)
 
 
@@ -82,7 +98,9 @@ async def test_sms_never_goes_to_emergency_numbers_short_codes_or_partial_number
 
 async def test_sms_respects_the_tester_allowlist_like_ring_me():
     with pytest.raises(ValueError):
-        await send_scorecard(_settings(True, frozenset({"+13125550111"})), "+13125550199", "hi", transport=_no_network())
+        await send_scorecard(
+            _settings(True, frozenset({"+13125550111"})), "+13125550199", "hi", transport=_no_network()
+        )
 
 
 async def test_sms_body_over_320_is_refused():
@@ -98,7 +116,9 @@ async def test_sms_posts_to_messages_and_never_logs_the_number(caplog):
         return httpx.Response(201, json={"sid": "SM" + "1" * 32, "to": "+13125550199"})
 
     caplog.set_level(logging.DEBUG)
-    sid = await send_scorecard(_settings(True), "+1 (312) 555-0199", "Training call.", transport=httpx.MockTransport(handler))
+    sid = await send_scorecard(
+        _settings(True), "+1 (312) 555-0199", "Training call.", transport=httpx.MockTransport(handler)
+    )
     assert sid == "SM" + "1" * 32
     assert seen["path"] == f"/2010-04-01/Accounts/AC{'0' * 32}/Messages.json"
     assert seen["form"] == {"To": "+13125550199", "From": "+13125550100", "Body": "Training call."}

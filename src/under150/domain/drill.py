@@ -5,6 +5,7 @@ The moment is the trainee turn whose caller reply is the cue for the step (CUE),
 that asked about breathing, answered "he's making this snoring, gasping sound": calling the arrest is
 the next decision. A step with no cue on this call restarts from the beginning.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -12,8 +13,17 @@ from dataclasses import dataclass
 from under150.domain.clock import RECOGNITION_SIGNALS, fmt_mmss, seconds
 from under150.domain.debrief import CARDIAC_REQUIRED, MISSED_SAY, _first, _item
 from under150.domain.models import (
-    COMPRESSION_TARGET_MS, RECOGNITION_TARGET_MS, CallType, EventType as E, FeedbackItem, Intervals, ProtocolEvent,
-    ProtocolLine, Scenario, Speaker, Utterance,
+    COMPRESSION_TARGET_MS,
+    RECOGNITION_TARGET_MS,
+    CallType,
+    EventType as E,
+    FeedbackItem,
+    Intervals,
+    ProtocolEvent,
+    ProtocolLine,
+    Scenario,
+    Speaker,
+    Utterance,
 )
 from under150.domain.scenario import initial_state
 from under150.domain.session import CallSession
@@ -41,9 +51,9 @@ CUE: dict[E, tuple[E, ...]] = {
 
 @dataclass(frozen=True)
 class Moment:
-    target: E                 # the step to practise
-    cue_t_ms: int | None      # the trainee turn the drill restarts after; None = from the start
-    before_ms: int | None     # when the step happened on the first try; None = missed
+    target: E  # the step to practise
+    cue_t_ms: int | None  # the trainee turn the drill restarts after; None = from the start
+    before_ms: int | None  # when the step happened on the first try; None = missed
 
 
 def achieves(target: E) -> frozenset[E]:
@@ -67,16 +77,20 @@ def _slips(s: Scenario, events: list[ProtocolEvent], iv: Intervals) -> list[tupl
     out: list[tuple[E, int | None]] = []
     breath = _first(events, {E.ASKED_BREATHING, E.ASKED_BREATHING_NORMALLY})
     rec = iv.recognition_ms
-    if rec is None or rec >= RECOGNITION_TARGET_MS or (breath and rec - breath.t_ms > 15_000):   # the agonal trap rule
+    if rec is None or rec >= RECOGNITION_TARGET_MS or (breath and rec - breath.t_ms > 15_000):  # the agonal trap rule
         out.append((E.RECOGNIZED_ARREST, rec))
     for e in dict.fromkeys((*CARDIAC_REQUIRED, *s.compressions_require)):
         if e is E.RECOGNIZED_ARREST:
             continue
         if e not in seen:
             out.append((e, None))
-        elif e in s.compressions_require and iv.first_compression_ms is not None \
-                and iv.first_compression_ms >= COMPRESSION_TARGET_MS and _first(events, {e}).t_ms == iv.first_compression_ms:
-            out.append((e, iv.first_compression_ms))   # the instruction that completed the set late
+        elif (
+            e in s.compressions_require
+            and iv.first_compression_ms is not None
+            and iv.first_compression_ms >= COMPRESSION_TARGET_MS
+            and _first(events, {e}).t_ms == iv.first_compression_ms
+        ):
+            out.append((e, iv.first_compression_ms))  # the instruction that completed the set late
     return out
 
 
@@ -95,7 +109,7 @@ def replay(s: Scenario, card: dict[str, ProtocolLine], transcript: list[Utteranc
     for u in transcript:
         if u.speaker is Speaker.TRAINEE:
             ses.on_prompt(u.text, u.t_ms)
-        else:   # caller lines and the fixed system lines (a dropped call) as they were spoken
+        else:  # caller lines and the fixed system lines (a dropped call) as they were spoken
             ses.transcript.append(u.model_copy())
     return ses
 
@@ -117,16 +131,15 @@ def _after_cue(ms: int) -> str:
     return "under a second after the cue" if ms < 1000 else f"{seconds(ms // 1000)} after the cue"
 
 
-def drill_feedback(s: Scenario, m: Moment, drill_events: list[ProtocolEvent],
-                   card: dict[str, ProtocolLine]) -> list[FeedbackItem | str]:
+def drill_feedback(
+    s: Scenario, m: Moment, drill_events: list[ProtocolEvent], card: dict[str, ProtocolLine]
+) -> list[FeedbackItem | str]:
     """One cited item: the step done in the drill (with seconds from the cue, before and after) or missed again."""
     start = m.cue_t_ms or 0
     hit = _first([e for e in drill_events if e.t_ms > (-1 if m.cue_t_ms is None else m.cue_t_ms)], achieves(m.target))
-    first = ("missed it" if m.before_ms is None
-             else f"{fmt_mmss(m.before_ms)}, {_after_cue(m.before_ms - start)}")
+    first = "missed it" if m.before_ms is None else f"{fmt_mmss(m.before_ms)}, {_after_cue(m.before_ms - start)}"
     if hit is None:
         msg = f"In the drill it still wasn't heard (first try: {first}). " + MISSED_SAY.get(m.target, "")
         return [_item(card, m.target.value, "missed", msg.strip())]
-    msg = (f"In the drill: {fmt_mmss(hit.t_ms)}, {_after_cue(hit.t_ms - start)}. "
-           f"First try: {first}.")
+    msg = f"In the drill: {fmt_mmss(hit.t_ms)}, {_after_cue(hit.t_ms - start)}. First try: {first}."
     return [_item(card, m.target.value, "met", msg, hit)]

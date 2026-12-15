@@ -18,6 +18,7 @@ so the measured overhead includes event detection.
 
 Produced docs/DECISIONS.md D3.   uv run python scripts/bench/spike_turn_latency.py
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -30,6 +31,7 @@ from pathlib import Path
 import warnings
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+
 with warnings.catch_warnings():
     warnings.simplefilter("ignore")
     from starlette.testclient import TestClient
@@ -40,9 +42,32 @@ from spike_detector import detect_hybrid  # noqa: E402
 
 TTFT_S = 0.45
 TOKEN_S = 0.02
-TOKENS = ["He's", " not", " waking", " up,", " he's", " making", " this", " sound,", " like", " snoring,",
-          " please", " hurry,", " please,", " I", " don't", " know", " what", " to", " do,", " he", " just",
-          " fell", " over,", " please!"]
+TOKENS = [
+    "He's",
+    " not",
+    " waking",
+    " up,",
+    " he's",
+    " making",
+    " this",
+    " sound,",
+    " like",
+    " snoring,",
+    " please",
+    " hurry,",
+    " please,",
+    " I",
+    " don't",
+    " know",
+    " what",
+    " to",
+    " do,",
+    " he",
+    " just",
+    " fell",
+    " over,",
+    " please!",
+]
 FILLERS = ["Okay, okay,", "I, I don't,", "What? What?"]
 N = 30
 
@@ -74,7 +99,9 @@ async def relay(ws: WebSocket, design: str) -> None:
             await ws.send_text(json.dumps({"type": "text", "token": line, "last": True}))
         else:
             if design == "filler+stream":
-                await ws.send_text(json.dumps({"type": "text", "token": FILLERS[n % len(FILLERS)] + " ", "last": False}))
+                await ws.send_text(
+                    json.dumps({"type": "text", "token": FILLERS[n % len(FILLERS)] + " ", "last": False})
+                )
             async for tok in fake_llm():
                 await ws.send_text(json.dumps({"type": "text", "token": tok, "last": False}))
             await ws.send_text(json.dumps({"type": "text", "token": "", "last": True}))
@@ -98,14 +125,20 @@ def run(design: str) -> dict:
                 first.append((got_first - t0) * 1000)
                 full.append((time.perf_counter() - t0) * 1000)
     q = lambda xs, p: sorted(xs)[max(0, int(len(xs) * p) - 1)]  # noqa: E731
-    return {"design": design, "n": len(first),
-            "first_frame_p50_ms": round(statistics.median(first), 1), "first_frame_p95_ms": round(q(first, 0.95), 1),
-            "line_done_p50_ms": round(statistics.median(full), 1)}
+    return {
+        "design": design,
+        "n": len(first),
+        "first_frame_p50_ms": round(statistics.median(first), 1),
+        "first_frame_p95_ms": round(q(first, 0.95), 1),
+        "line_done_p50_ms": round(statistics.median(full), 1),
+    }
 
 
 if __name__ == "__main__":
-    print(f"simulated LLM: ttft {TTFT_S*1000:.0f} ms, {len(TOKENS)} tokens x {TOKEN_S*1000:.0f} ms")
+    print(f"simulated LLM: ttft {TTFT_S * 1000:.0f} ms, {len(TOKENS)} tokens x {TOKEN_S * 1000:.0f} ms")
     print(f"{'design':14} {'n':>3} {'first_p50_ms':>12} {'first_p95_ms':>12} {'done_p50_ms':>11}")
     for d in ("batch", "stream", "filler+stream"):
         r = run(d)
-        print(f"{r['design']:14} {r['n']:>3} {r['first_frame_p50_ms']:>12} {r['first_frame_p95_ms']:>12} {r['line_done_p50_ms']:>11}")
+        print(
+            f"{r['design']:14} {r['n']:>3} {r['first_frame_p50_ms']:>12} {r['first_frame_p95_ms']:>12} {r['line_done_p50_ms']:>11}"
+        )

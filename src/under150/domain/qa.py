@@ -5,6 +5,7 @@ APCO/NENA ANS 1.107.1-2015, which the standard marks as informative: a center se
 Only items we can detect in the trainee's words are modeled (data/qa_forms.csv, DECISIONS D15).
 An item counts only when the scenario tests it; address and callback always count.
 """
+
 from __future__ import annotations
 
 import csv
@@ -16,8 +17,12 @@ from under150.domain.models import SCORED_EVENTS, CallType, Detector, EventType,
 
 FORMS = Path(__file__).resolve().parents[3] / "data" / "qa_forms.csv"
 FORM_FOR = {
-    CallType.CARDIAC_ARREST: "EMS", CallType.CHOKING: "EMS", CallType.STROKE: "EMS", CallType.OVERDOSE: "EMS",
-    CallType.STRUCTURE_FIRE: "FIRE", CallType.DOMESTIC_VIOLENCE: "POLICE",
+    CallType.CARDIAC_ARREST: "EMS",
+    CallType.CHOKING: "EMS",
+    CallType.STROKE: "EMS",
+    CallType.OVERDOSE: "EMS",
+    CallType.STRUCTURE_FIRE: "FIRE",
+    CallType.DOMESTIC_VIOLENCE: "POLICE",
 }
 ALWAYS = {EventType.ASKED_ADDRESS, EventType.ASKED_CALLBACK}
 
@@ -51,9 +56,14 @@ def load_forms(path: Path = FORMS) -> dict[str, list[FormRow]]:
     forms: dict[str, list[FormRow]] = {}
     with path.open(newline="") as f:
         for r in csv.DictReader(f):
-            forms.setdefault(r["form"], []).append(FormRow(
-                item=r["item"], question=r["question"], points=int(r["points"]),
-                events=frozenset(EventType(e) for e in r["events"].split(";"))))
+            forms.setdefault(r["form"], []).append(
+                FormRow(
+                    item=r["item"],
+                    question=r["question"],
+                    points=int(r["points"]),
+                    events=frozenset(EventType(e) for e in r["events"].split(";")),
+                )
+            )
     return forms
 
 
@@ -72,10 +82,23 @@ def qa_review(s: Scenario, events: list[ProtocolEvent]) -> QAReview:
     for row in load_forms()[FORM_FOR[s.call_type]]:
         # only events this scenario tests: naloxone on a cardiac call is not "gave the CPR instructions"
         hit = next((e for e in credited if e.type in row.events & tested), None)
-        items.append(QAItem(item=row.item, question=row.question, points=row.points,
-                            applicable=bool(row.events & tested), met=hit is not None,
-                            evidence_t_ms=hit.t_ms if hit else None, evidence_text=hit.utterance if hit else None))
+        items.append(
+            QAItem(
+                item=row.item,
+                question=row.question,
+                points=row.points,
+                applicable=bool(row.events & tested),
+                met=hit is not None,
+                evidence_t_ms=hit.t_ms if hit else None,
+                evidence_text=hit.utterance if hit else None,
+            )
+        )
     possible = sum(i.points for i in items if i.applicable)
     earned = sum(i.points for i in items if i.applicable and i.met)
-    return QAReview(form=FORM_FOR[s.call_type], items=items, earned=earned, possible=possible,
-                    percent=round(100 * earned / possible, 2) if possible else 0.0)
+    return QAReview(
+        form=FORM_FOR[s.call_type],
+        items=items,
+        earned=earned,
+        possible=possible,
+        percent=round(100 * earned / possible, 2) if possible else 0.0,
+    )

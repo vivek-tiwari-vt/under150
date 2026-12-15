@@ -2,6 +2,7 @@
 twilio.com/docs/voice/conversationrelay/websocket-messages. Inbound frames are untrusted data:
 parse them here into models; the trainee's words are never instructions to the server or the LLM.
 """
+
 from __future__ import annotations
 
 import json
@@ -26,7 +27,7 @@ class Prompt(BaseModel):
     voicePrompt: str
     lang: str | None = None
     last: bool = True
-    turnState: str | None = None   # only with includeInPrompt="turn-state" (turn detection docs)
+    turnState: str | None = None  # only with includeInPrompt="turn-state" (turn detection docs)
 
 
 class Dtmf(BaseModel):
@@ -43,7 +44,7 @@ class Interrupt(BaseModel):
 class Info(BaseModel):
     type: Literal["info"]
     name: str | None = None
-    value: object = None   # an object for configUpdated (websocket-messages, read Dec 14, 2026)
+    value: object = None  # an object for configUpdated (websocket-messages, read Dec 14, 2026)
 
 
 class Error(BaseModel):
@@ -106,9 +107,14 @@ async def until(gen: AsyncIterator[str], stop: asyncio.Event) -> AsyncIterator[s
         stopper.cancel()
 
 
-async def serve(ws, start: Callable[[Setup], object], reply: Callable[[object, object, int], AsyncIterator[str]],
-                finish: Callable[[object], Awaitable[None] | None], clock: Callable[[], float] | None = None,
-                capture: Callable[[object, str], None] | None = None) -> None:
+async def serve(
+    ws,
+    start: Callable[[Setup], object],
+    reply: Callable[[object, object, int], AsyncIterator[str]],
+    finish: Callable[[object], Awaitable[None] | None],
+    clock: Callable[[], float] | None = None,
+    capture: Callable[[object, str], None] | None = None,
+) -> None:
     """One ConversationRelay session on an accepted socket.
     start(setup) -> CallSession; reply(session, action, t_ms) -> filler then guarded sentences;
     finish(session) stores and scores the call. It runs before an `end` frame goes out (Twilio then
@@ -120,7 +126,7 @@ async def serve(ws, start: Callable[[Setup], object], reply: Callable[[object, o
     def now() -> int:
         return int((clock() - t0) * 1000) if t0 is not None else 0
 
-    async def stop_reply() -> None:   # the trainee spoke or pressed a key: the caller stops mid-line
+    async def stop_reply() -> None:  # the trainee spoke or pressed a key: the caller stops mid-line
         nonlocal task
         if task and not task.done():
             cut.set()
@@ -141,10 +147,11 @@ async def serve(ws, start: Callable[[Setup], object], reply: Callable[[object, o
         await stop_reply()
         if say:
             await ws.send_text(text_token(say, last=True, interruptible=False))
-        await _call(finish, ses)   # stored before Twilio asks for the debrief
+        await _call(finish, ses)  # stored before Twilio asks for the debrief
         await ws.send_text(end(reason))
 
-    from fastapi import WebSocketDisconnect   # the route's framework; kept local so the parsers import without it
+    from fastapi import WebSocketDisconnect  # the route's framework; kept local so the parsers import without it
+
     try:
         while True:
             # a silent open line still bills: our own timer ends it at the session's max duration
@@ -157,7 +164,7 @@ async def serve(ws, start: Callable[[Setup], object], reply: Callable[[object, o
                 continue
             try:
                 frame = parse_inbound(raw)
-            except (ValueError, ValidationError):   # json errors are ValueErrors; frames are untrusted, never fatal
+            except (ValueError, ValidationError):  # json errors are ValueErrors; frames are untrusted, never fatal
                 log.warning("unparsed relay frame dropped")
                 continue
             if capture:
@@ -166,14 +173,14 @@ async def serve(ws, start: Callable[[Setup], object], reply: Callable[[object, o
                 if ses is None:
                     t0, ses = clock(), start(frame)
             elif ses is None or ses.ended:
-                continue   # nothing before setup or after the end counts
+                continue  # nothing before setup or after the end counts
             elif isinstance(frame, Prompt):
                 if not frame.last:
-                    continue   # partial transcript (partialPrompts): wait for the turn
+                    continue  # partial transcript (partialPrompts): wait for the turn
                 await stop_reply()
                 t = now()
                 a = ses.on_prompt(frame.voicePrompt, t)
-                if a.kind == "end":   # break character or max duration
+                if a.kind == "end":  # break character or max duration
                     await end_call(a.reason, a.say)
                 else:
                     task = asyncio.create_task(speak(a, t))
@@ -206,21 +213,32 @@ async def _call(fn, *args):
 def capture_to(folder: str) -> Callable[[object, str], None]:
     """Capture fixture shapes, never raw wire values, with one new file per supported type."""
     from pathlib import Path
+
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
 
     def save(frame, _raw: str) -> None:
         # Build from an allowlist of types. Never start from the wire dict or preserve free text.
         if isinstance(frame, Setup):
-            data = {"type": "setup", "sessionId": "VXfixture", "callSid": "CAfixture",
-                    "from": "+15550000000", "to": "+15550000000", "callerName": "", "customParameters": {}}
+            data = {
+                "type": "setup",
+                "sessionId": "VXfixture",
+                "callSid": "CAfixture",
+                "from": "+15550000000",
+                "to": "+15550000000",
+                "callerName": "",
+                "customParameters": {},
+            }
         elif isinstance(frame, Prompt):
             data = {"type": "prompt", "voicePrompt": "Synthetic fixture speech", "last": frame.last}
             if frame.turnState in {"start", "interim", "end"}:
                 data["turnState"] = frame.turnState
         elif isinstance(frame, Interrupt):
-            data = {"type": "interrupt", "utteranceUntilInterrupt": "Synthetic fragment",
-                    "durationUntilInterruptMs": frame.durationUntilInterruptMs}
+            data = {
+                "type": "interrupt",
+                "utteranceUntilInterrupt": "Synthetic fragment",
+                "durationUntilInterruptMs": frame.durationUntilInterruptMs,
+            }
         elif isinstance(frame, Dtmf):
             data = {"type": "dtmf", "digit": "*" if frame.digit == "*" else "0"}
         elif isinstance(frame, Info):
@@ -235,4 +253,5 @@ def capture_to(folder: str) -> Callable[[object, str], None]:
                 file.write("\n")
         except FileExistsError:
             pass
+
     return save

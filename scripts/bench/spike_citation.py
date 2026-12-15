@@ -14,6 +14,7 @@ Cutoffs are picked per method as the highest score among wrong top-1 answers on 
 
 Produced docs/DECISIONS.md D5.   uv run python scripts/bench/spike_citation.py
 """
+
 from __future__ import annotations
 
 import csv
@@ -28,7 +29,9 @@ from pathlib import Path
 from rapidfuzz import fuzz
 
 ROOT = Path(__file__).resolve().parents[2]
-STOP = set("a an the of to and or is are be in on at for with any your their them they it this that as do does not no if".split())
+STOP = set(
+    "a an the of to and or is are be in on at for with any your their them they it this that as do does not no if".split()
+)
 
 
 def tok(s: str) -> list[str]:
@@ -53,9 +56,11 @@ def _idf(docs: list[list[str]]) -> dict[str, float]:
 def m_tfidf(q: str, lines: list[tuple[str, str]]) -> list[tuple[str, float]]:
     docs = [tok(t) for _, t in lines]
     idf = _idf(docs)
+
     def vec(ws):
         c = Counter(ws)
         return {w: c[w] * idf.get(w, 0.0) for w in c}
+
     qv = vec(tok(q))
     out = []
     for (i, _), d in zip(lines, docs):
@@ -88,11 +93,19 @@ def top(scores):
 
 def main() -> None:
     cards = {"default": load(ROOT / "data" / "protocol_card.csv"), "alt": load(ROOT / "evals" / "alt_card_example.csv")}
-    queries = [json.loads(line) for line in (ROOT / "evals" / "citation_queries.jsonl").read_text().splitlines() if line.strip()]
+    queries = [
+        json.loads(line)
+        for line in (ROOT / "evals" / "citation_queries.jsonl").read_text().splitlines()
+        if line.strip()
+    ]
     print(f"{'method':16} {'default top1':>12} {'alt top1':>9} {'alt abstain ok':>14} {'cutoff':>7} {'med_us':>7}")
     for name, fn in METHODS.items():
         # cutoff: highest top-1 score that was WRONG on the default card (0 if none was wrong)
-        wrong = [top(fn(q["query"], cards["default"]))[1] for q in queries if top(fn(q["query"], cards["default"]))[0] != q["default"]]
+        wrong = [
+            top(fn(q["query"], cards["default"]))[1]
+            for q in queries
+            if top(fn(q["query"], cards["default"]))[0] != q["default"]
+        ]
         cutoff = max(wrong) if wrong else 0.0
         res = {}
         times = []
@@ -111,12 +124,17 @@ def main() -> None:
             n = sum(1 for q in queries if q[cname] is not None)
             res[cname] = (ok, n, abstain_ok)
         d, a = res["default"], res["alt"]
-        correct_alt = [top(fn(q["query"], cards["alt"]))[1] for q in queries
-                       if q["alt"] and top(fn(q["query"], cards["alt"]))[0] == q["alt"]]
+        correct_alt = [
+            top(fn(q["query"], cards["alt"]))[1]
+            for q in queries
+            if q["alt"] and top(fn(q["query"], cards["alt"]))[0] == q["alt"]
+        ]
         absent = [top(fn(q["query"], cards["alt"]))[1] for q in queries if q["alt"] is None]
         res["sep"] = (min(correct_alt), max(absent))
-        print(f"{name:16} {d[0]:>5}/{d[1]:<6} {a[0]:>4}/{a[1]:<4} {str(a[2]):>14} {cutoff:>7.1f} {statistics.median(times):>7.1f}"
-              f"   alt: lowest correct score {res['sep'][0]:.1f} vs absent-topic score {res['sep'][1]:.1f}")
+        print(
+            f"{name:16} {d[0]:>5}/{d[1]:<6} {a[0]:>4}/{a[1]:<4} {str(a[2]):>14} {cutoff:>7.1f} {statistics.median(times):>7.1f}"
+            f"   alt: lowest correct score {res['sep'][0]:.1f} vs absent-topic score {res['sep'][1]:.1f}"
+        )
         for cname, lines in cards.items():
             for q in queries:
                 best_id, score = top(fn(q["query"], lines))

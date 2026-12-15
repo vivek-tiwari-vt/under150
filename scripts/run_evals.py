@@ -13,6 +13,7 @@ Bar (docs/EVALS.md):
   interval_mismatches == 0    a recognition / first-compression time is never invented or lost
   max_timer_error_s <= 2.0    the two AHA times land within 2 s of the labelled truth
 """
+
 from __future__ import annotations
 
 import argparse
@@ -56,10 +57,18 @@ def main() -> int:
     res["engine"] = a.engine
     res["calls"], res["pack_calls_skipped"], res["caller_line_calls_skipped"] = len(cases), skipped, echo_skipped
     print(json.dumps(res, indent=2))
-    ok = (res["false_credits"] == BAR["false_credits"] and res["pack_false_credits"] == BAR["pack_false_credits"] and res["recall"] >= BAR["recall"]
-          and res["interval_mismatches"] == BAR["interval_mismatches"]
-          and res["max_timer_error_s"] <= BAR["max_timer_error_s"])
-    print("PASS" if ok else "FAIL: release blocked (false_credits 0, pack_false_credits 0, recall >= 0.95, interval_mismatches 0, timer error <= 2 s)")
+    ok = (
+        res["false_credits"] == BAR["false_credits"]
+        and res["pack_false_credits"] == BAR["pack_false_credits"]
+        and res["recall"] >= BAR["recall"]
+        and res["interval_mismatches"] == BAR["interval_mismatches"]
+        and res["max_timer_error_s"] <= BAR["max_timer_error_s"]
+    )
+    print(
+        "PASS"
+        if ok
+        else "FAIL: release blocked (false_credits 0, pack_false_credits 0, recall >= 0.95, interval_mismatches 0, timer error <= 2 s)"
+    )
     return 0 if ok else 1
 
 

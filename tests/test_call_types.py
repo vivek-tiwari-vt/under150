@@ -1,4 +1,5 @@
 """Green now: scenario packs (DECISIONS D11) load, cite their own card, and stay inside the Safety Law."""
+
 import re
 
 import pytest
@@ -56,13 +57,22 @@ def test_pack_events_are_not_scored_yet():
 
 def test_pack_scenario_needs_a_checklist():
     with pytest.raises(ValueError):
-        Scenario(id="x", title="x", call_type="choking", caller={"name": "A", "relation": "b", "voice_env": "V",
-                 "start_panic": 1}, facts=[], traps=[], synthetic=True, content_note="n")
+        Scenario(
+            id="x",
+            title="x",
+            call_type="choking",
+            caller={"name": "A", "relation": "b", "voice_env": "V", "start_panic": 1},
+            facts=[],
+            traps=[],
+            synthetic=True,
+            content_note="n",
+        )
 
 
 @pytest.mark.parametrize("sid", ALL)
 def test_every_scenario_can_start_a_session(sid):
     from under150.domain.scenario import initial_state
+
     s = load_scenario(sid)
     st = initial_state(s)
     assert st.patient_position == (s.patient.position if s.patient else None)
@@ -75,8 +85,13 @@ def test_no_real_chicago_streets():
         assert not real.search(SCENARIOS.joinpath(f"{sid}.json").read_text()), sid
 
 
-GOOD_CALLS = {"ch1_cant_speak_diner": "ch-good", "st1_woke_up_this_way": "st-good", "od1_roommate_gurgling": "od-good",
-              "fi1_kitchen_fire_grandfather": "fi-good", "dv1_whispering_bathroom": "dv-good"}
+GOOD_CALLS = {
+    "ch1_cant_speak_diner": "ch-good",
+    "st1_woke_up_this_way": "st-good",
+    "od1_roommate_gurgling": "od-good",
+    "fi1_kitchen_fire_grandfather": "fi-good",
+    "dv1_whispering_bathroom": "dv-good",
+}
 
 
 @pytest.mark.parametrize("sid", sorted(GOOD_CALLS))
@@ -85,8 +100,12 @@ def test_a_good_pack_call_unlocks_every_checklist_fact(sid):
     import json
     from under150.domain.session import CallSession
     from under150.domain.scenario import initial_state
-    case = next(c for c in map(json.loads, (SCENARIOS.parents[1] / "evals" / "seed_cases.jsonl").read_text().splitlines())
-                if c["id"] == GOOD_CALLS[sid])
+
+    case = next(
+        c
+        for c in map(json.loads, (SCENARIOS.parents[1] / "evals" / "seed_cases.jsonl").read_text().splitlines())
+        if c["id"] == GOOD_CALLS[sid]
+    )
     s = load_scenario(sid)
     sess = CallSession(scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s))
     for t in case["turns"]:
@@ -107,24 +126,25 @@ def test_echo_back_earns_no_checklist_credit():
     """An echo of the caller's last line asks nothing; a real question in the same turn still counts."""
     from under150.domain.detector import detect
     from under150.domain.models import EventType as E
+
     got = lambda text, caller="": {e.type for e in detect(text, 0, caller)}  # noqa: E731
     caller = "He has a knife, he's in the kitchen"
-    assert got("Okay, so he has a knife.") == set()               # a plain statement asks nothing, caller line or not
+    assert got("Okay, so he has a knife.") == set()  # a plain statement asks nothing, caller line or not
     assert got("Okay, so he has a knife.", caller) == set()
     assert got("Okay, he has a knife. Is anyone hurt?", caller) == {E.ASKED_INJURIES}
     assert E.ASKED_WEAPONS in got("He has a knife? Any other weapons in the house?", caller)
     assert got("You're doing back blows, good.", "I'm hitting his back") == set()
     assert E.RECOGNIZED_ARREST not in got("Don't do compressions yet, wait for me.")
-    assert E.RECOGNIZED_ARREST not in got("Still gurgling, okay. If he stops breathing we start CPR.")   # conditional
+    assert E.RECOGNIZED_ARREST not in got("Still gurgling, okay. If he stops breathing we start CPR.")  # conditional
     assert E.INSTRUCTED_FLOOR not in got("We'll get her on the floor in a minute, first your number?")  # deferred
-    assert E.INSTRUCTED_ABDOMINAL_THRUSTS not in got("I wouldn't do abdominal thrusts right now.")      # modal negation
-    assert E.ASKED_CONSCIOUS in got("She's gasping, okay. Just tell me is she awake")                  # embedded ask
-    assert E.RECOGNIZED_ARREST not in got("If he stops breathing completely, we start CPR.")            # if, then a comma
-    assert E.RECOGNIZED_ARREST not in got("Good. You're doing compressions, good.")                     # acknowledgement
+    assert E.INSTRUCTED_ABDOMINAL_THRUSTS not in got("I wouldn't do abdominal thrusts right now.")  # modal negation
+    assert E.ASKED_CONSCIOUS in got("She's gasping, okay. Just tell me is she awake")  # embedded ask
+    assert E.RECOGNIZED_ARREST not in got("If he stops breathing completely, we start CPR.")  # if, then a comma
+    assert E.RECOGNIZED_ARREST not in got("Good. You're doing compressions, good.")  # acknowledgement
     assert E.INSTRUCTED_FLOOR not in got("Alright. We'll get him on the floor in a sec.")
-    assert E.INSTRUCTED_FLOOR not in got("Okay, you got him onto the floor", "I got him onto the floor")   # cardiac echo
+    assert E.INSTRUCTED_FLOOR not in got("Okay, you got him onto the floor", "I got him onto the floor")  # cardiac echo
     assert E.INSTRUCTED_PUSH not in got("So you're pushing hard and fast, good", "I'm pushing hard")
-    assert E.INSTRUCTED_PUSH in got("You push hard and fast, right in the middle")                   # still an instruction
+    assert E.INSTRUCTED_PUSH in got("You push hard and fast, right in the middle")  # still an instruction
     assert E.ASKED_CALLBACK not in got("112 Quarry Road. I'll get your number in a minute.")
 
 
@@ -132,6 +152,7 @@ def test_session_passes_the_callers_last_line_to_the_detector():
     from under150.domain.models import EventType as E
     from under150.domain.scenario import initial_state
     from under150.domain.session import CallSession
+
     s = load_scenario("dv1_whispering_bathroom")
     sess = CallSession(scenario=s, card=load_card(card_path(s.call_type.value)), state=initial_state(s))
     sess.on_prompt("911, where is your emergency?", 1000)

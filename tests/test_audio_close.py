@@ -1,4 +1,5 @@
 """The recording proxy closes its Twilio client however the response ends (audit, Dec 15)."""
+
 import pytest
 
 from under150.api import app as appmod

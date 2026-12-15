@@ -1,4 +1,5 @@
 """US8: the session drops the role on a real emergency and never speaks unsafe or leaking lines."""
+
 from under150.domain.safety import BREAK_CHARACTER
 from under150.domain.scenario import initial_state
 from under150.domain.session import FALLBACK_LINES, CallSession
