@@ -12,7 +12,7 @@ Follows `docs/DEMO_SCRIPT.md`. Record on a real phone on speaker, screen-capture
 | 6 | 1:40 to 2:00 | Trainee presses star; Ring me page in frame | Spoken debrief | Report link appears | `/api/report/{id}` |
 | 7 | 2:00 to 2:25 | Report page: timeline, recording, cited card line L5; cut to a slow call in red | Narration | "Hidden truth lives in code" | `FEEDBACK` rows |
 | 8 | 2:25 to 2:35 | Architecture diagram | Narration | none | `docs/ARCHITECTURE.md` |
-| 9 | 2:35 to 2:45 | Harness table | Narration | 30 real calls | `evals/harness_calls.jsonl` |
+| 9 | 2:35 to 2:45 | Harness table | Narration | "30 scripted calls, not phone calls" (real calls TBD) | `uv run python scripts/harness/run_harness.py` (`docs/HARNESS.md`) |
 | 10 | 2:45 to 2:50 | Number and repo on screen | "Practice tonight." | "Training line only. Not 911." | |
 
 ## Rules for the recording
