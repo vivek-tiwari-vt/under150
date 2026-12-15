@@ -66,6 +66,7 @@ class Action:
     panic: int | None = None
     compressing: bool = False
     commanded: bool = False  # a clear command or recognition was heard this turn
+    instructed: bool = False  # an instruction (not only recognition) was heard this turn
 
 
 @dataclass
@@ -133,6 +134,7 @@ class CallSession:
             opener=opener,
             compressing=self.state.compressing,
             commanded=any(e.type in CLEAR_COMMANDS for e in found),
+            instructed=any(e.type.value.startswith("instructed_") for e in found),
         )
 
     def _dead_line(self, text: str, t_ms: int) -> str | None:

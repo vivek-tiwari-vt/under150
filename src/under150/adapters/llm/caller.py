@@ -188,6 +188,7 @@ async def caller_reply(
                     tired,
                     action.commanded,
                     session.scenario.call_type.value,
+                    action.instructed,
                 )
             )
             yield said[-1]

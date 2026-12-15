@@ -31,6 +31,13 @@
       ]
     },
     {
+      "id": "callback",
+      "text": "this cell",
+      "revealed_by": [
+        "asked_callback"
+      ]
+    },
+    {
       "id": "speech",
       "text": "Her words come out in the wrong order",
       "revealed_by": [

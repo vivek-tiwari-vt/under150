@@ -30,6 +30,13 @@
       ]
     },
     {
+      "id": "callback",
+      "text": "this phone, the house phone",
+      "revealed_by": [
+        "asked_callback"
+      ]
+    },
+    {
       "id": "conscious",
       "text": "He's not answering me, his eyes are half open",
       "revealed_by": [

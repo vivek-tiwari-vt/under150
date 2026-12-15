@@ -1,0 +1,35 @@
+# Scenario review: the scripted caller, as a 911 trainer hears it (Dec 15, 2026)
+
+**What was run.** All 16 scenarios in `data/scenarios/`, through `/api/sim` with no LLM key, so every caller line is the scripted one (`domain/caller_script.py`). Per scenario: one good and one weak trainee script per call type, plus every harness and curveball case for it (67 calls), plus re-asked questions on fi1, s1, st1 and od1. One seed per call. **Not covered:** the LLM caller (its lines pass the same guards but were not exercised here), real phone audio, and every seed.
+
+**Checked:** lines sound like a frightened lay caller; hidden facts come out only when asked; no contradiction across turns; addresses; patients' ages; gore.
+
+- **Addresses:** none has a city, state or ZIP, and none is a real landmark we know of. They were not checked against a map.
+- **Patients:** all adults, 27 to 80. dv2's caller says "A little kid lives there, I think": a child next door, not a patient, and the call is about the adults. Kept on purpose: it changes what officers need to know.
+- **Gore:** none. dv1 has "He picked up a kitchen knife" and "My arm hurts, I'm not bleeding". No death on the line in any scenario.
+
+## Fixed (each has a test in `tests/test_scenario_lines.py` that failed first)
+
+| Line heard | Problem | Fix |
+|---|---|---|
+| od1, after "Get the naloxone and spray it in one nostril": "Oh God. What do I do?" (also s1, s4 after the hands instruction, st2 "Tell me what to do" after an instruction) | She asks for orders she was just given | After an `instructed_*` event she acts: "I'm trying, I'm trying." Recognition alone ("This is cardiac arrest") still gets "Tell me what to do" |
+| ch2: "Got it. Okay, I've got my arms around her" | Two acknowledgements in a row; the filler already says it | Fact text no longer starts with "Okay"; a test checks every fact in every scenario |
+| ch1, after "It came out!": "I'm doing it. What else?" | Claims an action nobody ordered | Calm nothing-new line is "I'm here. What else?" |
+| dv1 (whispering in a locked bathroom): "He's right out there. He's right out there!" | A caller hiding from someone shouts | A domestic-violence caller never repeats a fact with "!" |
+| s2, s3, s4, od2, dv1, st2: "What's your callback number?" got "What do I do? What do I do?" | A direct, simple question gets a plea, every time | Each now has a callback fact ("this is my cell") |
+
+## Not fixed (listed for after the freeze)
+
+| Scenario | What a trainer hears | Why it is not fixed here |
+|---|---|---|
+| All | "What's going on?" gets only a plea. No scenario states its chief complaint, so st2's "she's just tired" downplay is never said | Needs a new "asked what happened" event: detector change, seed rows and a spike rerun |
+| fi1 | A second "what's the address?" gets "The kitchen, the stove, it's going up the wall"; "What's burning?" gets nothing | Same missing event: the fire detail rides on the second address ask |
+| s1 | The address is withheld on the first ask by design; a trainee who never asks again gets a clean debrief with no street | Debrief rule, not a line |
+| st1 | "Last known normal?" gets the time she noticed; the debrief credits it as last known well | Scoring: the trap is in the data, the debrief does not check which answer came |
+| ch2 | Back blows ordered while she is still coughing and talking get "I'm hitting her back" and later "It's out" | The obstruction is never reached if nobody re-asks; needs a timed release |
+| dv2 "Is anyone hurt?", od2 "Did he take anything?", st1 "What unit?" | A plea instead of an answer | No fact for it; each is a data addition |
+| Cardiac calls | "Where is he right now?" fires `asked_suspect_location` (a DV event) and releases no position | Detector change, seed row and spike rerun |
+| All | The same plea can come back to back ("I'm here, I'm here!" twice), from pools of three | Needs per-call memory of the last line |
+| Cardiac calls | The count restarts at "One" each turn and the tired counts jump (10-12, then 7-9) | Needs a running count in the session |
+| fi1, fi2, od2 | Panic falls from 3 to 0 in three clear commands; fi1 says "What next?" with her grandfather still upstairs | Calming rule (D-level decision), not a line |
+| dv1, st1 | Never calm below 3 even under good questioning: only commands calm, and these calls are mostly questions | Same calming rule |
