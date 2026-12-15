@@ -33,6 +33,9 @@ const Report = (() => {
     document.title = `${sample ? "Sample report" : "Your report"}${scenario ? `: ${scenario.title}` : ""}, Under150 training line`;
     $("subtitle").textContent = `${sample ? "Sample debrief of a synthetic simulator call, saved with the site." : "Practice call debrief."} Not a real call.${scenario ? ` Caller: ${scenario.caller.name}, ${scenario.caller.relation}.` : ""}`;
     const pack = scenario && scenario.call_type !== "cardiac_arrest";
+    // A phone call picked for the trainee's most missed trap says so (the line the spoken debrief opened with).
+    $("picked").textContent = d.picked_trap?.line || "";
+    $("picked").hidden = !d.picked_trap?.line;
     $("t-rec").parentElement.parentElement.hidden = !!pack;
     // One line on top that answers "how did I do?" before any detail.
     const line = (ms, target, what) => ms == null ? `${what} never reached` : ms < target ? `${what} at ${fmt(ms)}, inside ${fmt(target)}` : `${what} at ${fmt(ms)}, past ${fmt(target)}`;
