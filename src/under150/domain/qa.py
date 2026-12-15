@@ -70,7 +70,8 @@ def qa_review(s: Scenario, events: list[ProtocolEvent]) -> QAReview:
     credited = sorted((e for e in events if e.detector is not Detector.LLM), key=lambda e: e.t_ms)
     items = []
     for row in load_forms()[FORM_FOR[s.call_type]]:
-        hit = next((e for e in credited if e.type in row.events), None)
+        # only events this scenario tests: naloxone on a cardiac call is not "gave the CPR instructions"
+        hit = next((e for e in credited if e.type in row.events & tested), None)
         items.append(QAItem(item=row.item, question=row.question, points=row.points,
                             applicable=bool(row.events & tested), met=hit is not None,
                             evidence_t_ms=hit.t_ms if hit else None, evidence_text=hit.utterance if hit else None))
