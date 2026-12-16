@@ -86,3 +86,20 @@ def test_polite_hedged_deferred_and_terse_instructions_d35():
     assert E.INSTRUCTED_PUSH in got("Push. Hard. Fast.")
     assert E.INSTRUCTED_PUSH in got("pushhard and fast")
     assert E.INSTRUCTED_HANDS in got("put your hans in the mittle of his chest")
+
+
+def test_split_words_needs_and_continue_d36():
+    """D36: transcriber-split words read joined; a need statement about the patient instructs; bare continue."""
+    from under150.domain.detector import detect
+    from under150.domain.models import EventType as E
+
+    def got(text):
+        return {e.type for e in detect(text, 0, "", "cardiac_arrest")}
+
+    assert E.RECOGNIZED_ARREST in got("this is car dee ac arrest were starting c p r")
+    assert E.RECOGNIZED_ARREST not in got("this is a rest stop")
+    assert E.INSTRUCTED_FLOOR in got("I need him on the floor.")
+    assert E.INSTRUCTED_FLOOR not in got("We might need him on the floor.")
+    assert E.INSTRUCTED_FLOOR in got("you bring him to the floor now")
+    assert E.INSTRUCTED_CONTINUE in got("Keep going.")
+    assert got("Tell me how he's breathing.") == {E.ASKED_BREATHING_NORMALLY}

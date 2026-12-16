@@ -58,7 +58,9 @@ R = {
     "breath_norm_q": re.compile(
         r"\bbreath\w*\b.*\bnormal\w*\b|\bnormal\w*\b.*\bbreath\w*\b|\bhow('s| is) (he|she|they) breathing\b"
         r"|\b(snoring|gasping|gurgling)\b|\bdescribe (the |his |her |their )?breathing\b|^is it normal\b"
-        r"|\bhow('s| is)? (he|she|they) (is |are )?breath(ing|e|es)?\b|\bwhat kind of breathing\b|\bbreathing how\b"
+        r"|\bhow('s| is)? (he|she|they) (is |are )?breath(ing|e|es)?\b|\bwhat kind of breathing\b|\bbreathing how\b|\bhow (he|she|they)('s| is| are) breathing\b"
+        r"|\bwhat('s| is) (his|her|the|their) breathing doing\b|\btalk me through (his|her|the|their) breathing\b"
+        r"|\bbreathing (regular|steady|noisy)\b"
         r"|\bbreath(ing|e|es)?\b.{0,25}\b(sound|sounds|look|looks)\b|\b(sound|look)s? (of|like)\b.{0,20}\bbreath|\bwhen (he|she|they) breathes?\b"
     ),
     "breath_q": re.compile(r"\bbreath(ing|e)\b|\bgetting (any )?air\b"),
@@ -69,7 +71,7 @@ R = {
     ),
     "floor": re.compile(
         r"\b(get|pull|move|drag|slide|lift) (him|her|them) off the \w+\b.{0,40}\b(floor|ground)\b|"
-        r"\b(get|pull|put|move|lay|lower|drag|slide)\b.{0,30}\b(floor|ground)\b|\b(be|onto|to) (on )?the (floor|ground)\b|\b(need|want) (him|her|them) (down )?on the (floor|ground)\b"
+        r"\b(get|pull|put|move|lay|lower|drag|slide|take|bring)\b.{0,30}\b(floor|ground)\b|\b(be|onto|to) (on )?the (floor|ground)\b|\b(need|want) (him|her|them) (down )?on the (floor|ground)\b|\bneed (him|her|them) flat\b"
         r"|\b(get|pull|put|lay|roll)\b.{0,15}\bflat on (his|her|their) back\b|\b(lay|put|get) (him|her|them)( down)? flat\b"
         r"|^flat on (his|her|their) back$|\bonto the (pavement|ground|floor)\b|^down on the (floor|ground)\b"
     ),
@@ -82,7 +84,8 @@ R = {
     ),
     "count": re.compile(r"\bcount\b|\bone two three\b"),
     "cont": re.compile(
-        r"\b(don'?t|do not|no) stop\b|\bkeep (going|it up|push|pushing|pressing|pumping|doing (compressions|cpr))\b"
+        r"\b(don'?t|do not|no) (stop|quit)\b|\bkeep (going|it up|it going|at it|push|pushing|pressing|pumping|doing (compressions|cpr))\b"
+        r"|\bcarry on\b|\bstay with it\b"
         r"|\b(you )?continue\b|\buntil (the )?(paramedics|help|ems|they|ambulance|medics)\b.{0,15}\b(take over|arrive|arrives|get there|gets there|come|comes|here)\b"
     ),
 }
@@ -177,7 +180,7 @@ P = {
     ),
     # every call type: the opening complaint ("what happens next" is not an ask)
     "what_happened": re.compile(
-        r"\bwhat('s|s| is)? (going on|happening|wrong)\b|\bwhat (has )?happen(ed)?\b"
+        r"\bwhat('s|s| is)? (going on|happening|wrong)\b|\bwhat (has |is )?happen(ed)?\b"
         r"|\bwhat('s| is) (your|the) (emergency|problem|matter)\b(?! (address|location))|\bwhat('s| is) (on fire|burning)\b"
     ),
     "others": re.compile(
@@ -226,7 +229,7 @@ ASK_FRAME = re.compile(
 )
 # "you're doing back blows" acknowledges, it does not instruct ("you need to", "you're going to" still do)
 STATUS = re.compile(
-    r"^(you('re| are|'ve| have)?|(he|she|they)('s|'re| is| are)?) (?!(going|gonna|got to|need|needs)\b)(\w+ing|\w+ed|got|gave|did|put|shut|done|given|used)\b"
+    r"^(you('re| are|'ve| have)?|(he|she|they)('s|'re| is| are)?) (?!(going|gonna|got to|need|needs|bring|swing)\b)(\w+ing|\w+ed|got|gave|did|put|shut|done|given|used)\b"
 )
 ASK_ABOUT = re.compile(r"^(do you want( me)? to|would you like|should (i|we)|want me to|shall (i|we))\b")
 WHEN_IF = re.compile(r"(if|when|once|in case) (he|she|they)\b")
@@ -243,7 +246,9 @@ NOT_NOW = re.compile(
     r"|\bnever mind\b|\bafter (i|we) (get|have)\b"
 )
 # A hedge or a hold anywhere in the sentence: the instruction was not given plainly (D35)
-INSTR_HEDGE = re.compile(r"\b(maybe|probably|perhaps|might want to|i think we should|we should)\b")
+INSTR_HEDGE = re.compile(
+    r"\b(maybe|probably|perhaps|might want to|i think we should|we should|(might|may) (need|have))\b"
+)
 DEFER = re.compile(
     r"\bhold on\b|^\s*wait\b|\bin a (minute|sec|second|moment|bit)\b|\bjust a (sec|second)\b|\bafter (i|we) (get|have)\b"
 )
@@ -304,6 +309,22 @@ STT_SPLITS = [  # transcriber spellings fuzzy matching misses (D33)
     (re.compile(r"\bhapened\b", re.I), "happened"),
     (re.compile(r"\btel\b", re.I), "tell"),
     (re.compile(r"\bdscribe\b", re.I), "describe"),
+    # transcriber splits a word in two (D36): an explicit list, since joining any pair would make "a rest" "arrest"
+    (re.compile(r"\bcar dee ac\b|\bcar dee yak\b|\bcardi ac\b", re.I), "cardiac"),
+    (re.compile(r"\bcardiac a rest\b", re.I), "cardiac arrest"),
+    (re.compile(r"\bc p r\b|\bc\.p\.r\b", re.I), "cpr"),
+    (re.compile(r"\bbreath ing\b", re.I), "breathing"),
+    (re.compile(r"\bapart ment\b", re.I), "apartment"),
+    (re.compile(r"\bnum ber\b", re.I), "number"),
+    (re.compile(r"\bad dress\b", re.I), "address"),
+    (re.compile(r"\bcon (scious|shus|shis)\b", re.I), "conscious"),
+    (re.compile(r"\bmid dle\b", re.I), "middle"),
+    (re.compile(r"\bflo or\b", re.I), "floor"),
+    (re.compile(r"\bhap pened\b", re.I), "happened"),
+    (re.compile(r"\bnor mal\b", re.I), "normal"),
+    (re.compile(r"\bemer gency\b", re.I), "emergency"),
+    (re.compile(r"\bcom pressions\b", re.I), "compressions"),
+    (re.compile(r"\bfa st\b", re.I), "fast"),
     # "Push. Hard. Fast." / "Hands. Middle. Chest.": one order said a word at a time
     (
         re.compile(r"\b(push|hands|hard|fast|middle|center|chest)[.!]\s+(?=(hard|fast|chest|middle|center)\b)", re.I),
@@ -398,7 +419,7 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
             body
         ):  # "if he stops breathing tell me", "when he stop breathing you shout": a standing order
             pass
-        elif (q_like or c.startswith("describe")) and hit("breath_norm_q"):
+        elif (q_like or c.startswith(("describe", "talk me through"))) and hit("breath_norm_q"):
             found.setdefault(E.ASKED_BREATHING_NORMALLY, "breath_norm_q")
         elif q_like and hit("breath_q"):
             found.setdefault(E.ASKED_BREATHING, "breath_q")

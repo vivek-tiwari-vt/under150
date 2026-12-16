@@ -48,6 +48,8 @@ Floor (D34): "let's get him on the floor", "get him down on the floor" are `inst
 
 Instructions (D35): a polite request aimed at the caller is an instruction, the standard dispatcher form: "can you get him onto the floor?", "could you put your hands in the middle of his chest?", "would you push hard and fast for me?". A hedged instruction earns nothing, as hedged recognition earns nothing: "we should probably get him on the floor", "maybe put him on the floor", "could you maybe push down hard". A deferred one earns nothing until said plainly: "put him on the floor, hold on", "in a sec I'll have you push". Terse or merged forms count: "Push. Hard. Fast.", "Hard and fast. Go.", "pushhard and fast", "hands in the mittle of his chest".
 
+Needs and continue (D36): a statement of what the caller must do now is the dispatcher's indirect order, like a polite request (D35): "I need him on the floor", "we need her flat on her back", "I need her flat first" are `instructed_floor`. Hedged, deferred, conditional or first-person-plan forms still earn nothing ("I'll need him on the floor in a sec", "we might need him on the floor"). A bare "keep going" (card L11, do not stop) is `instructed_continue`. Speech-to-text often splits words: "car dee ac arrest", "breath ing", "apart ment", "c p r" are read as the joined word.
+
 "Keep pushing" (and "keep pumping", "don't stop pushing") is `instructed_continue`, never `instructed_push`: the push needs "hard", "fast" or "down" in the line (D33).
 
 Opening complaint (every call type, on no card, never scored): `asked_what_happened` ("what's going on?", "tell me what happened") releases the caller's first complaint.
