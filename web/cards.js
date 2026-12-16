@@ -49,7 +49,7 @@
 
   $("up-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const csv = $("card-csv").value, name = $("card-name").value.trim() || "Uploaded card", btn = e.submitter;
+    const csv = $("card-csv").value, name = $("card-name").value.trim() || "Uploaded card", btn = e.submitter || e.target.querySelector("button:not([type=button])");
     if (!csv.trim()) return say("up-status", "Choose a CSV file or paste your card first.", "err");
     btn.disabled = true; say("up-status", "Reading your card…");
     let body = {}, r;
@@ -76,8 +76,12 @@
       return `<tr>
       <td><label for="m-${i}" style="color:var(--text);margin:0">${esc(CHECKS[s.event] || s.event.replace(/_/g, " "))}</label>
         <span class="sug">${!s.line_id ? "No match found" : mine ? `Suggested: ${esc(s.line_id)}` : `Closest: ${esc(s.line_id)}, already used for another check`}</span></td>
-      <td><select id="m-${i}" data-event="${esc(s.event)}">${opts(mine ? s.line_id : "")}</select></td></tr>`;
+      <td><select id="m-${i}" data-event="${esc(s.event)}" aria-describedby="mt-${i}">${opts(mine ? s.line_id : "")}</select>
+        <span class="sug full" id="mt-${i}"></span></td></tr>`;
     }).join("");
+    // A dropdown cuts a long line off on a phone: the picked line's full wording sits under it.
+    const full = (sel) => { $(`mt-${sel.id.slice(2)}`).textContent = lines.find((l) => l.line_id === sel.value)?.text || ""; };
+    $("map-rows").querySelectorAll("select").forEach((sel) => { full(sel); sel.addEventListener("change", () => full(sel)); });
     $("map-step").hidden = false; $("done-step").hidden = true; say("map-status", "");
     $("map-h").focus();
   });
@@ -91,7 +95,7 @@
       mapping[sel.value] = sel.dataset.event;
     }
     if (!Object.keys(mapping).length) return say("map-status", "Pick at least one line, or your card won't be cited at all.", "err");
-    const btn = e.submitter; btn.disabled = true; say("map-status", "Saving…");
+    const btn = e.submitter || e.target.querySelector("button:not([type=button])"); btn.disabled = true; say("map-status", "Saving…");
     let body = {}, r;
     try {
       r = await fetch(`/api/cards/${encodeURIComponent(cardId)}/confirm`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mapping }) });

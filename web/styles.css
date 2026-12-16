@@ -328,6 +328,8 @@ pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .
 .map th { color: var(--muted); font-weight: 400; font-size: .875rem; }
 .map td:first-child { width: 38%; }
 .map .sug { color: var(--muted); font-size: .8rem; display: block; }
+.map .sug.full { margin-top: 6px; font-size: .85rem; }
+.map .sug.full:empty { display: none; }
 .preview { list-style: none; padding: 0; margin: 0 0 16px; max-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .preview li { display: grid; grid-template-columns: 3rem 1fr; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: .9rem; }
 .preview li:last-child { border-bottom: 0; }
@@ -389,6 +391,10 @@ pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .
 .gate { display: grid; gap: 8px; max-width: 28rem; padding: 20px; margin-top: 24px; }
 .gate-preview { margin: 32px 0 0; max-width: 56rem; }
 .gate-preview img { display: block; width: 100%; height: auto; margin-top: 8px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+@media (max-width: 560px) {   /* shrunk to the phone's width the picture's text is ~5px: keep it legible and let it scroll */
+  .gate-preview .shot { overflow-x: auto; }
+  .gate-preview img { width: 820px; max-width: none; }
+}
 .tv-sec { margin-top: 40px; }
 .tv-scroll { overflow-x: auto; }
 .tv-table { width: 100%; border-collapse: collapse; font-size: .94rem; font-variant-numeric: tabular-nums; }
