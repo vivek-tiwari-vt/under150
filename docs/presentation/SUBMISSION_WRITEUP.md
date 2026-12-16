@@ -30,8 +30,9 @@ The LLM only writes Teresa's words, one short line at a time, from facts the sce
 ## Results
 | Metric | Result | How measured |
 |---|---|---|
-| Offline: 30 scripted calls through the simulator engine (typed, not phone calls; fitted, first blind run in D18) | PASS: recall 1.0, precision 0.977, false credits 0, max timer error 0.0 s | `uv run python scripts/harness/run_harness.py` |
-| Offline: 88 labelled seed calls | PASS: recall 0.998, precision 0.988, false credits 0, max timer error 0.0 s | `uv run python scripts/run_evals.py --engine src` |
+| Offline, fitted: 153 labelled seed calls the rules were tuned against | PASS: 921 turns, recall 0.992, precision 0.992, false credits 0, max timer error 0.0 s | `uv run python scripts/run_evals.py --engine src` |
+| Offline, blind: 20 cardiac calls nobody tuned on, run once (D35) | **FAIL**: 230 turns, recall 0.944, precision 0.959, false credits 1, max timer error 22.0 s | `uv run python scripts/run_evals.py --engine src --cases evals/blind_packs_J.jsonl` |
+| Offline, fitted: 30 scripted calls through the simulator engine (typed, not phone calls; first blind run failed, D18) | PASS: recall 1.0, precision 0.977, false credits 0, max timer error 0.0 s | `uv run python scripts/harness/run_harness.py` |
 | Event recall, false credits, timer error on 30 real calls from a second phone | [TBD] | `uv run python scripts/harness/run_harness.py --live --case <id>`, once per call |
 | Caller first audio p50 / p95 | [TBD] | `prompt` to first `text` frame, from logs |
 | Tester quote | [QUOTE, with permission] | |

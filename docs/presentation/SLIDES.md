@@ -112,13 +112,14 @@ _16 synthetic practice calls (ls data/scenarios/*.json | wc -l). Every caller an
 | Command | What it printed on Dec 15, 2026 (UTC) |
 |---|---|
 | uv run pytest -q | All pass. CI runs it on every push and pull request (.github/workflows/ci.yml) |
-| uv run python scripts/run_evals.py --engine src | PASS: 88 calls, 419 trainee turns, recall 0.998, precision 0.988, false credits 0, max timer error 0.0 s |
-| uv run python scripts/harness/run_harness.py | PASS, fitted: 30 scripted calls, 318 turns, recall 1.0, precision 0.977, false credits 0; cardiac recognition in 1:30 on 5 of 12 |
-| uv run python scripts/rescore_evals.py | 123 of 123 scripted calls re-score identically |
+| uv run python scripts/run_evals.py --engine src | PASS, fitted (rules tuned on these): 153 calls, 921 turns, recall 0.992, precision 0.992, false credits 0, max timer error 0.0 s |
+| uv run python scripts/run_evals.py --engine src --cases evals/blind_packs_J.jsonl | FAIL, blind (run once, nothing tuned on it): 20 cardiac calls, 230 turns, recall 0.944, precision 0.959, false credits 1, max timer error 22.0 s |
+| uv run python scripts/harness/run_harness.py | PASS, fitted: 30 scripted calls, 318 turns, recall 1.0, precision 0.977, false credits 0 |
+| uv run python scripts/rescore_evals.py | 188 of 188 scripted calls re-score identically |
 
-_Typed scripts through the simulator engine, not phone calls. Both sets are fitted; the first blind runs, one of which missed the bar, are in DECISIONS.md D17 and D18._
+_Fitted numbers are on calls the rules were tuned against. The blind number is the honest one: one run on 20 calls nobody tuned on, and it misses the bar (DECISIONS.md D35). Typed scripts through the simulator engine, not phone calls._
 
-> Speaker notes: Every number here is in the README's eval table next to its command. Never add one that a command did not print.
+> Speaker notes: Say the blind row out loud: recall 0.944 and a 22 second timer error on calls the rules never saw. The fitted rows show the rules do what they were built to do; the blind row is what a new trainee call would get. Every number here is in the README eval table next to its command. Never add one that a command did not print.
 
 ## 12. Live numbers: not measured yet (table)
 
