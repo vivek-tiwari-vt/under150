@@ -107,15 +107,19 @@ _EMERGENCY_NUMBERS = {"911", "112", "999", "000", "933", "988", "110", "119", "1
 _E164 = re.compile(r"^\+[1-9][0-9]{7,14}$")  # [0-9], not \d: \d also takes Arabic-Indic and other digits
 
 
+def _plain(number: str) -> str:
+    return re.sub(r"[\s().-]", "", number)
+
+
 def validate_ring_target(number: str, allowlist: set[str] | None = None) -> str:
     """'Ring me' places an outbound call. Only full E.164 numbers, never an emergency or short code,
     and only allowlisted numbers when an allowlist is configured. Returns the clean number or raises."""
-    n = re.sub(r"[\s().-]", "", number)
+    n = _plain(number)
     if n.lstrip("+") in _EMERGENCY_NUMBERS or len(n.lstrip("+")) <= 6:
         raise ValueError("refused: emergency or short code")
     if not _E164.match(n):
         raise ValueError("refused: use full international format, for example +13125550100")
-    if allowlist is not None and n not in allowlist:
+    if allowlist is not None and n not in {_plain(a) for a in allowlist}:  # an invalid entry matches nothing
         raise ValueError("refused: number not on the tester allowlist")
     return n
 

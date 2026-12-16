@@ -93,6 +93,14 @@ def test_ring_me_allowlist():
         validate_ring_target("+13125550100", allowlist={"+13125550199"})
 
 
+def test_allowlist_entries_written_with_spaces_or_dashes_still_match():
+    assert validate_ring_target("+13125550100", allowlist={"+1 312-555-0100"}) == "+13125550100"
+    assert validate_ring_target("+1 (312) 555 0100", allowlist={"+1 (312) 555-0100"}) == "+13125550100"
+    for bad in ({"not a number"}, {"911"}, {""}):  # an invalid entry matches nothing: still closed
+        with pytest.raises(ValueError):
+            validate_ring_target("+13125550100", allowlist=bad)
+
+
 def test_fixed_copy_says_training_and_not_911():
     assert "Training line" in DISCLAIMER and "not 9 1 1" in DISCLAIMER and "recorded" in DISCLAIMER
     assert "not a real emergency" in BREAK_CHARACTER and "dial 9 1 1" in BREAK_CHARACTER

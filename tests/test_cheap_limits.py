@@ -32,3 +32,20 @@ async def test_contests_are_rate_limited_per_client(make_event):
             for _ in range(appmod.CONTESTS_PER_WINDOW + 1)
         ]
     assert codes[:-1] == [200] * appmod.CONTESTS_PER_WINDOW and codes[-1] == 429
+
+
+async def test_an_empty_salt_with_an_access_code_is_loud_at_start_and_on_healthz(monkeypatch, tmp_path, caplog):
+    """The gate stores the access code hashed under SERVER_SALT: with no salt a leaked db gives the code away to
+    an offline guess. Still starts (tests and local runs have no salt), but says so."""
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "salt.db"))
+    monkeypatch.setenv("RING_ME_ACCESS_CODE", "some-code")
+    monkeypatch.setenv("SERVER_SALT", "")
+    async with appmod._lifespan(appmod.app):
+        pass
+    assert any("SERVER_SALT" in r.getMessage() and r.levelname == "WARNING" for r in caplog.records)
+    async with _client() as c:
+        r = await c.get("/healthz")
+    assert r.status_code == 200 and any("SERVER_SALT" in w for w in r.json()["warnings"])
+    monkeypatch.setenv("SERVER_SALT", "salted")
+    async with _client() as c:
+        assert "warnings" not in (await c.get("/healthz")).json()

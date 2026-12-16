@@ -59,8 +59,17 @@ async def _lifespan(_app: FastAPI):
             log.info("retention purge: %s", gone)
     except sqlite3.Error as e:
         log.warning("retention purge failed: %s", e)
+    if warning := _salt_warning(config.load()):
+        log.warning(warning)
     yield
     await aclose_clients()
+
+
+def _salt_warning(settings: config.Settings) -> str | None:
+    """The gate stores the access code hashed under SERVER_SALT; with none, a leaked db gives it to an offline guess."""
+    if settings.ring_me_access_code and not settings.server_salt:
+        return "SERVER_SALT is empty while RING_ME_ACCESS_CODE is set: set a long random salt before going live"
+    return None
 
 
 # No API explorer on a public line: it would hand anyone a form for every route.
@@ -271,7 +280,10 @@ async def healthz():
     except sqlite3.Error:
         log.exception("health check: database unreadable")
         return JSONResponse({"ok": False, "training_only": True, "note": NOT_A_PROTOCOL}, status_code=503)
-    return {"ok": True, "training_only": True, "note": NOT_A_PROTOCOL}
+    body = {"ok": True, "training_only": True, "note": NOT_A_PROTOCOL}
+    if warning := _salt_warning(config.load()):
+        body["warnings"] = [warning]
+    return body
 
 
 def _phone_id(raw: str | None, where: str) -> str | None:

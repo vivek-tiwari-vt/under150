@@ -106,7 +106,7 @@ Streams the Twilio recording through our server (Twilio media URLs need account 
 - `GET /trainer` serves `web/trainer.html`.
 
 ### `GET /healthz`
-`{ "ok": true, "training_only": true, "note": "..." }` after a `SELECT 1` on the database; 503 with `"ok": false` if it cannot be read.
+`{ "ok": true, "training_only": true, "note": "..." }` after a `SELECT 1` on the database; 503 with `"ok": false` if it cannot be read. Adds `"warnings": [str]` (still 200) when `RING_ME_ACCESS_CODE` is set and `SERVER_SALT` is empty; the same line is logged at start.
 
 ## Outbound to Twilio REST
 Base `https://api.twilio.com/2010-04-01`, HTTP Basic auth (Account SID, Auth Token).
