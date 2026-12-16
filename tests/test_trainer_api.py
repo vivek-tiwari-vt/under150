@@ -71,7 +71,7 @@ async def _try(c, code):
 
 async def test_wrong_codes_back_off_per_client_and_never_check_a_code_while_waiting(clock):
     async with _from("10.0.0.1") as c:
-        assert [await _try(c, "x") for _ in range(3)] == [403] * 3  # three free tries
+        assert [await _try(c, "x") for _ in range(4)] == [403] * 4  # three free wrong codes, and the try after them
         assert await _try(c, CODE) == 429  # waiting: not even the right code is checked
         clock[0] += 1.1
         assert await _try(c, "x") == 403 and await _try(c, "x") == 429  # the wait doubles
@@ -79,6 +79,14 @@ async def test_wrong_codes_back_off_per_client_and_never_check_a_code_while_wait
         assert await _try(c, CODE) == 200
     async with _from("10.0.0.2") as other:
         assert await _try(other, CODE) == 200  # another client is not held up
+
+
+async def test_a_judge_who_mistypes_once_or_twice_gets_in_at_once(clock):
+    """D24: the first 3 wrong codes cost nothing, so a mistype never makes the right code wait."""
+    for wrong in (1, 2, 3):
+        async with _from(f"10.5.0.{wrong}") as c:
+            assert [await _try(c, "x") for _ in range(wrong)] == [403] * wrong
+            assert await _try(c, CODE) == 200
 
 
 async def test_a_shared_tunnel_waits_seconds_not_ten_minutes(clock):
@@ -131,7 +139,7 @@ async def test_trainer_page_is_served():
 async def test_wrong_codes_on_ring_me_and_the_voice_token_count_against_the_same_gate(clock):
     """One access code guards three routes: guessing through any of them must slow the guesser on all."""
     async with _from("10.0.0.7") as c:
-        for route in ("/api/voice-token", "/api/ring-me", "/api/voice-token"):
+        for route in ("/api/voice-token", "/api/ring-me", "/api/voice-token", "/api/trainer"):
             assert (await c.post(route, json={"access_code": "x", "to": "+15550001111"})).status_code == 403
         assert (await c.post("/api/voice-token", json={"access_code": "y"})).status_code == 429
         assert await _try(c, CODE) == 429  # the trainer view waits too

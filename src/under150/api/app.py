@@ -138,8 +138,8 @@ def _code_ok(settings: config.Settings, code: str) -> bool:
 
 
 # The access-code gate (D24), shared by Ring me, the browser-call token and the trainer view, so a guess on any
-# of them counts on all: each client gets 3 free wrong codes per 10 minutes, then waits 1, 2, 4... seconds (at
-# most 30) between tries; across all clients, 100 wrong codes in 10 minutes closes the gate. A waiting or capped
+# of them counts on all: each client gets 3 free wrong codes per 10 minutes (the try after the third is still
+# free), then waits 1, 2, 4... seconds (at most 30) after each further wrong code; across all clients, 100 wrong codes in 10 minutes closes the gate. A waiting or capped
 # try is refused before the code is compared, so waiting is never a free guess.
 CODE_FREE_TRIES, CODE_MAX_WAIT_S, CODE_GLOBAL_CAP = 3, 30, 100
 
@@ -147,9 +147,9 @@ CODE_FREE_TRIES, CODE_MAX_WAIT_S, CODE_GLOBAL_CAP = 3, 30, 100
 def _code_wait(key: str, now: float) -> float:
     """Seconds this client must still wait before its next try."""
     q = _hits(key, now)
-    if len(q) < CODE_FREE_TRIES:
+    if len(q) <= CODE_FREE_TRIES:
         return 0.0
-    return max(0.0, q[-1] + min(2 ** (len(q) - CODE_FREE_TRIES), CODE_MAX_WAIT_S) - now)
+    return max(0.0, q[-1] + min(2 ** (len(q) - CODE_FREE_TRIES - 1), CODE_MAX_WAIT_S) - now)
 
 
 def _gate(settings: config.Settings, request: Request, code: object) -> JSONResponse | None:

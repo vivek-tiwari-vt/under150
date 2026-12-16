@@ -35,7 +35,7 @@ async def test_ring_me_limit_survives_a_restart(monkeypatch):
 async def test_wrong_code_backoff_survives_a_restart(monkeypatch):
     monkeypatch.setenv("RING_ME_ACCESS_CODE", CODE)
     async with _client() as c:
-        assert [(await c.post("/api/trainer", json={"access_code": "x"})).status_code for _ in range(3)] == [403] * 3
+        assert [(await c.post("/api/trainer", json={"access_code": "x"})).status_code for _ in range(4)] == [403] * 4
     _restart()
     async with _client() as c:
         assert (await c.post("/api/trainer", json={"access_code": CODE})).status_code == 429
