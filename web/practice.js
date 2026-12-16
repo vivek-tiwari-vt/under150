@@ -178,7 +178,7 @@ const Console = (() => {
       if (chip) { paint(chip, false); done.push(u.type.replace(/^asked_/, "").replace(/_/g, " ")); }
     }
     if (!done.length) return;
-    $("pin-say").textContent = `Now given: ${[...new Set(done)].join(", ")}. Its pin is done.`;
+    $("pin-say").textContent = `Now given: ${[...new Set(done)].join(", ")}. Pinned as done on the clock.`;
     mini();
   }
   function setPanic(n) {

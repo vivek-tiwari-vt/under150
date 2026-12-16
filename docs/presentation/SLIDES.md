@@ -117,7 +117,7 @@ _16 synthetic practice calls (ls data/scenarios/*.json | wc -l). Every caller an
 | uv run python scripts/harness/run_harness.py | PASS, fitted: 30 scripted calls, 318 turns, recall 1.0, precision 0.977, false credits 0 |
 | uv run python scripts/rescore_evals.py | 224 of 224 scripted calls re-score identically |
 
-_The blind row is the honest one: one run on 20 calls nobody tuned on (D37). Recall and timer meet the bar; it fails on two false floor credits, an approval and a deferred order, and one missed floor order. Typed scripts, not phone calls._
+_Quote the blind row: one run on 20 calls nobody tuned on (D37). Recall and timer meet the bar; it fails on two false floor credits, an approval and a deferred order, and one missed floor order. Typed scripts, not phone calls._
 
 > Speaker notes: Say the blind row out loud. Pack L is the last blind pack: 20 calls the rules never saw, run once, shipped as is. Recall 0.966 and a 0.0 s timer error meet the bar for the first time. It still fails: "Good, flat on his back on the floor is perfect." is approval of what the caller did, not an order, and was credited; "Okay, so once we've got you set up, I'll have you get him on the floor." is a deferred order and was credited; "You put him down on the floor now, on his back." is an order and was missed. The fitted rows show the rules do what they were built to do; the blind row is what a new trainee call would get. Every number here is in the README eval table next to its command. Never add one that a command did not print.
 
