@@ -37,7 +37,7 @@
       <div class="choose">
         <div>
           <ul class="pick-list" id="pick-list" role="radiogroup" aria-label="Scenarios"><li class="empty" role="none">Loading scenarios…</li></ul>
-          <div class="go-bar"><button class="btn primary" id="pick-go" disabled>Continue</button></div>
+          <div class="go-bar"><button class="btn primary" id="pick-go" disabled>Pick a call to continue</button></div>
         </div>
         <div class="side">
           <form class="panel" id="browser-call" novalidate aria-labelledby="browser-title">
@@ -111,7 +111,7 @@
         <div class="panel col mid">
           <h2>Transcript</h2>
           <div class="transcript" id="transcript" role="log" aria-live="polite" aria-label="Call transcript">
-            <p class="line system" id="tx-empty">Pick up and start talking. Everything you and the caller say shows here.</p>
+            <p class="line system" id="tx-empty">You're on the line. Open with the address, for example “911, what is the address of your emergency?”</p>
           </div>
           <!-- Phones only: the caller and clock panels sit below the transcript, so their latest state is mirrored
                right above the input, which focus keeps on screen. -->
@@ -122,7 +122,7 @@
               <span class="visually-hidden">Hold to talk</span>
             </button>
             <label for="say" class="visually-hidden">What you say to the caller</label>
-            <input id="say" autocomplete="off" placeholder="911, what is the address of your emergency?">
+            <input id="say" autocomplete="off" placeholder="Your first line">
             <button class="btn primary" type="submit">Say it</button>
           </form>
           <p class="hint"><span class="keys-only">Hold Space or the mic to talk, or type and press Enter. Press <kbd>*</kbd> to hang up.</span><span class="touch-only">Hold the mic button to talk, or type and tap Say it. Tap End call to hang up.</span></p>

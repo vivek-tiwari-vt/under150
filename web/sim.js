@@ -81,6 +81,7 @@
       const draw = (heard_text = null, final = false, text = chunks.join(" ")) => {
         el = C.addLine({ speaker: who, text, t_ms: at, heard_text, replace: el, hidden: !final });
       };
+      C.thinking(true);
       try {
         const r = await post("/api/sim/turn", body, "application/x-ndjson", ac.signal);
         if (r.status === 429) return sys("Too fast. Give the caller a moment, then say it again.");
@@ -98,6 +99,7 @@
           }
           else if (f.type === "say") {
             chunks.push(f.text);
+            C.thinking(false);
             at ??= C.now();
             draw();
             // Voice each chunk as it arrives: the filler covers the time the rest of the line takes.
@@ -111,7 +113,7 @@
         }
       } catch (e) {
         if (e.name !== "AbortError") sys("The line dropped that turn. Say it again.");
-      }
+      } finally { C.thinking(false); }
       await voice;
       if (!chunks.length) return;
       // Replaced: the page shows the stored line, uncut, in the one announced draw. What was voiced came from

@@ -191,7 +191,8 @@ const Console = (() => {
   // The phone strip above the transcript: caller state, the newest clock pin, facts left.
   function mini() {
     const pin = $("track").querySelector(".evt:last-of-type"), left = $("locked").querySelectorAll("li:not(.open):not(.none)").length;
-    $("mini-caller").textContent = `${speaking ? `${Console.scenario?.caller.name || "Caller"} is talking` : "Caller is quiet"}, ${$("panic-label").textContent.toLowerCase()}.`;
+    const name = Console.scenario?.caller.name || "Caller";
+    $("mini-caller").textContent = `${speaking ? `${name} is talking` : $("wait") ? `${name} is answering` : "Caller is quiet"}, ${$("panic-label").textContent.toLowerCase()}.`;
     $("mini-pin").textContent = pin ? `Last pin: ${pin.firstChild.textContent}${pin.classList.contains("late") ? " (late)" : pin.classList.contains("pending") ? ", not given yet" : ""}.` : "No pins yet.";
     const open = [...new Set([...$("track").querySelectorAll(".evt.pending")].map((c) => c.dataset.type.replace(/^asked_/, "").replace(/_/g, " ")))];
     $("mini-facts").textContent = `${open.length ? `Asked, not given yet: ${open.join(", ")}. ` : ""}Facts hidden: ${left}.`;
@@ -202,6 +203,20 @@ const Console = (() => {
   function setSpeaking(on) {
     speaking = !!on;
     $("speaking").textContent = speaking ? `${Console.scenario?.caller.name || "Caller"} is talking.` : "Caller is quiet.";
+    mini();
+  }
+  // Between the trainee's line and the caller's first words: a muted "…" bubble, so the gap reads as the caller
+  // answering, not as a stuck page. Never announced; the caller's real line is.
+  function thinking(on) {
+    $("wait")?.remove();
+    if (!on || ended) return setSpeaking(speaking);
+    const name = Console.scenario?.caller.name || "Caller";
+    const p = Object.assign(document.createElement("p"), { id: "wait", className: "line caller wait" });
+    p.setAttribute("aria-hidden", "true");
+    p.innerHTML = `<span class="who">${U150.esc(name)}</span><span class="dots"><i></i><i></i><i></i></span>`;
+    $("transcript").append(p);
+    $("transcript").scrollTop = $("transcript").scrollHeight;
+    $("speaking").textContent = `${name} is answering.`;
     mini();
   }
   let utter = null, heard = 0;
@@ -260,7 +275,7 @@ const Console = (() => {
   }
   $("talk").addEventListener("submit", (e) => {
     e.preventDefault(); say($("say").value); $("say").value = "";
-    $("say").placeholder = "Your next line";   // the opening line hint only fits the first turn
+    $("say").placeholder = "Your next line";
   });
   const mic = (on) => {
     if ($("mic").getAttribute("aria-pressed") === String(on)) return;
@@ -318,6 +333,7 @@ const Console = (() => {
       radios.forEach((b) => b.setAttribute("aria-checked", b.dataset.id === id));
       rove(radios.find((b) => b.dataset.id === id) || radios[0]);
       $("pick-go").disabled = !Console.scenario;
+      $("pick-go").textContent = Console.scenario ? "Continue" : "Pick a call to continue";
       const s = Console.scenario;   // the voice call below plays the same scenario when the phone line can run it
       $("browser-scn").textContent = !s ? "Pick a scenario in the list, or the line picks one."
         : s.phone ? `The voice call plays “${s.title}”.`
@@ -384,7 +400,7 @@ const Console = (() => {
 
   const api = {
     onSay: (fn) => (handlers.say = fn), onEnd: (fn) => (handlers.end = fn), onMic: (fn) => (handlers.mic = fn),
-    onAnswer: (fn) => (handlers.answer = fn), say, addLine, addEvent, updatePins, setPanic, setSpeaking, revealFact, speak, hush, end, now, scenario: null,
+    onAnswer: (fn) => (handlers.answer = fn), say, addLine, addEvent, updatePins, setPanic, setSpeaking, thinking, revealFact, speak, hush, end, now, scenario: null,
   };
   boot();   // script sits at the end of <body>, so the DOM is ready
   drawWave(0);
