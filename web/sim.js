@@ -115,10 +115,10 @@
         if (e.name !== "AbortError") sys("The line dropped that turn. Say it again.");
       } finally { C.thinking(false); }
       await voice;
+      // Replaced: the page shows the stored line, uncut, in the one announced draw, even when the guard held back
+      // every streamed piece. What was voiced came from the streamed text, so no heard_text for this line.
+      if (stored != null) { at ??= C.now(); return draw(null, true, stored); }
       if (!chunks.length) return;
-      // Replaced: the page shows the stored line, uncut, in the one announced draw. What was voiced came from
-      // the streamed text, so no part of it is a prefix of the stored line: no heard_text for this line.
-      if (stored != null) return draw(null, true, stored);
       // heard_text: a prefix of the line the server stored (its pieces joined by one space, as here), like
       // ConversationRelay's. Cut before "done", the server may hold pieces that never arrived: send what did,
       // even when it was all voiced (speech off or refused), so the report strikes the rest.
