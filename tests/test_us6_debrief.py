@@ -95,8 +95,11 @@ def test_messages_quote_the_trainee_briefly(s1, card, make_event):
     ]
     fb = build_feedback(s1, evs, compute_intervals(evs, s1.compressions_require), card)
     rec = next(f for f in fb if f.kind == "late" and "called it" in f.message)
-    # The quote is the part that earned the credit (QA Dec 15), still short, in the trainee's words.
-    assert "\u201cthat's not normal breathing\u201d" in rec.message and "22 seconds past 1:30" in rec.message
+    # The quote is the part that earned the credit (QA Dec 15), still short, in the trainee's words. Since D37 that
+    # is the clause naming the arrest; "not normal breathing" alone earns nothing.
+    assert (
+        "\u201cthis is cardiac arrest and we start now\u201d" in rec.message and "22 seconds past 1:30" in rec.message
+    )
 
 
 def test_pack_note_when_the_trainee_takes_the_first_answer(make_event):

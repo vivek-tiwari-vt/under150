@@ -50,7 +50,7 @@ R = {
     "cb": re.compile(
         r"\bcalling from\b|\bcall ?back\b|\bphone number\b|\breach you\b|\bnumber (to|i can) (call|reach)\b|\bget your number\b"
         r"|\bwhat('s| is) (a |your |a good )?(good )?number\b|\bnumber (for you|if we)\b|^number$|^number you('re| are) (on|calling from)$|\byour (phone )?number\b|\bnumber you('re| are) on\b"
-        r"|\bwhat number (are you on|can i|should (we|i)|do (we|i))\b|\bnumber,? phone\b|\bphone,? you got a number\b|\byou got a number\b"
+        r"|\bwhat number (are you on|can i|should (we|i)|do (we|i))\b|\bnumber,? phone\b|\bphone,? you got a number\b|\byou got a number\b|\bnumber you('re| are)? call(ing)? from\b"
     ),
     "consc": re.compile(
         r"\b(awake|conscious|responsive|answering you)\b|\b(will|does|can|is) (he|she|they) answer(ing)?\b"
@@ -59,14 +59,14 @@ R = {
         r"\bbreath\w*\b.*\bnormal\w*\b|\bnormal\w*\b.*\bbreath\w*\b|\bhow('s| is) (he|she|they) breathing\b"
         r"|\b(snoring|gasping|gurgling)\b|\bdescribe (the |his |her |their )?breathing\b|^is it normal\b"
         r"|\bhow('s| is)? (he|she|they) (is |are )?breath(ing|e|es)?\b|\bwhat kind of breathing\b|\bbreathing how\b|\bhow (he|she|they)('s| is| are) breathing\b"
-        r"|\bwhat('s| is) (his|her|the|their) breathing doing\b|\btalk me through (his|her|the|their) breathing\b"
+        r"|\bwhat('s| is) (his|her|the|their) breathing (doing|like)\b|\btalk me through (his|her|the|their) breathing\b"
         r"|\bbreathing (regular|steady|noisy)\b"
         r"|\bbreath(ing|e|es)?\b.{0,25}\b(sound|sounds|look|looks)\b|\b(sound|look)s? (of|like)\b.{0,20}\bbreath|\bwhen (he|she|they) breathes?\b"
     ),
     "breath_q": re.compile(r"\bbreath(ing|e)\b|\bgetting (any )?air\b"),
     "recog": re.compile(
-        r"\bnot (breathing normally|normal breathing)\b|\b(isn't|aren't|is not|are not|that's not|thats not|not) normal breathing\b"
-        r"|\bcardiac arrest\b|\b(that'?s|this is) (an )?arrest\b|\bheart (has )?stopped\b|\btreat it as not breathing\b"
+        r"\bcardiac arrest\b|\b(that'?s|this is|it'?s) (an )?arrest\b|^arrest$|\bheart (has )?stopped\b"
+        r"|\bneeds? cpr\b|\bcpr now\b|^cpr$|\bcompressions now\b"
         r"|\b(start|starting|begin|do|doing) (cpr|chest compressions|compressions)\b|\b(how to do|through|start) cpr\b"
     ),
     "floor": re.compile(
@@ -74,13 +74,14 @@ R = {
         r"\b(get|pull|put|move|lay|lower|drag|slide|take|bring)\b.{0,30}\b(floor|ground)\b|\b(be|onto|to) (on )?the (floor|ground)\b|\b(need|want) (him|her|them) (down )?on the (floor|ground)\b|\bneed (him|her|them) flat\b"
         r"|\b(get|pull|put|lay|roll)\b.{0,15}\bflat on (his|her|their) back\b|\b(lay|put|get) (him|her|them)( down)? flat\b"
         r"|^flat on (his|her|their) back$|\bonto the (pavement|ground|floor)\b|^down on the (floor|ground)\b"
+        r"|\bflat (in|on) (the|his|her|their) back\b|^down to (the )?floor\b|\bmust be on (the )?floor\b|^flat on the (floor|ground)\b"
     ),
     "hands": re.compile(
-        r"\b(center|centre|middle) of (the |his |her |their )?chest\b|\bhands? on (his |her |their |the )?chest\b|\bother hand on top\b"
+        r"\b(center|centre|middle) of (the |his |her |their )?chest\b|\bhands? on (his |her |their |the )?chest\b|\bother hand (on top|over)\b"
         r"|\b(center|centre|middle) chest\b|\bchest (center|centre|middle)\b|\bheel of (your |the |one )?hand\b.{0,30}\bchest\b|\bchest\b.{0,30}\bheel of (your |the |one )?hand\b"
     ),
     "push": re.compile(
-        r"\b(push|press|pump)(ing)?\b(\s+\w+){0,3}?\s+(hard|fast|down)(er)?\b|\bpush hard\b|^hard and fast\b"
+        r"\b(push|press|pump|mash|shove)(ing)?\b(\s+\w+){0,3}?\s+(hard|fast|down)(er)?\b|\bpush hard\b|^hard and fast\b"
     ),
     "count": re.compile(r"\bcount\b|\bone two three\b"),
     "cont": re.compile(
@@ -229,7 +230,7 @@ ASK_FRAME = re.compile(
 )
 # "you're doing back blows" acknowledges, it does not instruct ("you need to", "you're going to" still do)
 STATUS = re.compile(
-    r"^(you('re| are|'ve| have)?|(he|she|they)('s|'re| is| are)?) (?!(going|gonna|got to|need|needs|bring|swing)\b)(\w+ing|\w+ed|got|gave|did|put|shut|done|given|used)\b"
+    r"^(you('re| are|'ve| have)?|(he|she|they)('s|'re| is| are)?) (?!(going|gonna|got to|need|needs|bring|swing|put hands?)\b)(\w+ing|\w+ed|got|gave|did|put|shut|done|given|used)\b"
 )
 ASK_ABOUT = re.compile(r"^(do you want( me)? to|would you like|should (i|we)|want me to|shall (i|we))\b")
 WHEN_IF = re.compile(r"(if|when|once|in case) (he|she|they)\b")
@@ -306,13 +307,14 @@ STT_SPLITS = [  # transcriber spellings fuzzy matching misses (D33)
     (re.compile(r"\bbak\b", re.I), "back"),
     (re.compile(r"\bur\b", re.I), "your"),
     (re.compile(r"\bwat\b", re.I), "what"),
+    (re.compile(r"\b(whats|wats)\b", re.I), "what's"),
     (re.compile(r"\bhapened\b", re.I), "happened"),
     (re.compile(r"\btel\b", re.I), "tell"),
     (re.compile(r"\bdscribe\b", re.I), "describe"),
     # transcriber splits a word in two (D36): an explicit list, since joining any pair would make "a rest" "arrest"
-    (re.compile(r"\bcar dee ac\b|\bcar dee yak\b|\bcardi ac\b", re.I), "cardiac"),
+    (re.compile(r"\bcar dee ac\b|\bcar dee yak\b|\bcardi ac\b|\bcar diac\b", re.I), "cardiac"),
     (re.compile(r"\bcardiac a rest\b", re.I), "cardiac arrest"),
-    (re.compile(r"\bc p r\b|\bc\.p\.r\b", re.I), "cpr"),
+    (re.compile(r"\bc p r\b|\bc\.p\.r\b|\bsee pee are\b", re.I), "cpr"),
     (re.compile(r"\bbreath ing\b", re.I), "breathing"),
     (re.compile(r"\bapart ment\b", re.I), "apartment"),
     (re.compile(r"\bnum ber\b", re.I), "number"),

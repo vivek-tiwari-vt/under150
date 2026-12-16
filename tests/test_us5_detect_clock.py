@@ -103,3 +103,19 @@ def test_split_words_needs_and_continue_d36():
     assert E.INSTRUCTED_FLOOR in got("you bring him to the floor now")
     assert E.INSTRUCTED_CONTINUE in got("Keep going.")
     assert got("Tell me how he's breathing.") == {E.ASKED_BREATHING_NORMALLY}
+
+
+def test_recognition_names_the_arrest_d37():
+    """D37: "not normal breathing" alone is the L5 assessment; recognition names the arrest or CPR (L6)."""
+    from under150.domain.detector import detect
+    from under150.domain.models import EventType as E
+
+    def got(text):
+        return {e.type for e in detect(text, 0, "", "cardiac_arrest")}
+
+    assert E.RECOGNIZED_ARREST not in got("Okay, gasping like that is not normal breathing.")
+    assert E.RECOGNIZED_ARREST in got("Not normal. Arrest. CPR now.")
+    assert E.RECOGNIZED_ARREST in got("thats not normal breathing this is car diac arrest")
+    assert E.INSTRUCTED_PUSH in got("Mash down hard and fast.")
+    assert E.INSTRUCTED_FLOOR in got("You put him in the floor, flat in the back.")
+    assert E.INSTRUCTED_HANDS in got("You put hands on the middle of chest, one on other.")
