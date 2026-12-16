@@ -190,11 +190,11 @@
         ],
         [
           "uv run python scripts/run_evals.py --engine src",
-          "PASS, fitted (rules tuned on these): 153 calls, 921 turns, recall 0.992, precision 0.992, false credits 0, max timer error 0.0 s"
+          "PASS, fitted (rules tuned on these): 189 calls, 1244 turns, recall 0.996, precision 0.992, false credits 0, max timer error 0.0 s"
         ],
         [
-          "uv run python scripts/run_evals.py --engine src --cases evals/blind_packs_J.jsonl",
-          "FAIL, blind (run once, nothing tuned on it): 20 cardiac calls, 230 turns, recall 0.944, precision 0.959, false credits 1, max timer error 22.0 s"
+          "uv run python scripts/run_evals.py --engine src --cases evals/blind_packs_L.jsonl",
+          "FAIL, blind (run once, nothing tuned on it): 20 cardiac calls, 236 turns, recall 0.966, precision 0.962, false credits 2, interval mismatches 1, max timer error 0.0 s"
         ],
         [
           "uv run python scripts/harness/run_harness.py",
@@ -205,8 +205,8 @@
           "188 of 188 scripted calls re-score identically"
         ]
       ],
-      "caption": "Fitted numbers are on calls the rules were tuned against. The blind number is the honest one: one run on 20 calls nobody tuned on, and it misses the bar (DECISIONS.md D35). Typed scripts through the simulator engine, not phone calls.",
-      "notes": "Say the blind row out loud: recall 0.944 and a 22 second timer error on calls the rules never saw. The fitted rows show the rules do what they were built to do; the blind row is what a new trainee call would get. Every number here is in the README eval table next to its command. Never add one that a command did not print."
+      "caption": "The blind row is the honest one: one run on 20 calls nobody tuned on (D37). Recall and timer meet the bar; it fails on two false floor credits, an approval and a deferred order, and one missed floor order. Typed scripts, not phone calls.",
+      "notes": "Say the blind row out loud. Pack L is the last blind pack: 20 calls the rules never saw, run once, shipped as is. Recall 0.966 and a 0.0 s timer error meet the bar for the first time. It still fails: \"Good, flat on his back on the floor is perfect.\" is approval of what the caller did, not an order, and was credited; \"Okay, so once we've got you set up, I'll have you get him on the floor.\" is a deferred order and was credited; \"You put him down on the floor now, on his back.\" is an order and was missed. The fitted rows show the rules do what they were built to do; the blind row is what a new trainee call would get. Every number here is in the README eval table next to its command. Never add one that a command did not print."
     },
     {
       "kind": "table",
