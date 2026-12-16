@@ -65,6 +65,7 @@ Phone Numbers > your number > Voice > "A call comes in": Webhook, `https://HOST/
   ```bash
   sqlite3 under150.db "select id, kind, end_reason from calls order by started_at desc limit 3"
   ```
+  On Render the db is `/var/data/under150.db`: run the same query in the service's Shell tab (step 2b).
 - Paste the CallSid's last 4 characters and the two clock times into #7 and #9. Note on #9 whether the break line was cut off at the socket (heard once or twice). Note on #18 whether the browser call reached the report.
 - Turn `RELAY_CAPTURE_DIR` off again; leave it off for judges. Ring me does not request a provider recording by default. If you need audio for a scripted test, use a separately authorized test plan.
 
@@ -75,7 +76,7 @@ Phone Numbers > your number > Voice > "A call comes in": Webhook, `https://HOST/
 | "The training line is not set up yet" | `PUBLIC_WS_URL` or `PUBLIC_BASE_URL` is not `wss://` / `https://` |
 | The call drops after the disclaimer, log says "refused unsigned relay handshake" | The `PUBLIC_WS_URL` signature failed: scheme, host or path differ from what Twilio called |
 | "This call did not complete, so nothing was scored" | The socket never connected, or heard nothing |
-| Browser: "The browser call isn't switched on for this server yet" | One of the three browser-call env values is empty (503) |
+| Browser: "the browser call is not set up yet" | One of the three browser-call env values is empty (`/api/voice-token` answers 503 and the page shows the server's message) |
 | Browser: "The call couldn't start" | Microphone blocked, the SDK did not load from jsDelivr, or Twilio refused the token (browser console shows which) |
 
 ## 8. Live checks still open after the calls
