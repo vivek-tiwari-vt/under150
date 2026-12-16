@@ -54,9 +54,9 @@ def main() -> int:
         skipped, cases = len(cases) - len(kept), kept
         kept = [c for c in cases if not any("caller" in t for t in c["turns"])]
         echo_skipped, cases = len(cases) - len(kept), kept
-        # nor the D33-D36 phrasing sets (STT spellings, terse and run-on turns): written for the src rules, the frozen
+        # nor the D33-D37 phrasing sets (STT spellings, terse and run-on turns): written for the src rules, the frozen
         # bench strategies were never meant to read it
-        kept = [c for c in cases if not c["id"].startswith(("trainB-", "trainC-", "trainD-", "trainE-"))]
+        kept = [c for c in cases if not c["id"].startswith(("trainB-", "trainC-", "trainD-", "trainE-", "trainF-"))]
         train_skipped, cases = len(cases) - len(kept), kept
         # nor the opening complaint (asked_what_happened, Dec 15): off every card and never scored
         cases = [{**c, "turns": [dict(t) for t in c["turns"]]} for c in cases]
