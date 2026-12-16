@@ -33,3 +33,28 @@ def test_quotes_the_readme_seed_and_blind_rows(doc):
         assert got, f"{doc}: no numbers next to {cmd}"
         assert {k: want.get(k) for k in got} == got, f"{doc}: {cmd} quotes {got}, the README has {want}"
         assert ("FAIL" in line) == ("FAIL" in README[cmd]), f"{doc}: {cmd} PASS/FAIL differs from the README"
+
+
+RESCORE_DOCS = ["README.md", "docs/DEMO_SCRIPT.md", *DOCS, "docs/presentation/deck.json"]
+
+
+def test_every_rescore_count_matches_a_fresh_run():
+    import json
+    import subprocess
+    import sys
+
+    out = subprocess.run(
+        [sys.executable, "scripts/rescore_evals.py"], cwd=ROOT, capture_output=True, text=True, check=False
+    ).stdout
+    run = json.loads(out[out.index("{") : out.rindex("}") + 1])
+    want = (run["identical"], run["calls"])
+    quoted = {
+        doc: [(int(a), int(b)) for a, b in re.findall(r"(\d+) of (\d+) scripted calls", (ROOT / doc).read_text())]
+        for doc in RESCORE_DOCS
+    }
+    assert quoted["README.md"], "README has no re-score row"
+    assert all(q == want for qs in quoted.values() for q in qs), f"re-score run gives {want}; docs quote {quoted}"
+    split = re.search(r"\((\d+) seed, (\d+) harness, (\d+) curveball\)", (ROOT / "README.md").read_text())
+    files = ("seed_cases", "harness_scripts", "curveball_cases")
+    counts = tuple(sum(1 for ln in (ROOT / f"evals/{f}.jsonl").open() if ln.strip()) for f in files)
+    assert split and tuple(map(int, split.groups())) == counts and sum(counts) == run["calls"]
