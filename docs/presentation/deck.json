@@ -202,7 +202,7 @@
         ],
         [
           "uv run python scripts/rescore_evals.py",
-          "188 of 188 scripted calls re-score identically"
+          "224 of 224 scripted calls re-score identically"
         ]
       ],
       "caption": "The blind row is the honest one: one run on 20 calls nobody tuned on (D37). Recall and timer meet the bar; it fails on two false floor credits, an approval and a deferred order, and one missed floor order. Typed scripts, not phone calls.",
