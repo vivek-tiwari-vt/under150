@@ -101,7 +101,12 @@ const Report = (() => {
       const WHAT = { street: "Address", apartment: "Apartment or floor", unit: "Apartment or floor", callback: "Callback number",
         complaint: "What happened", conscious: "Awake?", breathing: "How they're breathing", breathing_short: "First answer on breathing",
         position: "Where the patient is", lkw: "Last known well", inside: "Anyone still inside", others: "Anyone else there",
-        weapon: "Weapons", suspect: "The other person", speech: "Speech", face: "Face", arm: "Arms" };
+        weapon: "Weapons", suspect: "The other person", speech: "Speech", face: "Face", arm: "Arms",
+        can_speak: "Can they speak?", quiet: "Gone quiet", coughing: "Coughing", worse: "Getting worse", doing_blows: "Back blows",
+        doing_thrusts: "Abdominal thrusts", cleared: "Airway cleared", talk: "Safe to talk?", injury: "Injuries", injuries: "Injuries",
+        knock: "Going over there", what: "What is burning", going_back: "Going back inside", room: "Which room", blocked: "Way out",
+        substance: "What they took", kit: "Naloxone", spot: "Where the car is", took: "What they took", audio: "Can the caller hear you?",
+        noticed: "When it was noticed" };
       const got = new Set(d.facts.filter((f) => f.revealed_ms != null).map((f) => f.id));
       const how = (f) => f.revealed_ms != null ? `You got this at ${fmt(f.revealed_ms)}`
         : f.id === "breathing_short" && got.has("breathing") ? "Skipped: you asked how, so you got the real answer"
