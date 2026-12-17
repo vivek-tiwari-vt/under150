@@ -44,8 +44,9 @@ Same app, no laptop and no disk: Vercel runs it as one Python function with Flui
 5. Run step 3b against `https://PROJECT.vercel.app`. Then change the webhooks to the new host: the number's Voice URL (step 4) to `https://PROJECT.vercel.app/twiml/voice`, and the TwiML App's Voice URL to `https://PROJECT.vercel.app/twiml/voice?kind=browser`.
 
 Good to know:
-- **Call length.** A WebSocket closes when its function reaches `maxDuration`, and a call is one WebSocket. Hobby allows 300 s, so `MAX_CALL_S=270` ends a call at 4.5 minutes, leaving 30 s to save it and send the debrief (the AHA compression target is 150 s, so a training call fits). Off Vercel the default is 360 s. On Pro (800 s maximum) you can raise `maxDuration` in `vercel.json` to 420 and drop `MAX_CALL_S`.
+- **Call length.** A WebSocket closes when its function reaches `maxDuration`, and a call is one WebSocket. Hobby allows 300 s, so `MAX_CALL_S=270` ends a call at 4.5 minutes, leaving 30 s to save it and send the debrief (the AHA compression target is 150 s, so a training call fits). Required on Hobby: unset, a long call is cut at 300 s before it is saved. Off Vercel the default is 360 s. On Pro (800 s maximum) you can raise `maxDuration` in `vercel.json` to 420 and drop `MAX_CALL_S`.
 - **The browser simulator keeps its calls in memory** (`api/sim.py`). Vercel may send two turns of one practice call to two instances; then the second turn finds no call. The phone path and the browser voice call are safe: they are one WebSocket plus database rows. Not checked on Vercel.
+- **The end-of-call save is about 60 to 80 HTTPS requests to Turso** in one transaction (estimated). Make the first Vercel call a full one and check its report appears.
 - `.vercelignore` keeps `.env`, local `*.db` files and private notes out of a `vercel deploy` from your laptop.
 - To read the data: `turso db shell <name>` with the same SQL as on SQLite.
 - Rollback: Vercel Dashboard > Deployments > an older one > Promote. Back to Render: 2b, then point both webhooks at the Render host.
