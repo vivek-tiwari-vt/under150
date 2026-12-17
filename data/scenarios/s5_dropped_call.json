@@ -4,7 +4,7 @@
   "caller": {
     "name": "Andre",
     "relation": "son",
-    "voice_env": "CALLER_VOICE_ID",
+    "voice_env": "CALLER_VOICE_ID_2",
     "start_panic": 2
   },
   "patient": {

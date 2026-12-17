@@ -48,7 +48,8 @@ not the time he was last known normal.
   `stroke`, `overdose`, `domestic_violence` or `structure_fire`.
 - `start_panic` runs from 0 (calm) to 3 (terrified). Questions and commands calm the caller; two turns in a
   row with neither raise panic again (DECISIONS D28). Add `"calm_needs": 2` for a caller who calms half as fast.
-- `voice_env` picks the phone voice: `CALLER_VOICE_ID` or `CALLER_VOICE_ID_2`, whose values in `.env` are
+- `voice_env` picks the phone voice by the caller's gender: `CALLER_VOICE_ID` for a woman, `CALLER_VOICE_ID_2`
+  for a man (D38; add the caller's name to `GENDER` in `tests/test_phone_scenarios.py`). Their values in `.env` are
   voice ids for your `TTS_PROVIDER`. Only those two names are allowed: a free name could point at a secret.
 
 ```json

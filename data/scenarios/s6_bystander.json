@@ -84,7 +84,7 @@
     "bystander": {
       "name": "Ray",
       "relation": "neighbor",
-      "voice_env": "CALLER_VOICE_ID",
+      "voice_env": "CALLER_VOICE_ID_2",
       "start_panic": 1
     },
     "bystander_knows": [
