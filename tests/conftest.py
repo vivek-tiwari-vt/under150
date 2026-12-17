@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from under150.domain.models import Detector, EventType, ProtocolEvent
@@ -22,6 +24,26 @@ def ev(kind: str, t_s: float, text: str = "test utterance") -> ProtocolEvent:
 @pytest.fixture
 def make_event():
     return ev
+
+
+_ENV_NAMES = [
+    line.split("=", 1)[0]
+    for line in (Path(__file__).parents[1] / ".env.example").read_text().splitlines()
+    if "=" in line and not line.startswith("#")
+]
+
+
+@pytest.fixture(autouse=True)
+def _no_local_dotenv(monkeypatch):
+    """Tests never read the developer's .env: a filled one (real Twilio values) changed what two tests saw."""
+    import dotenv
+
+    import under150.config
+
+    monkeypatch.setattr(under150.config, "load_dotenv", lambda *a, **k: False)
+    monkeypatch.setattr(dotenv, "dotenv_values", lambda *a, **k: {})
+    for name in _ENV_NAMES:
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture(autouse=True)
