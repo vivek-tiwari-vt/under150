@@ -23,6 +23,7 @@ from random import Random
 from under150.domain import safety
 from under150.domain.caller_script import REPEAT_OPENERS, has_jargon
 from under150.domain.detector import detect
+from under150.domain.emotion import strip_tags
 from under150.domain.models import CallerState, EventType, ProtocolEvent, ProtocolLine, Scenario, Speaker, Utterance
 from under150.domain.scenario import CLEAR_COMMANDS, moved, step, unrevealed_texts
 
@@ -75,6 +76,7 @@ class Action:
     commanded: bool = False  # a clear command or recognition was heard this turn
     instructed: bool = False  # an instruction (not only recognition) was heard this turn
     holding: bool = False  # the only instruction was "stay on the line": she acknowledges, she has nothing to do
+    doing: tuple[str, ...] = ()  # this turn's instruction events: she says what she is doing (D38)
 
 
 @dataclass
@@ -153,6 +155,7 @@ class CallSession:
             commanded=any(e.type in CLEAR_COMMANDS for e in found),
             instructed=bool(ins - {EventType.INSTRUCTED_STAY_ON_LINE}),
             holding=ins == {EventType.INSTRUCTED_STAY_ON_LINE},
+            doing=tuple(sorted(e.value for e in ins)),
         )
 
     def _dead_line(self, text: str, t_ms: int) -> str | None:
@@ -225,7 +228,7 @@ class CallSession:
         """Set heard_text on the last caller utterance: the trainee only heard this part."""
         for u in reversed(self.transcript):
             if u.speaker is Speaker.CALLER:
-                u.heard_text = utterance_until_interrupt
+                u.heard_text = strip_tags(utterance_until_interrupt)  # a spoken emotion tag is not words (D38)
                 return
 
     def on_dtmf(self, digit: str, t_ms: int) -> Action | None:

@@ -5,7 +5,7 @@
   "caller": {
     "name": "Renee",
     "relation": "self",
-    "voice_env": "CALLER_VOICE_ID",
+    "voice_env": "CALLER_VOICE_ID", "whisper": true,
     "start_panic": 3
   },
   "facts": [

@@ -40,6 +40,7 @@ from under150.domain.models import (
     Speaker,
     Utterance,
 )
+from under150.domain.emotion import speaks_tags, tag_for, tag_sentences
 from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
 from under150.domain.protocol import card_path, load_card, parse_card
 from under150.domain.safety import BREAK_CHARACTER, NOT_A_PROTOCOL, validate_ring_target
@@ -440,7 +441,16 @@ async def relay(ws: WebSocket) -> None:
             close_call(conn, call_id, ses.ended or "hangup")
 
     capture = relay_frames.capture_to(settings.relay_capture_dir) if settings.relay_capture_dir else None
-    await relay_frames.serve(ws, start, lambda ses, a, t: caller_reply(ses, a, t, settings), finish, capture=capture)
+
+    async def reply(ses: CallSession, a, t: int):
+        """The caller's turn as spoken: on a v3/v4 voice each sentence gets the state's emotion tag, added after
+        the guard and after caller_reply stored the plain line (D38). Fixed system lines are never tagged."""
+        tags = speaks_tags(_caller_voice(ses.scenario, settings)) and not a.system
+        async with contextlib.aclosing(caller_reply(ses, a, t, settings)) as chunks:
+            async for chunk in chunks:
+                yield tag_sentences(chunk, tag_for(ses.scenario, ses.state)) if tags else chunk
+
+    await relay_frames.serve(ws, start, reply, finish, capture=capture)
 
 
 def _finish_safety_exit(conn: sqlite3.Connection, call_id: str, session: CallSession) -> None:

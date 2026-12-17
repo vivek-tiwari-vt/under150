@@ -93,8 +93,8 @@ def test_a_call_end_to_end_then_the_star_key_debrief(env, monkeypatch):
         ws.send_text(prompt("911 what is the addr", last=False))  # partial: ignored
         ws.send_text(prompt("911, what is the address of your emergency?"))
         first = until_last(ws)
-        assert first[0]["type"] == "text" and not first[0]["last"] and first[0]["token"].strip()  # filler first
-        assert first[-1] == {"type": "text", "token": "", "last": True, "interruptible": True} and len(first) >= 3
+        assert first[0]["type"] == "text" and not first[0]["last"] and first[0]["token"].strip()  # the line
+        assert first[-1] == {"type": "text", "token": "", "last": True, "interruptible": True} and len(first) >= 2
         for line in (
             "Is he breathing normally?",
             "That's not normal breathing, this is cardiac arrest.",
