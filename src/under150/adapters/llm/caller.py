@@ -138,7 +138,8 @@ async def aclose_clients() -> None:
 async def caller_tokens(settings: Settings, msgs: list[dict]) -> AsyncIterator[str]:
     """Stream the caller's words from the OpenAI-compatible endpoint in env."""
     stream = await _client(settings).chat.completions.create(
-        model=settings.caller_model_id, messages=msgs, stream=True, max_tokens=80, temperature=0.8
+        # no temperature: some providers refuse it for newer models (400 on every turn in the first real call)
+        model=settings.caller_model_id, messages=msgs, stream=True, max_tokens=80
     )
     async for chunk in stream:
         if chunk.choices and chunk.choices[0].delta.content:
