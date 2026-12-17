@@ -1,0 +1,18 @@
+# What a CLI deploy (vercel deploy) must never upload: secrets, local dbs, private notes. Same list as .dockerignore.
+.git
+.env
+.env.*
+!.env.example
+.venv
+.claude
+.mcp.json
+**/__pycache__
+*.db
+*.db-*
+tmp
+graphify-out
+capture
+docs/presentation
+docs/media
+CLAUDE.md
+LAUNCHPAD.md

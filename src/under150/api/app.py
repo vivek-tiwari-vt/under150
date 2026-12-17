@@ -57,7 +57,7 @@ async def _lifespan(_app: FastAPI):
     try:
         if gone := repo.purge(db(), config.load().retention_days, time.time()):
             log.info("retention purge: %s", gone)
-    except sqlite3.Error as e:
+    except repo.DB_ERRORS as e:
         log.warning("retention purge failed: %s", e)
     if warning := _salt_warning(config.load()):
         log.warning(warning)
@@ -196,12 +196,13 @@ def _ws_url(settings: config.Settings) -> str:
 
 
 @functools.cache
-def _db(path: str) -> sqlite3.Connection:
-    return repo.connect(path)
+def _db(path: str, turso_url: str, turso_token: str) -> sqlite3.Connection:
+    return repo.connect(path, turso_url, turso_token)
 
 
 def db() -> sqlite3.Connection:
-    return _db(config.load().database_path)
+    s = config.load()
+    return _db(s.database_path, s.turso_database_url, s.turso_auth_token)
 
 
 @contextlib.contextmanager
@@ -277,7 +278,7 @@ async def healthz():
     """Up means the database answers too. async: a sync route would use the shared connection from a thread."""
     try:
         db().execute("SELECT 1").fetchone()
-    except sqlite3.Error:
+    except repo.DB_ERRORS:
         log.exception("health check: database unreadable")
         return JSONResponse({"ok": False, "training_only": True, "note": NOT_A_PROTOCOL}, status_code=503)
     body = {"ok": True, "training_only": True, "note": NOT_A_PROTOCOL}
@@ -423,6 +424,7 @@ async def relay(ws: WebSocket) -> None:
             state=initial_state(s),
             seed=call_id,
             repeat_caller=repeat,
+            max_duration_ms=settings.max_call_s * 1000,
         )
 
     def finish(ses: CallSession) -> None:
@@ -820,7 +822,7 @@ async def sim_end(payload: dict):
                     repo.save_events(conn, cid, ses.events)
                     gaps: list[str] = []
                     debrief = close_call(conn, cid, ses.ended, call.card_id, gaps)
-        except sqlite3.Error:
+        except repo.DB_ERRORS:
             log.exception("practice call not saved; it stays live so /end can be retried")
             return _bad("the call could not be saved: end it again", 503)
         sim.SESSIONS.pop(sid, None)

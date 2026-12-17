@@ -32,6 +32,24 @@ Good to know:
 - To read the db, use the service's Shell tab: `sqlite3 /var/data/under150.db` (install it first with `apt-get update && apt-get install -y sqlite3` if missing), or `python -c` with the `sqlite3` module.
 - Fly.io instead: the Dockerfile works unchanged. Write a `fly.toml` with a `[mounts]` volume at `/var/data`, `internal_port = 10000`, and machines that never stop (D26).
 
+### 2c. Or on Vercel, with a Turso database (D39)
+Same app, no laptop and no disk: Vercel runs it as one Python function with Fluid compute, and the calls live in a Turso database because a function's files are wiped between runs. Render (2b) stays the fallback.
+1. **Turso.** Create a database (Turso Dashboard, or Vercel Marketplace > Turso). Put it in the same region as the Vercel function (Vercel's default is `iad1`, Washington D.C.): every query is an HTTP round trip. Keep its URL (`libsql://...turso.io`) and make a database auth token.
+2. **Vercel project.** Import the GitHub repo. Settings:
+   - Framework Preset: **FastAPI** (Vercel finds `app.py` at the repo root, which loads `under150.api.app`). Root Directory: the repo root. Build and Output settings: leave the defaults; dependencies come from `pyproject.toml` / `uv.lock`.
+   - Fluid compute: on (the default for new projects). `vercel.json` sets `maxDuration: 300` for `app.py`, the Hobby maximum.
+   - Do not turn on Vercel Authentication / Deployment Protection for the production URL: Twilio must reach the webhooks without a login.
+3. **Environment variables** (Production). Secret (mark Sensitive): `TWILIO_AUTH_TOKEN`, `TWILIO_API_KEY_SECRET`, `LLM_API_KEY`, `TURSO_AUTH_TOKEN`, `SERVER_SALT` (a long random string, set once: changing it splits every trainee's history), `RING_ME_ACCESS_CODE`. Not secret: `TWILIO_ACCOUNT_SID`, `TWILIO_PHONE_NUMBER`, `TWILIO_API_KEY_SID`, `TWILIO_TWIML_APP_SID`, `LLM_BASE_URL`, `CALLER_MODEL_ID`, `TURSO_DATABASE_URL`, `PUBLIC_BASE_URL`, `PUBLIC_WS_URL`, `MAX_CALL_S=270`, and the optional voice values as in step 3. Leave `DATABASE_PATH` and `RELAY_CAPTURE_DIR` unset.
+4. Deploy. Copy the production URL (`https://PROJECT.vercel.app`, or a domain you add). Set `PUBLIC_BASE_URL=https://PROJECT.vercel.app` and `PUBLIC_WS_URL=wss://PROJECT.vercel.app/ws/relay`, then redeploy: the signature checks use these values.
+5. Run step 3b against `https://PROJECT.vercel.app`. Then change the webhooks to the new host: the number's Voice URL (step 4) to `https://PROJECT.vercel.app/twiml/voice`, and the TwiML App's Voice URL to `https://PROJECT.vercel.app/twiml/voice?kind=browser`.
+
+Good to know:
+- **Call length.** A WebSocket closes when its function reaches `maxDuration`, and a call is one WebSocket. Hobby allows 300 s, so `MAX_CALL_S=270` ends a call at 4.5 minutes, leaving 30 s to save it and send the debrief (the AHA compression target is 150 s, so a training call fits). Off Vercel the default is 360 s. On Pro (800 s maximum) you can raise `maxDuration` in `vercel.json` to 420 and drop `MAX_CALL_S`.
+- **The browser simulator keeps its calls in memory** (`api/sim.py`). Vercel may send two turns of one practice call to two instances; then the second turn finds no call. The phone path and the browser voice call are safe: they are one WebSocket plus database rows. Not checked on Vercel.
+- `.vercelignore` keeps `.env`, local `*.db` files and private notes out of a `vercel deploy` from your laptop.
+- To read the data: `turso db shell <name>` with the same SQL as on SQLite.
+- Rollback: Vercel Dashboard > Deployments > an older one > Promote. Back to Render: 2b, then point both webhooks at the Render host.
+
 ## 3. Fill `.env` (copy `.env.example`), then restart the server
 - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`
 - `PUBLIC_BASE_URL=https://HOST` and `PUBLIC_WS_URL=wss://HOST/ws/relay`

@@ -1,4 +1,5 @@
-"""SQLite store (DECISIONS D6). Schema follows docs/ARCHITECTURE.md section 2.
+"""SQLite store (DECISIONS D6). Schema follows docs/ARCHITECTURE.md section 2. On Vercel the same queries run on a
+Turso database through turso_serverless, a sqlite3-shaped driver over HTTP (D39).
 
 Raw phone numbers are never stored: the trainee id is domain.identity.trainee_id (a salted hash).
 The call id doubles as the report id: a random 16-character URL-safe token, the only key to a report.
@@ -11,6 +12,9 @@ import secrets
 import sqlite3
 import time
 from collections import Counter
+
+import turso_serverless
+from turso_serverless.session import Session as _TursoSession
 
 from under150.domain.models import (
     COMPRESSION_TARGET_MS,
@@ -117,7 +121,33 @@ CREATE TABLE IF NOT EXISTS protocol_lines (
 MEMORY_WINDOW = 5
 
 
-def connect(path: str) -> sqlite3.Connection:
+DB_ERRORS = (sqlite3.Error, turso_serverless.Error)  # catch this, not sqlite3.Error: either backend may be live
+
+
+class _FreshStream(_TursoSession):
+    """Outside a transaction each statement opens a new server stream: the shared connection sits idle between
+    calls and an idle stream expires on the server, which would fail the next statement.
+    shortcut: overrides the private _post/_autocommit of turso-serverless 0.1.0 (pinned in pyproject); recheck on
+    any upgrade."""
+
+    def _post(self, path: str, body: dict) -> bytes:
+        if self._autocommit:
+            body = {**body, "baton": None}
+        return super()._post(path, body)
+
+
+def open_db(settings) -> sqlite3.Connection:
+    """The store a config.Settings names: Turso when both TURSO_* values are set, else the DATABASE_PATH file."""
+    return connect(settings.database_path, settings.turso_database_url, settings.turso_auth_token)
+
+
+def connect(path: str, turso_url: str = "", turso_token: str = "") -> sqlite3.Connection:
+    if turso_url and turso_token:
+        # isolation_level=None and BEGIN/COMMIT as on SQLite; no PRAGMAs: they would hold for one stream only
+        conn = turso_serverless.Connection(_FreshStream(turso_url, auth_token=turso_token), isolation_level=None)
+        conn.row_factory = turso_serverless.Row
+        conn.executescript(SCHEMA)
+        return conn
     conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)  # autocommit
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")

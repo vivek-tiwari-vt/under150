@@ -56,4 +56,4 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--db", default=None, help="SQLite path (default: DATABASE_PATH)")
     args = ap.parse_args()
-    print(json.dumps(rescore(repo.connect(args.db or config.load().database_path)), indent=2))
+    print(json.dumps(rescore(repo.connect(args.db) if args.db else repo.open_db(config.load())), indent=2))
