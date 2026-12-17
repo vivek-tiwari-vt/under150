@@ -94,6 +94,7 @@
       "position"
     ]
   },
+  "ambience": [{"clip": "siren_far", "on": "compressions", "at": 2}, {"clip": "siren_near", "on": "compressions", "at": 5}],
   "synthetic": true,
   "content_note": "Fictional people and address. No real patient data."
 }

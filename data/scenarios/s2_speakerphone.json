@@ -14,6 +14,7 @@
   ],
   "traps": ["speaker_audio_drop", "unsure_breathing"],
   "compressions_require": ["instructed_hands", "instructed_push"],
+  "ambience": [{"clip": "siren_far", "on": "compressions", "at": 2}, {"clip": "siren_near", "on": "compressions", "at": 5}],
   "synthetic": true,
   "content_note": "Scenario idea from a public r/911dispatchers post (see docs/research/reddit-x-evidence.md). Fictional people."
 }

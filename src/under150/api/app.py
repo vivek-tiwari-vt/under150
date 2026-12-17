@@ -40,6 +40,7 @@ from under150.domain.models import (
     Speaker,
     Utterance,
 )
+from under150.domain.ambience import cue_for
 from under150.domain.emotion import speaks_tags, tag_for, tag_sentences
 from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
 from under150.domain.protocol import card_path, load_card, parse_card
@@ -450,7 +451,13 @@ async def relay(ws: WebSocket) -> None:
             async for chunk in chunks:
                 yield tag_sentences(chunk, tag_for(ses.scenario, ses.state)) if tags else chunk
 
-    await relay_frames.serve(ws, start, reply, finish, capture=capture)
+    def cue(ses: CallSession, a) -> str | None:
+        """A background clip after the turn just spoken, by absolute URL (Twilio fetches it) (D38)."""
+        turns = sum(u.speaker is Speaker.CALLER for u in ses.transcript)
+        clip = cue_for(ses.scenario, ses.state, turns) if settings.public_base_url else None
+        return f"{settings.public_base_url.rstrip('/')}/audio/{clip}.wav" if clip else None
+
+    await relay_frames.serve(ws, start, reply, finish, capture=capture, cue=cue)
 
 
 def _finish_safety_exit(conn: sqlite3.Connection, call_id: str, session: CallSession) -> None:

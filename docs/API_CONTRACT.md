@@ -35,7 +35,7 @@ Handshake carries `X-Twilio-Signature` (validate with the `wss://` URL and no pa
 | in | `dtmf` | `digit` (`*` ends the scenario) |
 | in | `info`, `error` | logged |
 | out | `text` | `{"type":"text","token":"...","last":false,"interruptible":true}` streamed; last frame `last:true` |
-| out | `play` | `{"type":"play","source":"...","loop":1}`: a builder exists (`relay.play`); no call sends one today |
+| out | `play` | `{"type":"play","source":"https://<PUBLIC_BASE_URL>/audio/<clip>.wav","loop":1,"preemptible":true,"interruptible":true}`: a scenario's background clip after the caller's closing token, at most one per turn (D38). Played between lines, not under the voice |
 | out | `end` | `{"type":"end","handoffData":"{\"reason\":\"trainee_ended\"}"}`; reasons `trainee_ended`, `break_character`, `max_duration` |
 
 Never sent: `sendDigits`.

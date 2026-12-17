@@ -67,8 +67,11 @@ def text_token(token: str, last: bool, interruptible: bool = True, lang: str | N
     return json.dumps(msg)
 
 
-def play(source: str, interruptible: bool = True) -> str:
-    return json.dumps({"type": "play", "source": source, "loop": 1, "interruptible": interruptible})
+def play(source: str, interruptible: bool = True, preemptible: bool = True) -> str:
+    """preemptible: the next text or play frame stops it, so a clip never holds up the caller's next line."""
+    return json.dumps(
+        {"type": "play", "source": source, "loop": 1, "preemptible": preemptible, "interruptible": interruptible}
+    )
 
 
 def end(reason: str, **data: str) -> str:
@@ -114,12 +117,14 @@ async def serve(
     finish: Callable[[object], Awaitable[None] | None],
     clock: Callable[[], float] | None = None,
     capture: Callable[[object, str], None] | None = None,
+    cue: Callable[[object, object], str | None] | None = None,
 ) -> None:
     """One ConversationRelay session on an accepted socket.
     start(setup) -> CallSession; reply(session, action, t_ms) -> filler then guarded sentences;
     finish(session) stores and scores the call. It runs before an `end` frame goes out (Twilio then
     posts the <Connect action> URL, which reads the stored call) and again when the socket closes.
-    The clock starts at `setup` (DECISIONS D4)."""
+    The clock starts at `setup` (DECISIONS D4). cue(session, action) -> a clip URL played after a caller turn
+    that was spoken in full; never after an end or a system line (D38)."""
     clock = clock or asyncio.get_running_loop().time
     t0, ses, task, cut = None, None, None, asyncio.Event()
 
@@ -142,6 +147,8 @@ async def serve(
                 await ws.send_text(text_token(chunk + " ", last=False))
         if not cut.is_set():
             await ws.send_text(text_token("", last=True))
+            if cue and not action.system and (url := cue(ses, action)):
+                await ws.send_text(play(url))
 
     async def end_call(reason: str, say: str | None = None) -> None:
         await stop_reply()
