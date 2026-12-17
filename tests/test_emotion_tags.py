@@ -118,3 +118,11 @@ def test_the_browser_simulator_never_gets_a_tag(monkeypatch, tmp_path):
 
     said = asyncio.run(run())
     assert said and "[" not in said
+
+
+def test_heard_text_without_a_tag_is_kept_exactly():
+    """A heard prefix ends where the trainee cut in, trailing space included ("Dad? ")."""
+    ses = _session("s1_gasping_bed")
+    ses.accept_caller_line("Dad? Dad! Oh God.", 1000)
+    ses.on_interrupt("Dad? ", 2000)
+    assert ses.transcript[-1].heard_text == "Dad? "

@@ -228,7 +228,8 @@ class CallSession:
         """Set heard_text on the last caller utterance: the trainee only heard this part."""
         for u in reversed(self.transcript):
             if u.speaker is Speaker.CALLER:
-                u.heard_text = strip_tags(utterance_until_interrupt)  # a spoken emotion tag is not words (D38)
+                heard = utterance_until_interrupt  # a spoken emotion tag is not words (D38); else kept as heard
+                u.heard_text = strip_tags(heard) if "[" in heard else heard
                 return
 
     def on_dtmf(self, digit: str, t_ms: int) -> Action | None:
