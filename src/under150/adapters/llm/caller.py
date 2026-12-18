@@ -21,7 +21,6 @@ import json
 import logging
 import re
 import time
-from collections import deque
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
@@ -161,19 +160,6 @@ def messages(session: CallSession, new_facts: list[str] = ()) -> list[dict]:
 
 
 _clients: dict[tuple, AsyncOpenAI] = {}
-_llm_turns: deque[float] = deque()  # when each LLM reply started, last hour only
-
-
-def llm_budget_ok(cap: int, now: float) -> bool:
-    """Spend guard (D44): at most `cap` LLM replies an hour, counted here when allowed. Past it the caller
-    speaks her scripted lines, so a flood of practice calls costs nothing more and no call breaks.
-    shortcut: counted per process; several instances each get the cap. Move to the store if that matters."""
-    while _llm_turns and now - _llm_turns[0] >= 3600:
-        _llm_turns.popleft()
-    if cap and len(_llm_turns) >= cap:
-        return False
-    _llm_turns.append(now)
-    return True
 
 
 def _client(settings: Settings) -> AsyncOpenAI:
@@ -251,9 +237,6 @@ async def caller_reply(
     rng, panic = session.rng(), action.panic or 0
     said: list[str] = [action.opener] if action.opener else []  # a handover or "line's back" opens the turn
     live = tokens is not None or bool(settings.llm_api_key and settings.caller_model_id)
-    if live and tokens is None and not llm_budget_ok(settings.llm_turns_per_hour, time.monotonic()):
-        log.warning("llm budget reached (%s replies an hour): scripted line", settings.llm_turns_per_hour)
-        live = False
     last = _last_caller_line(session)
 
     def scripted() -> str:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import functools
 import hmac
 import math
@@ -110,7 +111,7 @@ _rotation = itertools.count()
 XML = "text/xml"
 RING_LIMIT, RING_WINDOW_S = 3, 600
 # Dial-in needs no code, so the number itself is the open door: cap calls per caller and in total (D44).
-DIAL_IN_PER_CALLER, DIAL_IN_TOTAL = 6, 40  # per 10 minutes
+DIAL_IN_PER_CALLER, DIAL_IN_TOTAL = 12, 40  # per 10 minutes
 # Every limit below counts uses stored in SQLite (store/repo.py rate_hits), so a restart or a second worker on the
 # same file sees them. Times are wall-clock seconds: a monotonic clock restarts with the host.
 _now = time.time  # tests move the clock
@@ -336,9 +337,8 @@ async def twiml_voice(request: Request) -> Response:
         _rate_limited(f"dial:{form.get('From', '')}", _now(), DIAL_IN_PER_CALLER)
         or _rate_limited("dial:*", _now(), DIAL_IN_TOTAL)
     ):
-        return Response(
-            content=twiml.say_and_hangup("The training line is busy. Please try again in ten minutes."), media_type=XML
-        )
+        # Reject, not Say: Twilio does not bill a rejected call (twilio.com/docs/voice/twiml/reject), and no new copy
+        return Response(content=twiml.reject_busy(), media_type=XML)
     # The trainee's phone: From on a dial-in, To on a Ring me call. Hashed at once, never stored raw.
     # A browser call's From is a random client identity: no trainee, or every call would add one.
     phone = "" if kind == "browser" else form.get("To" if kind == "ring_me" else "From", "")
@@ -727,6 +727,15 @@ def _heard_prefix(ses: CallSession, heard: str) -> bool:
     return " ".join(last.split()).startswith(" ".join(heard.split()))
 
 
+def _sim_settings(a) -> config.Settings:
+    """The simulator needs no code, so its LLM use has one ceiling for all visitors, counted in the store so it
+    holds across server instances (D44). Past it the key is withheld and the caller speaks her scripted lines."""
+    s = config.load()
+    if a.say or not (s.llm_api_key and s.sim_llm_turns):  # fixed copy or no LLM: nothing to count
+        return s
+    return dataclasses.replace(s, llm_api_key="") if _rate_limited("sim-llm:*", _now(), s.sim_llm_turns) else s
+
+
 async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None):
     """One trainee turn: a "turn" frame (events, clock, facts released) at once, then each "say" chunk
     of the caller's reply (a filler first only if the LLM is slow), then "done". If the browser drops the stream (the trainee cut
@@ -762,7 +771,7 @@ async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None
         said: list[str] = []
         n = len(ses.transcript)
         if a.kind == "speak":
-            async with contextlib.aclosing(caller_reply(ses, a, t_ms, config.load())) as reply:
+            async with contextlib.aclosing(caller_reply(ses, a, t_ms, _sim_settings(a))) as reply:
                 async for chunk in sim.until(reply, call.cut_in):
                     said.append(chunk)
                     yield {"type": "say", "text": chunk}

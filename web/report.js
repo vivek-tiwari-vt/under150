@@ -139,7 +139,9 @@ const Report = (() => {
         </form></details>`}
     </li>`).join("") || '<li class="empty">The rules didn&#39;t pick up any protocol steps on this call.</li>';
 
-    if (typeof U150Analysis !== "undefined") U150Analysis.render(d, scenario, $("analysis"));
+    // The analysis is an extra: if it fails on a report shape it has not met, the debrief below still shows.
+    try { if (typeof U150Analysis !== "undefined") U150Analysis.render(d, scenario, $("analysis")); }
+    catch (e) { $("analysis").hidden = true; console.error(e); }
     if (!sample && typeof U150Drill !== "undefined") U150Drill.offer(d);   // Drill the miss (web/drill.js)
     if (sample) $("events-note").textContent = "Each step the rules picked up, the second it was said, and the rule that matched. On your own report, you can flag any of them as wrong.";
     $("state").hidden = true; $("report").hidden = false;

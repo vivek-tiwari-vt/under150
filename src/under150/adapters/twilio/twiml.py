@@ -49,5 +49,10 @@ def scenario_twiml(
     )
 
 
+def reject_busy() -> str:
+    """Decline the call before it is answered: the caller hears a busy tone and Twilio bills nothing."""
+    return '<?xml version="1.0" encoding="UTF-8"?><Response><Reject reason="busy"/></Response>'
+
+
 def say_and_hangup(text: str) -> str:
     return f'<?xml version="1.0" encoding="UTF-8"?><Response><Say>{escape(text)}</Say><Hangup/></Response>'

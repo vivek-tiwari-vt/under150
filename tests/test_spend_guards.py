@@ -8,14 +8,32 @@ from under150.adapters.twilio.signature import compute_signature
 from under150.api import app as appmod
 
 
-def test_llm_budget_caps_replies_per_hour_then_recovers():
-    caller._llm_turns.clear()
-    assert all(caller.llm_budget_ok(3, t) for t in (0.0, 1.0, 2.0))
-    assert not caller.llm_budget_ok(3, 3.0)  # the fourth in the hour: scripted line
-    assert caller.llm_budget_ok(3, 3601.0)  # the first has aged out
-    caller._llm_turns.clear()
-    assert all(caller.llm_budget_ok(0, float(t)) for t in range(50))  # 0: no cap
-    caller._llm_turns.clear()
+async def test_simulator_llm_use_has_one_ceiling_for_everyone(monkeypatch):
+    """Past the cap a turn still answers, from the scripted lines, and the LLM is not called."""
+    monkeypatch.setenv("LLM_API_KEY", "k")
+    monkeypatch.setenv("CALLER_MODEL_ID", "m")
+    monkeypatch.setenv("SERVER_SALT", "pepper")
+    monkeypatch.setenv("SIM_LLM_TURNS_PER_10_MIN", "2")
+    calls = []
+
+    async def fake_tokens(settings, msgs):
+        calls.append(1)
+        yield "I don't know, please hurry."
+
+    monkeypatch.setattr(caller, "caller_tokens", fake_tokens)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=appmod.app), base_url="http://test") as c:
+        for i in range(4):
+            r = await c.post(
+                "/api/sim/turn",
+                json={
+                    "session_id": f"cap{i}",  # a new visitor each time: the cap is shared
+                    "scenario_id": "s1_gasping_bed",
+                    "text": "911, what is the address of your emergency?",
+                    "t_ms": 2000,
+                },
+            )
+            assert r.status_code == 200 and r.json()["caller"]
+    assert len(calls) == 2
 
 
 async def _dial(frm: str, sid: str) -> str:
@@ -37,7 +55,7 @@ async def test_one_caller_cannot_redial_without_limit(monkeypatch):
     for i in range(appmod.DIAL_IN_PER_CALLER):
         assert "ConversationRelay" in await _dial("+13125550100", f"CA{i:04d}")
     refused = await _dial("+13125550100", "CA9999")
-    assert "ConversationRelay" not in refused and "busy" in refused
+    assert "ConversationRelay" not in refused and "<Reject" in refused  # not answered, so not billed
     assert "ConversationRelay" in await _dial("+13125550101", "CA7777")  # another caller still gets through
 
 

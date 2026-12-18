@@ -2,7 +2,6 @@
 
 [![CI and deploy](https://github.com/vivek-tiwari-vt/under150/actions/workflows/ci.yml/badge.svg)](https://github.com/vivek-tiwari-vt/under150/actions/workflows/ci.yml)
 [![Usage check](https://github.com/vivek-tiwari-vt/under150/actions/workflows/usage.yml/badge.svg)](https://github.com/vivek-tiwari-vt/under150/actions/workflows/usage.yml)
-[![License](https://img.shields.io/github/license/vivek-tiwari-vt/under150)](LICENSE)
 
 ![The landing page: Can you get compressions started in under 150 seconds? A call clock from 0:00 to 3:00 with the 1:30 and 2:30 practice lines](docs/media/landing-v2.jpg)
 
@@ -56,7 +55,7 @@ Captured from synthetic simulator calls on a local server. The first three show 
 
 | | |
 |---|---|
-| ![Why page: about 350,000 cardiac arrests a year outside a hospital in the US, with a 100-dot grid, and the next sourced figures below](docs/media/why-v2.jpg) | ![How page: the AI talks, the code keeps score, with the five-step scoring flow](docs/media/how-v2.jpg) |
+| ![Why page: about 350,000 cardiac arrests a year outside a hospital in the US, with a 100-dot grid, and the next sourced figures below](docs/media/why-v2.jpg) | ![How page: the AI talks, the code keeps score, with a sample debrief note that quotes card line L7](docs/media/how-v2.jpg) |
 
 ![Sample report: both practice times, then the call analysis section with each step on the clock, time between lines and words by each side](docs/media/report-v2.jpg)
 
@@ -136,7 +135,7 @@ The seed set is fitted: its training and old blind-set turns were added after th
 A push to `main` runs lint, the tests, the eval release bar and the scripted harness. If all pass, the same workflow deploys to Vercel and fetches `/healthz` (`.github/workflows/ci.yml`, D44). The deploy job is skipped until these repository secrets exist: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`. The Twilio and LLM keys are never in GitHub: they stay in Vercel's environment settings. Not yet run with real secrets. Render (`render.yaml`, `Dockerfile`) remains the fallback host (D26, D39); `uv run python scripts/smoke_live.py <base-url>` checks any deploy without placing a call.
 
 ## Security and cost
-No key is in the repository or sent to a browser. Every route that can spend money has a limit and a test: access code and 3 calls per 10 minutes on Ring me and browser calls, signature checks on every Twilio request, 6 dial-ins per caller per 10 minutes, and an hourly cap on LLM replies after which the caller falls back to scripted lines. `scripts/usage_report.py` prints Twilio's own spend figure, and a scheduled workflow fails above a daily limit. The full table, the known gaps and the provider-side settings are in [SECURITY.md](SECURITY.md).
+No key is in the repository or sent to a browser. The doors that spend money are limited, each with a test: an access code and 3 calls per 10 minutes on Ring me and browser calls, signature checks on every Twilio request, 12 dial-ins per caller per 10 minutes, and one shared cap on the simulator's LLM replies, after which its caller speaks scripted lines. `scripts/usage_report.py` prints Twilio's own spend figure, and a scheduled workflow fails above a daily limit. The full table, the known gaps and the provider-side settings are in [SECURITY.md](SECURITY.md).
 
 ## Not verified
 - Drills and curveballs run in the browser simulator only; the phone line never picks a curveball scenario.
