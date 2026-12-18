@@ -30,7 +30,7 @@ The LLM only writes Teresa's words, one short line at a time, from facts the sce
 ## Results
 | Metric | Result | How measured |
 |---|---|---|
-| Offline, fitted: 190 labelled seed calls the rules were tuned against | PASS: 1246 turns, recall 0.996, precision 0.992, false credits 0, max timer error 0.0 s | `uv run python scripts/run_evals.py --engine src` |
+| Offline, fitted: 193 labelled seed calls the rules were tuned against | PASS: 1249 turns, recall 0.996, precision 0.992, false credits 0, max timer error 0.0 s | `uv run python scripts/run_evals.py --engine src` |
 | Offline, blind: 20 cardiac calls nobody tuned on, run once; the last blind pack, shipped as is (D37) | **FAIL**: 236 turns, recall 0.966, precision 0.962, false credits 2, interval mismatches 1, max timer error 0.0 s. Recall and timer meet the bar; it misses on an approval credited as an order ("flat on his back on the floor is perfect"), a deferred order credited ("once we've got you set up, I'll have you get him on the floor") and one floor order missed ("You put him down on the floor now") | `uv run python scripts/run_evals.py --engine src --cases evals/blind_packs_L.jsonl` |
 | Offline, fitted: 30 scripted calls through the simulator engine (typed, not phone calls; first blind run failed, D18) | PASS: recall 1.0, precision 0.977, false credits 0, max timer error 0.0 s | `uv run python scripts/harness/run_harness.py` |
 | Event recall, false credits, timer error on 30 real calls from a second phone | [TBD] | `uv run python scripts/harness/run_harness.py --live --case <id>`, once per call |

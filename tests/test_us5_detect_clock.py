@@ -135,3 +135,7 @@ def test_a_stated_breathing_condition_that_commits_now_is_recognition_d38():
     assert E.RECOGNIZED_ARREST not in got("If she stops breathing, start CPR right now.")  # a standing order
     assert E.RECOGNIZED_ARREST not in got("If he's not breathing normally, that's cardiac arrest.")  # no commitment
     assert E.RECOGNIZED_ARREST not in got("do not push yet, if she is not breathing normally we start cpr now")
+    # the "now" must commit after the condition, in the same sentence, with the arrest named
+    assert E.RECOGNIZED_ARREST not in got("If she's not breathing we start CPR. Is she breathing right now?")
+    assert E.RECOGNIZED_ARREST not in got("If he's not breathing he needs CPR. Tell me now, is he breathing?")
+    assert E.RECOGNIZED_ARREST not in got("If he's not breathing now, that's cardiac arrest.")

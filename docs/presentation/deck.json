@@ -190,7 +190,7 @@
         ],
         [
           "uv run python scripts/run_evals.py --engine src",
-          "PASS, fitted (rules tuned on these): 190 calls, 1246 turns, recall 0.996, precision 0.992, false credits 0, max timer error 0.0 s"
+          "PASS, fitted (rules tuned on these): 193 calls, 1249 turns, recall 0.996, precision 0.992, false credits 0, max timer error 0.0 s"
         ],
         [
           "uv run python scripts/run_evals.py --engine src --cases evals/blind_packs_L.jsonl",
@@ -202,7 +202,7 @@
         ],
         [
           "uv run python scripts/rescore_evals.py",
-          "225 of 225 scripted calls re-score identically"
+          "228 of 228 scripted calls re-score identically"
         ]
       ],
       "caption": "Quote the blind row: one run on 20 calls nobody tuned on (D37). Recall and timer meet the bar; it fails on two false floor credits, an approval and a deferred order, and one missed floor order. Typed scripts, not phone calls.",

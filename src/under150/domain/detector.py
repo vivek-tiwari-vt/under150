@@ -246,9 +246,18 @@ STATED_IF = re.compile(r"if (he|she|they)(('s|s| is| are|'re) not|( is|'s|s)n'?t
 
 
 def _stated(clause: str, text: str) -> bool:
-    """The condition is the breathing check, and the turn commits now ("right now", never "yet")."""
-    low = text.lower()
-    return bool(STATED_IF.match(clause) and re.search(r"\bnow\b", low) and not re.search(r"\byet\b", low))
+    """The condition is the breathing check, and the same sentence, after it, names the arrest and says "now"
+    (never "yet"). "If he's not breathing now, that's arrest" keeps its "now" inside the condition: no credit."""
+    if not STATED_IF.match(clause):
+        return False
+    for sent in re.split(r"(?<=[.!?])\s+", text.lower()):
+        m = STATED_IF.search(sent)
+        if not m or re.search(r"\byet\b", sent):
+            continue
+        rest = re.sub(r"^\s*(right )?now\b", "", sent[m.end() :])
+        if re.search(r"\bcardiac arrest\b|\barrest\b|\bheart (has )?stopped\b", rest) and re.search(r"\bnow\b", rest):
+            return True
+    return False
 
 
 NEG_START = re.compile(r"^(don'?t|do not|never|not yet)\b")
