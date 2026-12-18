@@ -34,6 +34,7 @@ class Settings:
     phone_rotation: str = ""  # comma list of scenario ids a plain dial-in rotates through; empty: s1, s2, s3
     turso_database_url: str = ""  # with turso_auth_token: the store is this Turso database, not database_path (D39)
     turso_auth_token: str = ""
+    sim_llm_turns: int = 150  # simulator LLM replies per 10 minutes, all visitors; then scripted lines (D44). 0: no cap
     max_call_s: int = 360  # a phone call ends here; Vercel Hobby needs it under the 300 s function limit (D39)
     retention_days: int = (
         0  # 0 keeps everything (the default through judging, D27); N purges calls older than N days at startup
@@ -69,6 +70,7 @@ def load() -> Settings:
         twilio_twiml_app_sid=g("TWILIO_TWIML_APP_SID"),
         turso_database_url=g("TURSO_DATABASE_URL"),
         turso_auth_token=g("TURSO_AUTH_TOKEN"),
+        sim_llm_turns=int(g("SIM_LLM_TURNS_PER_10_MIN", "150") or 0),
         max_call_s=int(g("MAX_CALL_S", "360") or 360),
         retention_days=int(g("RETENTION_DAYS", "0") or 0),
     )

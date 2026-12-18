@@ -17,7 +17,7 @@ const Report = (() => {
   const whole = (ms) => Math.floor(ms / 1000) * 1000;   // the second the clock showed, as the spoken debrief counts it
   const span = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? `${s} second${s === 1 ? "" : "s"}` : fmt(ms); };
   function time(el, ms, target, what, never) {
-    el.querySelector(".v").textContent = fmt(ms);
+    FX.odo(el.querySelector(".v"), fmt(ms));
     el.classList.toggle("met", ms != null && ms < target);
     el.classList.toggle("over", !(ms != null && ms < target));
     const k = Math.min(ms ?? 0, 180000) / 180000;
@@ -139,6 +139,9 @@ const Report = (() => {
         </form></details>`}
     </li>`).join("") || '<li class="empty">The rules didn&#39;t pick up any protocol steps on this call.</li>';
 
+    // The analysis is an extra: if it fails on a report shape it has not met, the debrief below still shows.
+    try { if (typeof U150Analysis !== "undefined") U150Analysis.render(d, scenario, $("analysis")); }
+    catch (e) { $("analysis").hidden = true; console.error(e); }
     if (!sample && typeof U150Drill !== "undefined") U150Drill.offer(d);   // Drill the miss (web/drill.js)
     if (sample) $("events-note").textContent = "Each step the rules picked up, the second it was said, and the rule that matched. On your own report, you can flag any of them as wrong.";
     $("state").hidden = true; $("report").hidden = false;

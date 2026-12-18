@@ -1,0 +1,67 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground);
+    }
+    #end-lock {
+      display: flex;
+      align-items: center;
+      gap: 36px;
+      margin-top: 150px;
+    }
+    #end-mark {
+      width: 200px;
+      height: 200px;
+    }
+    #end-name {
+      font: 700 240px/1 var(--display);
+    }
+    #end-line {
+      margin-top: 36px;
+      color: var(--ink);
+    }
+    #end-try {
+      margin-top: 20px;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    #end-safe {
+      position: absolute;
+      left: 160px;
+      bottom: 48px;
+      font: 700 36px/1.3 var(--body);
+      color: var(--ink);
+    }
+  </style>
+  <div id="root" data-composition-id="end" data-width="1920" data-height="1080">
+    <div class="stage">
+      <div id="end-lock">
+        <!-- the site's mark: a clock ring that stops at 2:30, with the 1:30 and 2:30 lines as ticks -->
+        <svg id="end-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path id="end-ring" d="M16 4A12 12 0 1 1 5.6 10" fill="none" stroke="#141b2d" stroke-width="3.2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" />
+          <path id="end-t90" d="M16 22.5v5.5" stroke="#c77d0a" stroke-width="3.2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" />
+          <path id="end-hand" d="M10.4 12.8 2.6 8.3" stroke="#d6402f" stroke-width="3.2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" />
+        </svg>
+        <p id="end-name">Under150</p>
+      </div>
+      <p id="end-line" class="title">Take the call before it is real.</p>
+      <p id="end-try" class="body" data-var-text="tryAt">Link and number in the description</p>
+      <p id="end-safe">Training line. Not 911.</p>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#end-t90", { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0.55);
+      tl.fromTo("#end-ring", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.7, ease: "power2.inOut" }, 0.2);
+      tl.fromTo("#end-hand", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.3, ease: "power2.out" }, 0.85);
+      tl.fromTo("#end-name", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.6, ease: "expo.out" }, 1.0);
+      tl.fromTo("#end-line", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "power2.out" }, 2.2);
+      tl.fromTo("#end-try", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 3.4);
+      tl.fromTo("#end-safe", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 4.2);
+      window.__timelines["end"] = tl;
+    })();
+  </script>
+</template>

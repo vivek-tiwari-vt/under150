@@ -1,0 +1,49 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground);
+    }
+    #open-l1 {
+      font: 700 88px/1.05 var(--display);
+      color: var(--muted);
+      margin-top: 120px;
+    }
+    #open-l2 {
+      margin-top: 28px;
+      max-width: 1500px;
+    }
+    #open-l2 .n {
+      color: var(--accent);
+    }
+    #open-l3 {
+      margin-top: 44px;
+    }
+    #open-src {
+      position: absolute;
+      left: 160px;
+      bottom: 56px;
+    }
+  </style>
+  <div id="root" data-composition-id="open" data-width="1920" data-height="1080">
+    <div class="stage">
+      <p id="open-l1"><span class="w">A</span> <span class="w">heart</span> <span class="w">stops</span> <span class="w">at</span> <span class="w">home.</span></p>
+      <p id="open-l2" class="hero"><span class="w">The</span> <span class="w">911</span> <span class="w">call-taker</span> <span class="w">has</span> <span class="w n">150</span> <span class="w n">seconds</span> <span class="w">to</span> <span class="w">get</span> <span class="w">CPR</span> <span class="w">started.</span></p>
+      <p id="open-l3" class="body">So does this film.</p>
+      <p id="open-src" class="small">AHA benchmark: first compression within 150 seconds of the call being answered.</p>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const inWords = (sel, at, gap = 0.07) =>
+        tl.fromTo(sel + " .w", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, stagger: gap, ease: "power2.out" }, at);
+      inWords("#open-l1", 0.2);
+      inWords("#open-l2", 1.3, 0.09);
+      tl.fromTo("#open-src", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 2.6);
+      tl.fromTo("#open-l3", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 4.1);
+      window.__timelines["open"] = tl;
+    })();
+  </script>
+</template>

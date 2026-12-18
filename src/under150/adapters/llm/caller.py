@@ -201,7 +201,9 @@ def _append_guard_log(session: CallSession, start: int, path: Path | None) -> No
     if len(session.guard_log) == start:
         return
     for g in session.guard_log[start:]:  # the reason only: the server log never holds caller text
-        log.warning("caller guard hit reason=%s scenario=%s t_ms=%s", g.get("reason"), session.scenario.id, g.get("t_ms"))
+        log.warning(
+            "caller guard hit reason=%s scenario=%s t_ms=%s", g.get("reason"), session.scenario.id, g.get("t_ms")
+        )
     if path is None:
         return
     try:

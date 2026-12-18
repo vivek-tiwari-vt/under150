@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
   <title>Under150, a practice 911 line for new call-takers</title>
   <meta name="description" content="A practice 911 line for new call-takers. The caller holds facts back until you ask. Code times you against the 1:30 and 2:30 practice lines.">
   <meta property="og:title" content="Under150, a practice 911 line for new call-takers">
@@ -13,8 +13,9 @@
   <meta property="og:image" content="/og.jpg">
   <meta property="og:image:alt" content="The Under150 landing page: a 0:00 to 3:00 call clock with practice lines at 1:30 and 2:30, under the banner Training line. Not 911.">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23a0a7b1' stroke-width='2.5'/%3E%3Cpath d='M16 16 L23 9' stroke='%23e6e8eb' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-linecap='round' stroke-width='3.4'%3E%3Cpath d='M16 4A12 12 0 1 1 5.6 10' stroke='%238a93a6'/%3E%3Cpath d='M16 22.5v5.5' stroke='%23d9900f'/%3E%3Cpath d='M10.4 12.8 2.6 8.3' stroke='%23e0483a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script src="/fx.js?v=3"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -22,26 +23,31 @@
 
   <header class="wrap topbar">
     <a class="brand" href="/" aria-label="Under150 home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#a0a7b1" stroke-width="2.5"/><path d="M16 16 L23 9" stroke="#e6e8eb" stroke-width="2.5" stroke-linecap="round"/></svg>
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke-linecap="round"><path d="M16 4A12 12 0 1 1 5.6 10" stroke="currentColor" stroke-width="3.2"/><path d="M16 22.5v5.5" stroke="var(--amber)" stroke-width="3.2"/><path d="M10.4 12.8 2.6 8.3" stroke="var(--red)" stroke-width="3.2"/></svg>
       Under150
     </a>
     <nav aria-label="Site">
       <a class="keep" href="/practice.html">Practice</a>
-      <a href="#library">Library</a>
+      <a href="/why.html">Why</a>
+      <a href="/how.html">How it works</a>
       <a href="/cards.html">Trainers</a>
-      <a href="#ring">Ring me</a>
     </nav>
   </header>
 
   <main id="main">
     <section class="wrap hero" aria-labelledby="hero-title">
-      <h1 id="hero-title">Can you get compressions started in under 150 seconds?</h1>
-      <p class="lede">A practice line for new call-takers. You pick up and a scared caller is already talking. She won't tell you he's gasping unless you ask how he's breathing.</p>
+      <h1 id="hero-title" data-scramble>Can you get compressions started in under 150 seconds?</h1>
+      <p class="lede">A practice 911 line. The caller is scared, and she only tells you what you ask for.</p>
+
+      <div class="actions">
+        <a class="btn primary" href="/practice.html">Take a practice call</a>
+        <a class="btn" href="#ring">Have it ring my phone</a>
+      </div>
 
       <figure class="instrument" style="margin-inline:0" aria-labelledby="inst-cap">
         <div class="readout">
           <span class="clock" id="readout" aria-hidden="true">0:00</span>
-          <p id="readsub">A sample call clock. On a call it starts the moment you answer.</p>
+          <p id="readsub">A sample call clock. Yours starts when you answer.</p>
         </div>
         <div class="range" aria-hidden="true">
           <span class="fill" id="fill"></span>
@@ -56,95 +62,52 @@
           <span class="last" style="--at:100%">3:00</span>
         </div>
         <ul class="legend">
-          <li class="k90">1:30 practice line: recognition, stated or inferred</li>
-          <li class="k150">2:30 practice line: required instructions complete</li>
+          <li class="k90">1:30 practice line: recognition</li>
+          <li class="k150">2:30 practice line: instructions complete</li>
         </ul>
         <figcaption class="visually-hidden" id="inst-cap">A three-minute call clock with practice lines at 1:30 for recognition and 2:30 for required instructions.</figcaption>
       </figure>
 
-      <div class="actions">
-        <a class="btn primary" href="/practice.html">Take a practice call</a>
-        <a class="btn" href="#ring">Have it ring my phone</a>
-      </div>
       <p class="note-line">Content note: frightened callers describing cardiac arrest, choking, stroke, overdose, house fires and domestic violence. Synthetic people and addresses only.</p>
+    </section>
+
+    <section class="block" id="numbers" aria-labelledby="num-title">
+      <div class="wrap">
+        <h2 class="visually-hidden" id="num-title">The problem in three numbers</h2>
+        <ul class="stats" data-in>
+          <li><span class="n" data-odo>350,000</span><p>cardiac arrests outside a hospital each year in the US, about</p></li>
+          <li><span class="n" data-odo>6 to 10%</span><p>survive</p></li>
+          <li><span class="n" data-odo>2:30</span><p>the AHA benchmark for the first compression, from the moment 911 answers</p></li>
+        </ul>
+        <figure class="gapfig" data-in>
+          <div class="range gap" role="img" aria-label="A call clock from 0:00 to 4:00. AHA benchmarks at 1:30 and 2:30. One study of real calls measured a median first compression at 3:33, 63 seconds past the benchmark.">
+            <span class="fill" style="--k:.8875"></span>
+            <span class="over"></span>
+            <span class="mark m90" style="--at:37.5%"></span>
+            <span class="mark m150" style="--at:62.5%"></span>
+            <span class="mark meas" style="--at:88.75%"></span>
+          </div>
+          <div class="range-labels" aria-hidden="true">
+            <span class="first" style="--at:0%">0:00</span>
+            <span class="l90" style="--at:37.5%">1:30</span>
+            <span class="l150" style="--at:62.5%">2:30</span>
+            <span class="lmeas" style="--at:88.75%">3:33</span>
+          </div>
+          <figcaption class="src">One study of real calls: the median first compression came at 3:33, 63 seconds past the benchmark.</figcaption>
+        </figure>
+        <p class="src"><a href="/why.html">See the numbers and their sources</a></p>
+      </div>
     </section>
 
     <section class="block" id="judges" aria-labelledby="judges-title">
       <div class="wrap">
-        <div class="section-head"><h2 id="judges-title">Judges: start here</h2><p>Three stops: a practice call, a finished report, your own phone.</p></div>
+        <div class="section-head"><h2 id="judges-title">Judges: start here</h2></div>
         <ol class="steps">
-          <li><span class="n">1</span><h3><a href="/practice.html?scenario=s1_gasping_bed">Take the cardiac call</a></h3><p>In the browser simulator, no phone needed. <span class="keys-only">Type, or hold Space to talk.</span><span class="touch-only">Type, or hold the mic button to talk.</span> Ask how he's breathing and the clock pins that second.</p></li>
+          <li><span class="n">1</span><h3><a href="/practice.html?scenario=s1_gasping_bed">Take the cardiac call</a></h3><p>In your browser. No phone needed.</p></li>
           <!-- 0:13, 0:21 and L1 come from web/sample-report.json, replayed by: uv run pytest -q tests/test_sample_report.py -->
-          <li><span class="n">2</span><h3><a href="/report.html?id=sample">Read a sample report</a></h3><p>A saved debrief of a synthetic call: recognition at 0:13, instructions complete at 0:21, and a miss on card line L1, the apartment number. Each note quotes its card line.</p></li>
-          <li><span class="n">3</span><h3><a href="#ring">Ring me</a></h3><p>Twilio calls your phone and the same caller talks over ConversationRelay. It needs an access code from whoever runs the demo. Not yet tried on a live call.</p></li>
+          <li><span class="n">2</span><h3><a href="/report.html?id=sample">Read a sample report</a></h3><p>A synthetic call: recognition at 0:13, instructions complete at 0:21, a miss on card line L1, the apartment number.</p></li>
+          <li><span class="n">3</span><h3><a href="#ring">Ring me</a></h3><p>Twilio calls your phone over ConversationRelay. Needs an access code. Not yet tried on a live call.</p></li>
         </ol>
-      </div>
-    </section>
-
-    <section class="block" id="scoring" aria-labelledby="score-title">
-      <div class="wrap split">
-        <div>
-          <h2 id="score-title">The AI talks. The code keeps score.</h2>
-          <p class="dim">A language model writes what the caller says. It never decides your score: fixed rules do, and every note in your debrief names the card line behind it.</p>
-          <ul class="who-decides">
-            <li><b>AI</b><span>Writes the caller's words, in character, from only the facts you've already asked for.</span></li>
-            <li><b>Code</b><span>Turns your words into protocol events, like “asked about breathing normally”, at the second you said them.</span></li>
-            <li><b>Code</b><span>Runs the clock, holds each fact back until you ask, and marks when all required instructions were given.</span></li>
-            <li><b>Code</b><span>Writes the debrief. Each note cites a card line and a moment in your call. No line, no note.</span></li>
-          </ul>
-        </div>
-        <figure class="panel sample">
-          <figcaption>Sample debrief from a made-up practice call</figcaption>
-          <div class="row"><time class="ok">0:58</time><span>You had the gasping at 0:58. That was your cue.</span></div>
-          <div class="row"><time class="ok">1:12</time><span>You called the arrest at 1:12. Eighteen seconds to spare.</span></div>
-          <div class="row"><time class="over">2:41</time><span>Required instructions complete at 2:41, eleven seconds past the practice line. He was still on the bed until 2:05. Get him on the floor sooner.<span class="cite"><b class="mono">L7</b> “Get the patient flat on their back on the floor. A bed is too soft.”</span></span></div>
-        </figure>
-      </div>
-      <figure class="wrap flow" aria-labelledby="flow-h">
-        <figcaption><h3 id="flow-h">How a call is scored</h3><p class="dim">The dashed step is the only one a language model runs. It writes the caller's next line, and nothing it writes can earn you a point.</p></figcaption>
-        <ol>
-          <li><span class="who">Twilio</span><b>You talk</b><span>A phone call over ConversationRelay, or the browser simulator. Your words arrive as text.</span></li>
-          <li><span class="who">Fixed rules</span><b>Your words are scored</b><span>The rule detector turns them into protocol events, the clock pins the second, and the hidden-facts state machine decides what the caller may say next.</span></li>
-          <li class="llm"><span class="who">Language model</span><b>The caller answers</b><span>One or two lines, from only the facts released so far. A scripted line if the model is off.</span></li>
-          <li><span class="who">Fixed rules</span><b>Safety guards</b><span>Every caller line is checked for medical advice, role claims, unreleased facts and dispatcher jargon. A line that fails is swapped for a fixed one.</span></li>
-          <li><span class="who">Fixed rules</span><b>Your report</b><span>Each note cites a card line and the second you said it. No line, no note.</span></li>
-        </ol>
-      </figure>
-    </section>
-
-    <section class="block" id="how" aria-labelledby="how-title">
-      <div class="wrap">
-        <div class="section-head"><h2 id="how-title">How a call goes</h2><p>One call, about three minutes.</p></div>
-        <ol class="steps">
-          <li><span class="n">1</span><h3>Pick up</h3><p>You hear the training disclaimer, then line 1 rings. Answer it. The caller is already mid-sentence.</p></li>
-          <li><span class="n">2</span><h3>Work the call</h3><p>Address first. Is he awake? Is he breathing normally? The caller talks over you and leaves out anything you don't ask for, same as on the floor.</p></li>
-          <li><span class="n">3</span><h3>Read your debrief</h3><p>Your two times, then notes the way a trainer gives them after a shift: what you said, the second you said it, and the card line it's checked against.</p></li>
-        </ol>
-      </div>
-    </section>
-
-    <section class="block" id="library" aria-labelledby="lib-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="lib-title">Practice library</h2>
-          <p>Cardiac arrest calls run against the clock. The other call types are checked line by line against their card.</p>
-        </div>
-        <div id="lib" aria-live="polite"><p class="empty">Loading scenarios…</p></div>
-      </div>
-    </section>
-
-
-    <section class="block" id="trainers" aria-labelledby="tr-title">
-      <div class="wrap split">
-        <div>
-          <h2 id="tr-title">For trainers</h2>
-          <p>Your center's card wins. Upload it as a CSV, one row per card line, and confirm which check each line covers. Practice calls opened with your card's link are scored against your confirmed lines and quote your wording, not ours.</p>
-          <p class="dim">When a trainee thinks the code heard them wrong, they press “I disagree” on the report. Each one becomes a test case for the rules.</p>
-          <p class="actions"><a class="btn" href="/cards.html">Upload your card</a> <a class="btn" href="/trainer.html">Open the trainer view</a></p>
-          <p class="dim small">The trainer view shows on-time rates and the most missed card lines. It takes the same access code as Ring me.</p>
-        </div>
-        <pre class="panel csv">line_id,step,text,event,source
-L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,Your SOP 4.2</pre>
       </div>
     </section>
 
@@ -152,8 +115,8 @@ L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,You
       <div class="wrap split ringme">
         <div>
           <h2 id="ring-title">Have it ring my phone</h2>
-          <p>Take the call on your own phone. The line calls you, plays the disclaimer, and the caller starts talking when you pick up. Get an access code from whoever is running your session.</p>
-          <p class="dim">It never dials emergency numbers or short codes. Calls are recorded for your debrief. Press star to hang up at any time.</p>
+          <p>The line calls you, plays the disclaimer, and the caller starts talking when you pick up.</p>
+          <p class="dim">Never dials emergency numbers or short codes. Recorded for your debrief. Star hangs up.</p>
         </div>
         <form class="panel" id="ring-form" novalidate>
           <div>
@@ -161,7 +124,7 @@ L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,You
             <input id="ring-to" name="to" type="tel" inputmode="tel" autocomplete="tel" placeholder="+13125550100" required>
           </div>
           <div>
-            <label for="ring-code">Access code</label>
+            <label for="ring-code">Access code, from whoever runs your session</label>
             <input id="ring-code" name="access_code" autocomplete="off" required>
           </div>
           <div>
@@ -175,26 +138,22 @@ L4,Assess,"Ask: Is the patient breathing normally?",asked_breathing_normally,You
       </div>
     </section>
 
-    <section class="block" aria-labelledby="safe-title">
-      <div class="wrap">
-        <h2 id="safe-title">What this line will never do</h2>
-        <dl class="safety">
-          <div><dt>Send help</dt><dd>No help is ever sent. The line never routes, forwards or dials an emergency number.</dd></div>
-          <div><dt>Use real people</dt><dd>Every caller, patient and address is synthetic. No real patient data.</dd></div>
-          <div><dt>Stay in character if it's real</dt><dd>Say it's a real emergency, or ask if you're talking to an AI, and the caller stops and tells you to dial 911.</dd></div>
-          <div><dt>Give medical advice</dt><dd>The caller takes instructions. A guard checks every line before it is spoken.</dd></div>
-        </dl>
-      </div>
-    </section>
-  </main>
+    </main>
 
   <footer class="wrap foot">
+    <nav class="foot-nav" aria-label="More">
+      <a href="/why.html">Why 150 seconds</a>
+      <a href="/how.html">How scoring works</a>
+      <a href="/cards.html">Upload your card</a>
+      <a href="/trainer.html">Trainer view</a>
+      <a href="/report.html?id=sample">Sample report</a>
+    </nav>
     <p class="note">Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.</p>
     <p>Content note: practice calls include medical emergencies, fire and domestic violence. Every person and address is made up.</p>
     <p>Under150 is a training tool for 911 call-takers. Our practice lines are inspired by <a href="https://cpr.heart.org/en/resuscitation-science/telecommunicator-cpr/telecommunicator-cpr-recommendations-and-performance-measures/">AHA performance measures</a>, which are median goals across real calls. The simulator does not measure physical compressions.</p>
   </footer>
 
-  <script src="common.js"></script>
-  <script src="app.js"></script>
+  <script src="common.js?v=3"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

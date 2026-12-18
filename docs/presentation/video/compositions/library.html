@@ -1,0 +1,54 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground);
+    }
+    #lib-list {
+      list-style: none;
+      margin-top: 36px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 96px;
+    }
+    #lib-list li {
+      display: grid;
+      grid-template-columns: 1fr;
+      padding: 22px 0;
+      border-top: 2px solid var(--line);
+    }
+    #lib-list b {
+      font: 700 60px/1.1 var(--display);
+    }
+    #lib-list li.core b {
+      color: var(--accent);
+    }
+    #lib-list span {
+      margin-top: 6px;
+    }
+  </style>
+  <div id="root" data-composition-id="library" data-width="1920" data-height="1080">
+    <div class="stage" style="padding-top: 72px">
+      <p id="lib-title" class="title">Six kinds of call. 16 practice callers.</p>
+      <ul id="lib-list">
+        <li class="core"><b>Cardiac arrest</b><span class="body">Scored on the clock: 1:30 and 2:30.</span></li>
+        <li><b>Overdose</b><span class="body">Breathing checks, then naloxone.</span></li>
+        <li><b>Choking</b><span class="body">Mild or severe? Check again.</span></li>
+        <li><b>Structure fire</b><span class="body">Get out, stay out, close doors.</span></li>
+        <li><b>Stroke</b><span class="body">When were they last well?</span></li>
+        <li><b>Domestic violence</b><span class="body">Is it safe to talk?</span></li>
+      </ul>
+      <p id="lib-note" class="small" style="margin-top: 28px">Every caller and scenario is synthetic. The five packs beside cardiac arrest end in a review checklist, not a score.</p>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#lib-title", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "power2.out" }, 0.1);
+      tl.fromTo("#lib-list li", { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.45, stagger: 0.55, ease: "expo.out" }, 1.6);
+      tl.fromTo("#lib-note", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 1.0);
+      window.__timelines["library"] = tl;
+    })();
+  </script>
+</template>

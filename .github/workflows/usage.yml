@@ -1,0 +1,33 @@
+# Daily cost check (D44): asks Twilio what the line spent today and fails above the limit, so GitHub emails
+# the owner. Skipped until the secrets exist. Use a Twilio API key here, not the account auth token.
+name: Usage
+
+on:
+  schedule:
+    - cron: "0 */6 * * *" # every 6 hours, UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  twilio-spend:
+    runs-on: ubuntu-latest
+    env:
+      TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+      TWILIO_API_KEY_SID: ${{ secrets.TWILIO_API_KEY_SID }}
+      TWILIO_API_KEY_SECRET: ${{ secrets.TWILIO_API_KEY_SECRET }}
+      MAX_TODAY: ${{ vars.TWILIO_MAX_SPEND_TODAY || '5' }}
+    steps:
+      - name: Not set up yet
+        if: env.TWILIO_API_KEY_SECRET == ''
+        run: echo "::notice::Usage check skipped. Add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID and TWILIO_API_KEY_SECRET as repository secrets."
+
+      - uses: actions/checkout@v7
+        if: env.TWILIO_API_KEY_SECRET != ''
+        with:
+          persist-credentials: false
+
+      - name: Twilio spend today (exits 1 above the limit)
+        if: env.TWILIO_API_KEY_SECRET != ''
+        run: python3 scripts/usage_report.py --max-today "$MAX_TODAY"

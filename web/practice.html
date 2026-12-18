@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
   <title>Practice call, Under150 training line</title>
   <meta name="description" content="Take a practice 911 call in your browser. The caller holds facts back until you ask, and the clock marks the 1:30 and 2:30 practice lines.">
   <meta property="og:title" content="Practice call, Under150 training line">
@@ -12,8 +12,9 @@
   <meta property="og:image" content="/og.jpg">
   <meta property="og:image:alt" content="The Under150 landing page: a 0:00 to 3:00 call clock with practice lines at 1:30 and 2:30, under the banner Training line. Not 911.">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23a0a7b1' stroke-width='2.5'/%3E%3Cpath d='M16 16 L23 9' stroke='%23e6e8eb' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-linecap='round' stroke-width='3.4'%3E%3Cpath d='M16 4A12 12 0 1 1 5.6 10' stroke='%238a93a6'/%3E%3Cpath d='M16 22.5v5.5' stroke='%23d9900f'/%3E%3Cpath d='M10.4 12.8 2.6 8.3' stroke='%23e0483a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script src="/fx.js?v=3"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -21,7 +22,7 @@
 
   <header class="wrap topbar">
     <a class="brand" href="/" aria-label="Under150 home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#a0a7b1" stroke-width="2.5"/><path d="M16 16 L23 9" stroke="#e6e8eb" stroke-width="2.5" stroke-linecap="round"/></svg>
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke-linecap="round"><path d="M16 4A12 12 0 1 1 5.6 10" stroke="currentColor" stroke-width="3.2"/><path d="M16 22.5v5.5" stroke="var(--amber)" stroke-width="3.2"/><path d="M10.4 12.8 2.6 8.3" stroke="var(--red)" stroke-width="3.2"/></svg>
       Under150
     </a>
     <span class="badge">Simulator, not a phone call</span>
@@ -32,7 +33,7 @@
     <!-- 1. Pick a scenario -->
     <section class="screen picker" id="scr-pick" aria-labelledby="pick-title">
       <h1 id="pick-title">Pick a call</h1>
-      <p class="lede">You're the call-taker. <span class="keys-only">Type, or hold Space to talk.</span><span class="touch-only">Type, or hold the mic button to talk.</span> The caller answers what you ask and not much more. Turn your sound on: the line rings.</p>
+      <p class="lede">You're the call-taker. <span class="keys-only">Type, or hold Space to talk.</span><span class="touch-only">Type, or hold the mic button to talk.</span> Turn your sound on: the line rings.</p>
       <p class="small" id="card-note" hidden>This call is scored against your center's card. Uploaded cards cover cardiac arrest calls, so only those are listed.</p>
       <div class="choose">
         <div>
@@ -42,8 +43,8 @@
         <div class="side">
           <form class="panel" id="browser-call" novalidate aria-labelledby="browser-title">
             <h2 id="browser-title">Talk to the caller by voice</h2>
-            <p class="dim small">A voice call over Twilio, played in this tab: you talk, the caller hears you. Still a practice line. Uses your microphone. <span id="browser-scn">Pick a scenario in the list, or the line picks one.</span> Get an access code from whoever is running your session.</p>
-            <label for="browser-code">Access code</label>
+            <p class="dim small">A voice call over Twilio in this tab. Still a practice line. Uses your microphone. <span id="browser-scn">Pick a scenario in the list, or the line picks one.</span></p>
+            <label for="browser-code">Access code, from whoever runs your session</label>
             <input id="browser-code" name="access_code" autocomplete="off" required>
             <p class="actions">
               <button class="btn" type="submit">Call from browser</button>
@@ -162,9 +163,9 @@
     <p class="note">Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.</p>
   </footer>
 
-  <script src="common.js"></script>
-  <script src="practice.js"></script>
-  <script src="sim.js"></script>
-  <script src="call.js"></script>
+  <script src="common.js?v=3"></script>
+  <script src="practice.js?v=3"></script>
+  <script src="sim.js?v=3"></script>
+  <script src="call.js?v=3"></script>
 </body>
 </html>

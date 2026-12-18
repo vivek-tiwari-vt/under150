@@ -1,11 +1,24 @@
 # Under150: take the call
 
-[![CI](https://github.com/vivek-tiwari-vt/under150/actions/workflows/ci.yml/badge.svg)](https://github.com/vivek-tiwari-vt/under150/actions/workflows/ci.yml)
+[![CI and deploy](https://github.com/vivek-tiwari-vt/under150/actions/workflows/ci.yml/badge.svg)](https://github.com/vivek-tiwari-vt/under150/actions/workflows/ci.yml)
+[![Usage check](https://github.com/vivek-tiwari-vt/under150/actions/workflows/usage.yml/badge.svg)](https://github.com/vivek-tiwari-vt/under150/actions/workflows/usage.yml)
+
+![The landing page: Can you get compressions started in under 150 seconds? A call clock from 0:00 to 3:00 with the 1:30 and 2:30 practice lines](docs/media/landing-v2.jpg)
+
+| Try it | Read it | Check it |
+|---|---|---|
+| [Live site](https://under150.vercel.app) | [Why this matters, with sources](https://under150.vercel.app/why.html) | [Eval numbers](#eval-numbers) |
+| [Take a practice call](https://under150.vercel.app/practice.html) | [How scoring works](https://under150.vercel.app/how.html) | [Harness table](docs/HARNESS.md) |
+| [Sample report](https://under150.vercel.app/report.html?id=sample) | [Architecture](docs/ARCHITECTURE.md) | [What is not verified](#not-verified) |
+| Demo video: not uploaded yet | [Safety Law](docs/SAFETY.md) | [Security and spend limits](SECURITY.md) |
+
+**Contents:** [What it is](#what-it-is) · [What you can do with it](#what-you-can-do-with-it) · [Screens](#screens) · [Start in 3 commands](#start-in-3-commands) · [How it is built](#how-it-is-built) · [What is inside](#what-is-inside) · [Eval numbers](#eval-numbers) · [Deploy](#deploy) · [Security and cost](#security-and-cost) · [Not verified](#not-verified) · [Content note](#content-note)
 
 **A practice 911 line where AI callers hide the truth until you ask the right question.**
 Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC. Built on Twilio ConversationRelay.
 
-**What it is:** a practice line for new 911 call-takers. The trainee answers a call from a frightened AI caller and works it like a real one: get the address, ask the right questions, give instructions. Each caller holds back key facts (an apartment number, that the "breathing" is really gasping) and only says them when the trainee asks the right question. When the call ends, deterministic code, not the AI, scores the call and quotes the guideline line behind every comment.
+## What it is
+A practice line for new 911 call-takers. The trainee answers a call from a frightened AI caller and works it like a real one: get the address, ask the right questions, give instructions. Each caller holds back key facts (an apartment number, that the "breathing" is really gasping) and only says them when the trainee asks the right question. When the call ends, deterministic code, not the AI, scores the call and quotes the guideline line behind every comment.
 
 **Practice library: 16 synthetic calls across 6 call types** (`ls data/scenarios/*.json | wc -l`). Three of them are cardiac calls with a scripted curveball (simulator only, D22).
 
@@ -29,7 +42,8 @@ Cardiac arrest calls are scored against the two AHA times. The other call types 
 | Trainer view: on-time shares, most missed card lines, weakest trap per trainee, each number shown next to its SQL | `/trainer`, behind the access code | Works (D24 for the gate) |
 | Your center's card: upload a CSV, confirm the line mapping, score practice calls against it | `POST /api/cards`, `card_id` on a practice call | Works; drills of those calls cite the same card |
 | Re-score audit: replay every stored call and check it scores the same | `uv run python scripts/rescore_evals.py` | Works (D25) |
-| Dial in, Ring me, call from the browser (ConversationRelay, Voice JavaScript SDK) | `/twiml/voice`, `/api/ring-me`, `/api/voice-token` | Built and tested offline. **TBD:** no live call yet |
+| Dial in, Ring me, call from the browser (ConversationRelay, Voice JavaScript SDK) | `/twiml/voice`, `/api/ring-me`, `/api/voice-token` | Works: one real call of each kind on the Vercel deploy saved a report (Dec 17, D40). No timing or latency numbers from them yet |
+| Call analysis on every report: each step on the clock, time between your lines, who said how much | `/report.html`, `web/analysis.js` | Works; descriptive only, changes no score (D44) |
 | Spanish-speaking caller | | Not built: the safety checks are English-only (D23) |
 
 **Training line only.** Every caller is fictional, every scenario is synthetic, the line never acts as 911 and the caller never gives medical advice. See the Safety Law in `docs/SAFETY.md`.
@@ -37,7 +51,13 @@ Cardiac arrest calls are scored against the two AHA times. The other call types 
 **Evidence rating: SUPPORTED** (Reddit check, Dec 13). Four r/911dispatchers threads on trainee fear, sign-off pressure and CPR calls; links in `docs/research/reddit-x-evidence.md`. Not yet shown: that trainees or trainers would use a phone simulator. Talk to 2 or 3 people with dispatch or EMS background (Phase 5).
 
 ## Screens
-Captured from synthetic simulator calls on a local server.
+Captured from synthetic simulator calls on a local server. The first three show the current design (Dec 18); the grid under them was captured before the redesign and shows the same features in the older look.
+
+| | |
+|---|---|
+| ![Why page: about 350,000 cardiac arrests a year outside a hospital in the US, with a 100-dot grid, and the next sourced figures below](docs/media/why-v2.jpg) | ![How page: the AI talks, the code keeps score, with a sample debrief note that quotes card line L7](docs/media/how-v2.jpg) |
+
+![Sample report: both practice times, then the call analysis section with each step on the clock, time between lines and words by each side](docs/media/report-v2.jpg)
 
 ![A typed practice cardiac call in the simulator, from the first line to the report: the call clock runs and each right question pins to it. The caller dodges the first address ask, so it pins gray as not given yet, and turns green when a later ask gets the address. The report then opens with its result line, both times and the debrief](docs/media/practice-call.webp)
 
@@ -56,6 +76,18 @@ uv run python scripts/run_evals.py --engine src    # release gate for the detect
 ```
 Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account with the AI/ML addendum accepted, a voice number, an LLM key and a public `https://` host (`docs/FIRST_CALL.md` walks through it). Without them the browser simulator (`/practice.html`) still runs the whole engine.
 
+## How it is built
+```mermaid
+flowchart LR
+  T[Trainee on a phone or browser] -->|speech| CR[Twilio ConversationRelay]
+  CR -->|text frames over wss| S[Session: rules, clock, hidden facts]
+  S -->|only the facts asked for| L[LLM writes the caller's words]
+  L --> G[Safety guards]
+  G -->|guarded sentences| CR
+  S --> R[Report: every note cites a card line]
+```
+The LLM writes the caller's words and nothing else. Detection, timing, the hidden facts and citations are plain code in `src/under150/domain/`, which has no network, LLM or env access (`tests/test_no_llm_in_domain.py`). More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## What is inside
 | Path | What |
 |---|---|
@@ -63,7 +95,7 @@ Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account wi
 | `docs/HACKATHON_GUIDE.md` | Dates (Chicago + PT), credits step by step, costs, prizes and odds, judging, checklist, gotchas, corrected facts |
 | `docs/PRD.md`, `GLOSSARY.md`, `FEATURE_MAP.md` | Problem, evidence, US1 to US13, non-goals, metrics; terms to code names; features to scores |
 | `docs/ARCHITECTURE.md`, `API_CONTRACT.md` | Mermaid diagrams, components, failure modes, trust pyramid; every route and WebSocket frame |
-| `docs/ROADMAP.md`, `DECISIONS.md`, `EVALS.md`, `RISKS.md` | Phases with executable acceptance; D1 to D37 with measured numbers; release bar; risks |
+| `docs/ROADMAP.md`, `DECISIONS.md`, `EVALS.md`, `RISKS.md` | Phases with executable acceptance; D1 to D44 with measured numbers; release bar; risks |
 | `docs/AUTHORING.md` | Writing your own scenario file, checked by `scripts/check_scenario.py` against the Safety Law |
 | `docs/SPONSOR_TECH.md` | Every Twilio fact marked verified, cited or unverified, with code snippets |
 | `docs/DEMO_SCRIPT.md`, `docs/presentation/` | Timed demo, 10-slide deck (built and validated), slides with notes, video shot list, write-up draft |
@@ -71,6 +103,10 @@ Then copy `.env.example` to `.env` and fill it in: an upgraded Twilio account wi
 | `evals/` | `seed_cases.jsonl` (labelled calls, some with the caller's line before each turn), `curveball_cases.jsonl`, citation queries, a fictional alternate card |
 | `scripts/bench/` | Detector, turn latency and citation spikes; signature cross-check |
 | `scripts/run_evals.py` | Release gate, exits 1 below the bar |
+| `scripts/usage_report.py` | Twilio spend today and this month, exits 1 above `--max-today` |
+| `SECURITY.md` | Where keys live, every spend limit with its test, what to set at the providers |
+| `.github/workflows/` | `ci.yml`: offline proof on every push, then deploy on `main`. `usage.yml`: Twilio spend check every 6 hours |
+| `docs/presentation/video/` | The submission film as a HyperFrames project: `SPEC.md` (sources for every number), `RECORDING.md` (the phone call still to record) |
 | `scripts/harness/bot_twiml.py` | Trainee bot script generator for the Phase 4 harness |
 | `scripts/rescore_evals.py` | Re-score audit over every scripted call, exits 1 on any difference |
 | `scripts/harness/run_harness.py` | Offline harness: 30 scripted calls (`evals/harness_scripts.jsonl`) through the simulator engine, writes `docs/HARNESS.md` |
@@ -95,9 +131,16 @@ The seed set is fitted: its training and old blind-set turns were added after th
 
 **Not measured:** real ConversationRelay latency, STT accuracy on trainee speech, LLM time to first token.
 
-## NOT VERIFIED
+## Deploy
+A push to `main` runs lint, the tests, the eval release bar and the scripted harness. If all pass, the same workflow deploys to Vercel and fetches `/healthz` (`.github/workflows/ci.yml`, D44). The deploy job is skipped until these repository secrets exist: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`. The Twilio and LLM keys are never in GitHub: they stay in Vercel's environment settings. Not yet run with real secrets. Render (`render.yaml`, `Dockerfile`) remains the fallback host (D26, D39); `uv run python scripts/smoke_live.py <base-url>` checks any deploy without placing a call.
+
+## Security and cost
+No key is in the repository or sent to a browser. The doors that spend money are limited, each with a test: an access code and 3 calls per 10 minutes on Ring me and browser calls, signature checks on every Twilio request, 12 dial-ins per caller per 10 minutes, and one shared cap on the simulator's LLM replies, after which its caller speaks scripted lines. `scripts/usage_report.py` prints Twilio's own spend figure, and a scheduled workflow fails above a daily limit. The full table, the known gaps and the provider-side settings are in [SECURITY.md](SECURITY.md).
+
+## Not verified
 - Drills and curveballs run in the browser simulator only; the phone line never picks a curveball scenario.
-- Outbound calls (Ring me) and browser calls (Voice JavaScript SDK) with ConversationRelay: built, not yet tried on a live call. Steps in `docs/FIRST_CALL.md`.
+- Outbound calls (Ring me) and browser calls (Voice JavaScript SDK): one real call each on Dec 17 (D40). No latency, speech-recognition or cost figures were taken from them.
+- The deploy job and the usage workflow have not run with real secrets.
 - Whether ElevenLabs or Deepgram add charges on top of $0.07/min.
 - Which ElevenLabs voices are offered for the caller.
 - Whether turn-state timing can stamp events more precisely than `prompt` arrival (D4).

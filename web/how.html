@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>How scoring works, Under150 training line</title>
+  <meta name="description" content="A language model writes the caller's lines. Fixed rules score the call, and every note cites a card line.">
+  <meta property="og:title" content="How scoring works, Under150 training line">
+  <meta property="og:description" content="A language model writes the caller's lines. Fixed rules score the call, and every note cites a card line.">
+  <meta property="og:type" content="website">
+  <!-- shortcut: og:image is relative because the public host is not known yet; some link previews need https://<host>/og.jpg, so make it absolute on every page once the host is live. -->
+  <meta property="og:image" content="/og.jpg">
+  <meta property="og:image:alt" content="The Under150 landing page: a 0:00 to 3:00 call clock with practice lines at 1:30 and 2:30, under the banner Training line. Not 911.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-linecap='round' stroke-width='3.4'%3E%3Cpath d='M16 4A12 12 0 1 1 5.6 10' stroke='%238a93a6'/%3E%3Cpath d='M16 22.5v5.5' stroke='%23d9900f'/%3E%3Cpath d='M10.4 12.8 2.6 8.3' stroke='%23e0483a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script src="/fx.js?v=3"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <p class="banner" role="note"><strong>Training line. Not 911.</strong> If you have a real emergency, hang up and dial 911.</p>
+
+  <header class="wrap topbar">
+    <a class="brand" href="/" aria-label="Under150 home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke-linecap="round"><path d="M16 4A12 12 0 1 1 5.6 10" stroke="currentColor" stroke-width="3.2"/><path d="M16 22.5v5.5" stroke="var(--amber)" stroke-width="3.2"/><path d="M10.4 12.8 2.6 8.3" stroke="var(--red)" stroke-width="3.2"/></svg>
+      Under150
+    </a>
+    <nav aria-label="Site">
+      <a class="keep" href="/practice.html">Practice</a>
+      <a href="/why.html">Why</a>
+      <a href="/how.html">How it works</a>
+      <a href="/cards.html">Trainers</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <header class="wrap hero">
+      <h1 data-scramble>The AI talks. The code keeps score.</h1>
+      <p class="lede">A language model writes the caller's lines. Fixed rules do the scoring, and every note names the card line behind it.</p>
+    </header>
+    <section class="block" id="scoring" aria-labelledby="score-title">
+      <div class="wrap split">
+        <div>
+          <h2 id="score-title">What a note looks like</h2>
+          <p class="who-line">A time, what you said, and the card line it is checked against.</p>
+        </div>
+        <figure class="panel sample">
+          <figcaption>Sample debrief from a made-up practice call</figcaption>
+          <div class="row"><time class="ok">1:12</time><span>You called the arrest at 1:12. Eighteen seconds to spare.</span></div>
+          <div class="row"><time class="over">2:41</time><span>Required instructions complete at 2:41, eleven seconds past the practice line.<span class="cite"><b class="mono">L7</b> “Get the patient flat on their back on the floor. A bed is too soft.”</span></span></div>
+        </figure>
+      </div>
+      <figure class="wrap flow" aria-labelledby="flow-h">
+        <figcaption><h3 id="flow-h">How a call is scored</h3><p class="dim">Only the dashed step is a language model. Nothing it writes can earn you a point.</p></figcaption>
+        <ol>
+          <li><span class="who">Twilio</span><b>You talk</b><span>By phone over ConversationRelay, or in the browser.</span></li>
+          <li><span class="who">Fixed rules</span><b>Your words are scored</b><span>Rules find the protocol step. The clock pins the second.</span></li>
+          <li class="llm"><span class="who">Language model</span><b>The caller answers</b><span>From only the facts you've asked for so far.</span></li>
+          <li><span class="who">Fixed rules</span><b>Safety guards</b><span>Every caller line is checked before it's spoken.</span></li>
+          <li><span class="who">Fixed rules</span><b>Your report</b><span>No card line, no note.</span></li>
+        </ol>
+      </figure>
+    </section>
+
+    
+    <section class="block" aria-labelledby="safe-title">
+      <div class="wrap">
+        <h2 id="safe-title">What this line will never do</h2>
+        <dl class="safety">
+          <div><dt>Send help</dt><dd>No help is ever sent. The line never routes, forwards or dials an emergency number.</dd></div>
+          <div><dt>Use real people</dt><dd>Every caller, patient and address is synthetic. No real patient data.</dd></div>
+          <div><dt>Stay in character if it's real</dt><dd>Say it's a real emergency, or ask if you're talking to an AI, and the caller stops and tells you to dial 911.</dd></div>
+          <div><dt>Give medical advice</dt><dd>The caller takes instructions. A guard checks every line before it is spoken.</dd></div>
+        </dl>
+      </div>
+    </section>
+  </main>
+
+
+  <footer class="wrap foot">
+    <nav class="foot-nav" aria-label="More">
+      <a href="/why.html">Why 150 seconds</a>
+      <a href="/how.html">How scoring works</a>
+      <a href="/cards.html">Upload your card</a>
+      <a href="/trainer.html">Trainer view</a>
+      <a href="/report.html?id=sample">Sample report</a>
+    </nav>
+    <p class="note">Practice feedback based on public guidance. Not a certified protocol. Your center's card wins.</p>
+    <p>Content note: practice calls include medical emergencies, fire and domestic violence. Every person and address is made up.</p>
+    <p>Under150 is a training tool for 911 call-takers. Our practice lines are inspired by <a href="https://cpr.heart.org/en/resuscitation-science/telecommunicator-cpr/telecommunicator-cpr-recommendations-and-performance-measures/">AHA performance measures</a>, which are median goals across real calls. The simulator does not measure physical compressions.</p>
+  </footer>
+
+  </body>
+</html>

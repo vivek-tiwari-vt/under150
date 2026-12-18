@@ -403,6 +403,8 @@ async def test_a_guard_log_that_cannot_be_written_never_breaks_the_turn(s1, tmp_
     blocker.write_text("x")
     a = sess.on_prompt("Hello?", 1_000)
     with caplog.at_level("WARNING", logger="under150.caller"):
-        out = await _run(sess, a, _settings("k"), _tokens("You should push on his chest."), guard_log=blocker / "guard.log")
+        out = await _run(
+            sess, a, _settings("k"), _tokens("You should push on his chest."), guard_log=blocker / "guard.log"
+        )
     assert out and sess.guard_log
     assert "medical_advice" in caplog.text  # the hit still reaches the server log

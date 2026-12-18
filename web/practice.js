@@ -102,7 +102,7 @@ const Console = (() => {
   function drawWave(t) {
     const w = cv.width, h = cv.height, bars = 48, bw = w / bars;
     cx.clearRect(0, 0, w, h);
-    cx.fillStyle = speaking ? "#e6e8eb" : "#2b3038";   // speech is normal, so neutral (docs/DESIGN.md)
+    cx.fillStyle = getComputedStyle(cv).color; cx.globalAlpha = speaking ? 1 : 0.2;   // speech is normal, so neutral (docs/DESIGN.md)
     for (let i = 0; i < bars; i++) {
       const still = U150.reducedMotion();
       const a = speaking ? (still ? 0.5 + 0.4 * Math.sin(i * 0.9) : 0.15 + 0.85 * Math.abs(Math.sin(i * 0.55 + t / 140) * Math.cos(i * 0.21 - t / 330))) : 0.04;

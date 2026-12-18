@@ -140,7 +140,6 @@ def _pick(rng: Random, pool: list[str], avoid: str, patient: str = "") -> str:
     return rng.choice(fresh or filled)
 
 
-
 def filler(panic: int, rng: Random) -> str:
     """Spoken while the real line is still being generated (DECISIONS D3, D38)."""
     return rng.choice(_FILLER[panic])

@@ -1,4 +1,4 @@
-# Design direction: the quiet console
+# Design direction: the instrument
 
 Under150 is used by 911 trainees in the middle of a stressful practice call, and by trainers reading the debrief afterwards. The screen should be the calmest thing in the room. One thing on it moves on its own: the clock.
 
@@ -11,57 +11,71 @@ Under150 is used by 911 trainees in the middle of a stressful practice call, and
 
 ## Principles
 
-1. **Grey means normal.** Surfaces, borders, buttons and text are neutral. A coloured pixel is always one of the three signal states.
-2. **The clock is the instrument.** Every time on the site appears against the same range: 0:00 to 3:00, with a mark at 1:30 and a mark at 2:30. You read where you are against the line, not a bare number. This holds for the landing hero, the console track, the report times and the replay bar.
+1. **Signal colours mean a line.** Amber, red and green are only ever the 1:30 line, the 2:30 line, and "done before its line". The one other colour is the blue accent, used for the thing to press and for keyboard focus. It sits far from all three signals.
+2. **The clock is the instrument.** Every time on the site appears against the same range: 0:00 to 3:00, with a mark at 1:30 and a mark at 2:30. This holds for the landing hero, the console track, the report times and the replay bar. The hero clock is the one loud element on the site; everything around it stays quiet.
 3. **Colour plus a word or glyph.** A green chip carries a ✓ and an amber one carries !. A missed line says "Not heard", not just red.
-4. **One surface, left-aligned, read top to bottom.** No decorative cards, gradients or shadows. Separation comes from 1 px lines and a single step of surface lightness.
+4. **One surface, left-aligned, read top to bottom.** Few words. A section that repeats another is cut (D42 removed "How a call goes" and the who-decides list).
 5. **Say what happened, from the trainee's side.** Report copy reads like a trainer after a shift, for example "Recognition at 1:12. 18 seconds to spare."
 
 ## Colour
 
-| Token | Hex | Use | Contrast on `--bg` |
-|---|---|---|---|
-| `--bg` | `#0F1114` | page | |
-| `--surface` | `#16191D` | panels, inputs | |
-| `--raised` | `#1D2126` | hover, selected rows | |
-| `--line` | `#2B3038` | 1 px borders, track | |
-| `--text` | `#E6E8EB` | body and headings | 15.4:1 |
-| `--muted` | `#A0A7B1` | secondary text | 7.8:1 |
-| `--amber` | `#E8A33C` | the 1:30 recognition line, and anything that crossed it | 8.8:1 |
-| `--red` | `#F0635B` | the 2:30 instructions line, and anything that crossed it | 6.0:1 |
-| `--green` | `#46C688` | done before its line | 8.7:1 |
-| `--focus` | `#8AB4F8` | keyboard focus ring only | 9.0:1 |
+Light and dark, one token list. Each token in `web/styles.css` is a `light-dark()` pair in OKLCH; `web/fx.js` pins a theme with `data-theme` and otherwise the system setting decides. Contrast below is against `--bg` / `--surface`, measured in the browser from the computed colours on Dec 18, 2026 (canvas readback of each token, WCAG ratio).
 
-The primary button is light grey on dark, not amber, because amber belongs to the 1:30 line. Call types have no colours of their own; the library groups them under headings instead.
+| Token | Use | Light | Dark |
+|---|---|---|---|
+| `--text` | body and headings | 16.4 / 17.3 | 16.2 / 15.0 |
+| `--muted` | secondary text | 7.0 / 7.4 | 8.7 / 8.1 |
+| `--amber` | the 1:30 recognition line, and anything that crossed it | 5.4 / 5.7 | 10.1 / 9.4 |
+| `--red` | the 2:30 instructions line, and anything that crossed it | 5.8 / 6.1 | 6.6 / 6.2 |
+| `--green` | done before its line | 5.3 / 5.6 | 9.6 / 8.9 |
+| `--accent` | primary button, selected call, focus ring | 6.0 / 6.3 | 9.0 / 8.4 |
+
+Borders are alpha (`--line`, `--field`), so they blend into whatever is behind them. Dark mode gets depth from lighter surfaces; shadows (`--shade`) exist only in light mode, where they can be seen. Call types have no colours of their own.
 
 ## Type
 
-- **One family.** The system UI stack (`system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`) at weights 400 and 600. It is already installed, readable at small sizes, and needs no font download.
-- **Every time uses `font-variant-numeric: tabular-nums`**, so digits don't jitter as the clock runs. Monospace is kept for card line ids (`L7`) and CSV only.
-- **Scale ratio 1.25 on a 16 px base:** 13, 14, 16, 20, 25, 31, 39. The clock readout is 56 to 96 px, fluid with `clamp()`.
-- **Headings** are 600 weight with line-height 1.15 and slightly tightened tracking. Body text has line-height 1.55 and a measure of at most 68ch.
+- **Display: DIN**, from fonts already on the device (`Bahnschrift` on Windows, `DIN Alternate` on Apple, then condensed fallbacks). DIN is the face of gauges and road signs, which is what the clock is. Used for headings and every clock readout. No font download.
+- **Body:** the system UI stack at 400 and 600.
+- **Clock digits** are an odometer (`FX.odo`): each digit is a column that rolls to its value, and the column is as wide as its widest digit, so nothing jitters. Monospace is kept for card line ids (`L7`) and CSV only.
+- **Headings** are 700 with line-height 1.05. Body text has line-height 1.55 and a measure of at most 68ch.
 - **Sentence case** throughout. No all-caps labels and no eyebrow text above headings.
 
 ## Spacing and shape
 
-- A 4 px base. Tokens: 4, 8, 12, 16, 24, 32, 48, 64.
-- Sections are 64 px apart on desktop and 48 px on phones.
-- Radius is 8 px on surfaces and 6 px on controls. No shadows.
-- Touch targets are at least 44 × 44 px.
-- The 0:00 to 3:00 bar is the one time instrument: landing hero, report times, the drill clock (with the first try as a neutral mark) and a 72 px mini bar beside each time in the trainer view. Below 560 px the 3:00 label is dropped so it never crowds 2:30.
+- A 4 px base. Tokens: 4, 8, 12, 16, 24, 32, 48, 64. Sections are 64 px apart on desktop and 48 px on phones.
+- Panels have a 20 px radius. Anything that sits in a panel's corner takes outer radius minus padding (`.panel { --pad }`), so nested corners stay concentric. Loose controls are 10 px.
+- Touch targets are at least 44 × 44 px. The main action on each screen is the biggest thing to hit: 56 px on the hero, 60 px for Answer.
+- `.stage` uses `dvh`, so mobile Safari's bars don't cut the screen off.
 - Layout runs from 375 px to 1440 px. The content column is at most 1120 px wide. The practice console is three columns on wide screens and stacks to one column below 820 px, transcript first.
 
 ## Motion
 
-| What | Duration | Why |
-|---|---|---|
-| Landing clock sweep | 6 s, once, then holds at 2:30 | The single orchestrated moment: it shows what the product measures |
-| Ringing pulse | 2.4 s loop, only while the line rings | A real state: someone is waiting |
-| Event chip and transcript line appear | 150 ms fade | Shows what just changed |
-| Button press and hover | 120 ms | Feedback |
-| Replay ticks | 150 ms each, staggered | Shows the call in order |
+Motion answers an action or shows what changed. The live console stays near-still: the trainee is on a timed call, and the per-second call clock does not animate.
 
-Bar fills and dots move with `transform` (a 0 to 1 value, `--k`), never `width` or `left`, so the sweep never re-lays out the page. There are no scroll-in reveals, looping decoration or parallax. Under `prefers-reduced-motion: reduce` the clock is drawn already at 2:30, the ring is a static outline, and every transition is instant.
+| What | How | Why |
+|---|---|---|
+| Landing clock sweep | 6 s, once, digits roll, the fill takes the line's colour as it crosses | The single orchestrated moment: it shows what the product measures |
+| Headline | Clock digits resolve into the words, 0.9 s, once | The page opens on the instrument |
+| Theme toggle | The new theme spreads from the button as a circle (View Transitions); icons trade places through a blur | Shows where the change came from |
+| Report times | Digits roll from 0:00 to the time | The number arrives; it is not swapped in |
+| Screens of a practice call | 420 ms wipe from the top | An entrance with weight |
+| Landing headings | Wipe tied to scroll position (`animation-timeline: view()`) | Moves exactly as far as you scroll |
+| Status turns ok | Circle closes, tick draws, line pulses once | "Saved" is felt, not just read |
+| Pins, ✓ marks, transcript lines | 220 to 320 ms spring | Shows what just changed |
+| Buttons | Squash to 96% on press, spring back | Feedback |
+| Disagree form, "How this is counted" | The same element grows open | The eye never loses it |
+| Ringing | Pulse and handset shake; the header and footer dim | A real state: someone is waiting, and the call is the only thing lit |
+| Library and picker rows | Pointing at one dims the rest | Stages the focus |
+
+Bar fills and dots move with `transform` or `clip-path`, never `width` or `left`. Under `prefers-reduced-motion: reduce` the clock is drawn at 2:30, the headline is plain text, the theme flips at once, and every transition is instant.
+
+Figures on the Why page draw when they scroll into view (dots wipe in, bars grow, numbers roll), once.
+
+## Charts
+
+One number, one mark: a 100-dot grid for "6 to 10 in 100", a single split bar for a share, and the call clock (0:00 to 4:00 there) for a time against the benchmarks. Values and labels are in text colours; the mark is the accent, the remainder is neutral. Amber and red keep their meaning: they mark the 1:30 and 2:30 benchmarks and the stretch past 2:30. Every figure sits next to its source link (D43).
+
+Considered and left out, because no screen has the scene for them: drag-and-lift, swipe actions, delete-collapse, avatar fan-out, a toast stack, a depth carousel, rubber-band scrolling, multiply blending.
 
 ## Voice
 

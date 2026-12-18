@@ -1,0 +1,115 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"callVideo","type":"string","label":"Phone call footage (assets/...)","default":"assets/call-placeholder.mp4"},
+    {"id":"recStamp","type":"string","label":"Recognition time from the call report","default":"TBD"},
+    {"id":"compStamp","type":"string","label":"Instructions-complete time from the call report","default":"TBD"},
+    {"id":"tryAt","type":"string","label":"Where judges try it","default":"Link and number in the description"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #f7f9fc;
+        --ink: #141b2d;
+        --muted: #5b6478;
+        --line: rgba(20, 27, 45, 0.14);
+        --accent: #2f56d6;
+        --amber: #c77d0a;
+        --red: #d6402f;
+        --green: #1f9460;
+        --display: "Oswald", sans-serif;
+        --body: "Inter", sans-serif;
+        --strip: 96px; /* the film clock; every scene keeps clear of it */
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+        color: var(--ink);
+        font-family: var(--body);
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        background: var(--ground);
+      }
+      /* shared by the scenes */
+      .stage {
+        position: absolute;
+        inset: 0 0 var(--strip) 0;
+        padding: 96px 160px 64px;
+      }
+      .hero {
+        font: 700 150px/1.02 var(--display);
+        letter-spacing: -0.01em;
+      }
+      .title {
+        font: 700 88px/1.05 var(--display);
+      }
+      .body {
+        font: 400 40px/1.35 var(--body);
+        color: var(--muted);
+      }
+      .small {
+        font: 400 28px/1.35 var(--body);
+        color: var(--muted);
+      }
+      .panel {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 28px;
+        box-shadow: 0 24px 48px rgba(20, 27, 45, 0.1);
+      }
+      .w {
+        display: inline-block;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="150"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div id="open" data-composition-id="open" data-composition-src="compositions/open.html" data-start="0" data-duration="6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="call" data-composition-id="call" data-composition-src="compositions/call.html" data-start="6" data-duration="54" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="report" data-composition-id="report" data-composition-src="compositions/report.html" data-start="60" data-duration="12" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="analysis" data-composition-id="analysis" data-composition-src="compositions/analysis.html" data-start="72" data-duration="9" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="library" data-composition-id="library" data-composition-src="compositions/library.html" data-start="81" data-duration="9" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="why" data-composition-id="why" data-composition-src="compositions/why.html" data-start="90" data-duration="25.5" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="how" data-composition-id="how" data-composition-src="compositions/how.html" data-start="115.5" data-duration="23.5" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="end" data-composition-id="end" data-composition-src="compositions/end.html" data-start="139" data-duration="11" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="clock" data-composition-id="clock" data-composition-src="compositions/clock.html" data-start="0" data-duration="150" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 10"></div>
+      <audio id="vo-open" class="clip" data-start="0.3" data-duration="5.40" data-track-index="3" data-volume="1" src="assets/vo/open.m4a"></audio>
+      <audio id="vo-report" class="clip" data-start="60.3" data-duration="11.50" data-track-index="3" data-volume="1" src="assets/vo/report.m4a"></audio>
+      <audio id="vo-analysis" class="clip" data-start="72.4" data-duration="6.31" data-track-index="3" data-volume="1" src="assets/vo/analysis.m4a"></audio>
+      <audio id="vo-library" class="clip" data-start="81.3" data-duration="8.09" data-track-index="3" data-volume="1" src="assets/vo/library.m4a"></audio>
+      <audio id="vo-why1" class="clip" data-start="90.2" data-duration="4.39" data-track-index="3" data-volume="1" src="assets/vo/why1.m4a"></audio>
+      <audio id="vo-why2" class="clip" data-start="94.9" data-duration="7.99" data-track-index="3" data-volume="1" src="assets/vo/why2.m4a"></audio>
+      <audio id="vo-why3" class="clip" data-start="103.5" data-duration="11.22" data-track-index="3" data-volume="1" src="assets/vo/why3.m4a"></audio>
+      <audio id="vo-how1" class="clip" data-start="115.8" data-duration="7.01" data-track-index="3" data-volume="1" src="assets/vo/how1.m4a"></audio>
+      <audio id="vo-how2" class="clip" data-start="123.8" data-duration="7.65" data-track-index="3" data-volume="1" src="assets/vo/how2.m4a"></audio>
+      <audio id="vo-how3" class="clip" data-start="132.3" data-duration="5.01" data-track-index="3" data-volume="1" src="assets/vo/how3.m4a"></audio>
+      <audio id="vo-end" class="clip" data-start="139.5" data-duration="6.15" data-track-index="3" data-volume="1" src="assets/vo/end.m4a"></audio>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

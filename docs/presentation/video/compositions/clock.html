@@ -1,0 +1,99 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    #clock-strip {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 96px;
+      background: var(--ground);
+      border-top: 1px solid var(--line);
+    }
+    #clock-read {
+      position: absolute;
+      left: 96px;
+      top: 14px;
+      font: 700 60px/68px var(--display);
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+    #clock-what {
+      position: absolute;
+      left: 236px;
+      top: 34px;
+      font: 400 28px/32px var(--body);
+      color: var(--muted);
+    }
+    #clock-rail {
+      position: absolute;
+      left: 420px;
+      right: 96px;
+      top: 30px;
+      height: 12px;
+      border-radius: 6px;
+      background: var(--line);
+    }
+    #clock-ticks {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 18px;
+      height: 8px;
+      background: repeating-linear-gradient(to right, rgba(20, 27, 45, 0.4) 0 2px, transparent 2px calc(100% / 18));
+    }
+    #clock-fill {
+      position: absolute;
+      inset: 0;
+      border-radius: 6px;
+      background: var(--muted);
+      transform-origin: 0 50%;
+    }
+    .clock-mark {
+      position: absolute;
+      top: -8px;
+      width: 4px;
+      height: 28px;
+      margin-left: -2px;
+    }
+    .clock-lab {
+      position: absolute;
+      top: 28px;
+      font: 700 28px/32px var(--body);
+      font-variant-numeric: tabular-nums;
+      transform: translateX(-50%);
+    }
+  </style>
+  <div id="root" data-composition-id="clock" data-width="1920" data-height="1080">
+    <div id="clock-strip">
+      <div id="clock-read">0:00</div>
+      <div id="clock-what">of this film</div>
+      <div id="clock-rail" data-layout-allow-overflow>
+        <div id="clock-fill"></div>
+        <div id="clock-ticks"></div>
+        <div class="clock-mark" style="left: 50%; background: var(--amber)"></div>
+        <div class="clock-mark" style="left: 83.333%; background: var(--red)"></div>
+        <div class="clock-lab" style="left: 50%; color: var(--amber)">1:30</div>
+        <div class="clock-lab" style="left: 83.333%; color: var(--red)">2:30</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const read = document.getElementById("clock-read");
+      const film = { t: 0 };
+      const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+      // the film's own time, on the site's 0:00 to 3:00 scale; it ends on the 2:30 mark
+      tl.fromTo(film, { t: 0 }, { t: 150, duration: 150, ease: "none", onUpdate: () => (read.textContent = fmt(film.t + 0.001)) }, 0);
+      tl.fromTo("#clock-fill", { scaleX: 0 }, { scaleX: 150 / 180, duration: 150, ease: "none" }, 0);
+      tl.set("#clock-read", { color: "#c77d0a" }, 90);
+      tl.set("#clock-fill", { backgroundColor: "#c77d0a" }, 90);
+      window.__timelines["clock"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,87 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ink);
+    }
+    #call-video {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1920px;
+      height: 984px;
+      object-fit: cover;
+    }
+    #call-ph {
+      position: absolute;
+      inset: 0 0 96px 0;
+      padding: 120px 160px;
+    }
+    #call-ph-in {
+      position: absolute;
+      inset: 0;
+      background: var(--ground);
+      padding: 120px 160px;
+    }
+    #call-ph ol {
+      margin: 36px 0 0 44px;
+    }
+    #call-ph li {
+      margin-top: 14px;
+    }
+    .call-plate {
+      position: absolute;
+      left: 96px;
+      bottom: 152px;
+      max-width: 1240px;
+      padding: 22px 32px;
+      border-radius: 20px;
+      background: var(--ink);
+      color: #fff;
+      font: 700 44px/1.25 var(--body);
+    }
+    .call-plate.stamp {
+      font: 700 64px/1.1 var(--display);
+    }
+    .call-plate.stamp b {
+      color: #7fd6ac;
+      font-weight: 700;
+    }
+  </style>
+  <div id="root" data-composition-id="call" data-width="1920" data-height="1080">
+    <!-- The phone footage. Its own sound is the soundtrack. When it is in, add data-hidden to #call-ph below. -->
+    <video id="call-video" class="clip" data-start="0" data-duration="54" data-track-index="0" data-var-src="callVideo" src="assets/call-placeholder.mp4" playsinline data-has-audio="true"></video>
+
+    <div id="call-ph" class="clip" data-start="0" data-duration="54" data-track-index="1" data-layout-allow-occlusion>
+      <div id="call-ph-in">
+        <p class="title">Live phone call goes here</p>
+        <p class="body" style="margin-top: 20px; max-width: 1400px">54 seconds of the real call, recorded on a phone on speaker. See RECORDING.md in this folder.</p>
+        <ol class="body">
+          <li>The call connects and the trainee speaks within 4 seconds.</li>
+          <li>Ask how he is breathing. Let her say he is gasping.</li>
+          <li>Call the arrest. Get him on the floor. Start compressions.</li>
+          <li>She counts out loud. Press star.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div id="call-c1" class="clip" data-start="1" data-duration="4.5" data-track-index="2"><p id="call-p1" class="call-plate">A real phone call. The caller is an AI, on Twilio ConversationRelay.</p></div>
+    <div id="call-c7" class="clip" data-start="6" data-duration="4.5" data-track-index="2"><p id="call-p7" class="call-plate">Every call opens with a spoken disclaimer: training line, not 911, recorded.</p></div>
+    <div id="call-c2" class="clip" data-start="11" data-duration="5" data-track-index="2"><p id="call-p2" class="call-plate">The trainee speaks first, like at a real console.</p></div>
+    <div id="call-c3" class="clip" data-start="20" data-duration="6" data-track-index="2"><p id="call-p3" class="call-plate">She only says he is gasping if you ask how he is breathing.</p></div>
+    <div id="call-c4" class="clip" data-start="30" data-duration="5" data-track-index="2"><p id="call-p4" class="call-plate stamp">Call clock: recognized at <b data-var-text="recStamp">TBD</b></p></div>
+    <div id="call-c5" class="clip" data-start="40" data-duration="5" data-track-index="2"><p id="call-p5" class="call-plate stamp">Call clock: instructions complete at <b data-var-text="compStamp">TBD</b></p></div>
+    <div id="call-c6" class="clip" data-start="47" data-duration="6" data-track-index="2"><p id="call-p6" class="call-plate">Star ends the call. Code, not the AI, did the timing.</p></div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      [["#call-p1", 1, 4.5], ["#call-p7", 6, 4.5], ["#call-p2", 11, 5], ["#call-p3", 20, 6], ["#call-p4", 30, 5], ["#call-p5", 40, 5], ["#call-p6", 47, 6]].forEach(([sel, at, len]) => {
+        tl.fromTo(sel, { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.45, ease: "expo.out" }, at);
+        tl.fromTo(sel, { opacity: 1 }, { opacity: 0, duration: 0.2, ease: "power2.in", immediateRender: false }, at + len - 0.25);
+      });
+      window.__timelines["call"] = tl;
+    })();
+  </script>
+</template>
