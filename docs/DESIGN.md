@@ -69,6 +69,12 @@ Motion answers an action or shows what changed. The live console stays near-stil
 
 Bar fills and dots move with `transform` or `clip-path`, never `width` or `left`. Under `prefers-reduced-motion: reduce` the clock is drawn at 2:30, the headline is plain text, the theme flips at once, and every transition is instant.
 
+Figures on the Why page draw when they scroll into view (dots wipe in, bars grow, numbers roll), once.
+
+## Charts
+
+One number, one mark: a 100-dot grid for "6 to 10 in 100", a single split bar for a share, and the call clock (0:00 to 4:00 there) for a time against the benchmarks. Values and labels are in text colours; the mark is the accent, the remainder is neutral. Amber and red keep their meaning: they mark the 1:30 and 2:30 benchmarks and the stretch past 2:30. Every figure sits next to its source link (D43).
+
 Considered and left out, because no screen has the scene for them: drag-and-lift, swipe actions, delete-collapse, avatar fan-out, a toast stack, a depth carousel, rubber-band scrolling, multiply blending.
 
 ## Voice

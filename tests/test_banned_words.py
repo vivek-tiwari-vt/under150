@@ -6,7 +6,7 @@ from pathlib import Path
 from under150.domain import safety
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = ("index.html", "practice.html", "report.html", "cards.html", "drill.html", "trainer.html")
+PAGES = ("index.html", "practice.html", "report.html", "cards.html", "drill.html", "trainer.html", "why.html", "how.html")
 BANNED = safety.BANNED_WORDS
 
 

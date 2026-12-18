@@ -1,4 +1,4 @@
-// Landing page: the clock sweep, the practice library, the ring-me form.
+// Landing page: the clock sweep and the ring-me form.
 
 /* ---- The clock: one sweep from 0:00 to 2:30 over 6 s, then it holds. Drawn at 2:30 under reduced motion. ---- */
 (function clock() {
@@ -21,29 +21,15 @@
   requestAnimationFrame(tick);
 })();
 
-/* ---- Library: grouped by call type, one row per scenario ---- */
-(async function library() {
-  const box = document.getElementById("lib");
+/* ---- Ring me scenarios: only what the phone line can run; the rest are named so nobody hunts for them ---- */
+(async function ringScenarios() {
   let items;
-  try { items = await U150.scenarios(); } catch {
-    box.innerHTML = '<p class="empty">The scenario list did not load. Check that the server is running, then reload this page.</p>';
-    return;
-  }
-  const esc = U150.esc, types = [...new Set(items.map((s) => s.call_type))];
-  // Ring me offers only what the phone line can run; the rest are named so nobody hunts for them.
-  const phone = items.filter((s) => s.phone), sim = items.filter((s) => !s.phone);
+  try { items = await U150.scenarios(); } catch { return; }   // the select keeps "Let the line pick"
+  const esc = U150.esc, phone = items.filter((s) => s.phone), sim = items.filter((s) => !s.phone);
   document.getElementById("ring-scn").insertAdjacentHTML("beforeend", phone.map((s) => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join(""));
   const note = document.getElementById("ring-sim");
   note.textContent = sim.length ? `Simulator only, not on the phone: ${sim.map((s) => s.title).join("; ")}.` : "";
   note.hidden = !sim.length;
-  box.innerHTML = types.map((type) => {
-    const t = U150.TYPES[type] || { label: type, kind: "" }, rows = items.filter((s) => s.call_type === type);
-    return `<div class="group"><h3 class="group-h">${esc(t.label)} <span>${esc(t.kind)}. ${rows.length} call${rows.length === 1 ? "" : "s"}</span></h3>
-      <ul class="rows">${rows.map((s) => `<li><a href="/practice.html?scenario=${encodeURIComponent(s.id)}">
-        <span class="t">${esc(s.title)}</span>
-        <span class="who">Caller: ${esc(s.caller.name)}, ${esc(s.caller.relation)}. ${esc(s.teaser)}</span>
-        <span class="go" aria-hidden="true">Practice</span></a></li>`).join("")}</ul></div>`;
-  }).join("");
 })();
 
 /* ---- Ring me: POST /api/ring-me {to, access_code, scenario_id?}; show the server's message ---- */

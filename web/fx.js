@@ -76,6 +76,14 @@
     }
     const h = document.querySelector("[data-scramble]");
     if (h) scramble(h);
+    // Figures arrive when you reach them: [data-in] gets .in (CSS draws the chart), [data-odo] rolls its number once.
+    const seen = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      seen.unobserve(e.target);
+      e.target.classList.add("in");
+      if (e.target.dataset.odo !== undefined) odo(e.target, e.target.textContent.trim());
+    }), { threshold: 0.35 });
+    document.querySelectorAll("[data-in], [data-odo]").forEach((el) => seen.observe(el));
     // "Saved" should be felt: any status line that turns ok gets a tick that draws itself, and a pulse.
     new MutationObserver((muts) => muts.forEach(({ target: el }) => {
       if (!el.classList?.contains("status") || !el.classList.contains("ok") || !el.textContent.trim() || el.querySelector(".tick")) return;
