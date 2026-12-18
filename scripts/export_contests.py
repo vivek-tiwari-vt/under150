@@ -14,5 +14,5 @@ from under150 import config  # noqa: E402
 from under150.store import repo  # noqa: E402
 
 if __name__ == "__main__":
-    for line in repo.contests_as_eval_cases(repo.connect(config.load().database_path)):
+    for line in repo.contests_as_eval_cases(repo.open_db(config.load())):
         print(line)

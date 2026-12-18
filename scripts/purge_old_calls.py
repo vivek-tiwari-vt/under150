@@ -14,7 +14,7 @@ from under150.store import repo
 
 if __name__ == "__main__":
     s = config.load()
-    gone = repo.purge(repo.connect(s.database_path), s.retention_days, time.time())
+    gone = repo.purge(repo.open_db(s), s.retention_days, time.time())
     print(f"retention {s.retention_days} days, db {s.database_path}")
     for table, n in gone.items():
         print(f"{table}: {n}")

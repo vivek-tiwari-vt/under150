@@ -12,6 +12,7 @@ dependencies = [
   "rapidfuzz>=3.9",
   "python-dotenv>=1.0",
   "python-multipart>=0.0.9",
+  "turso-serverless==0.1.0",  # the Vercel store (D39); pinned: repo._FreshStream overrides a private method
 ]
 
 [dependency-groups]
