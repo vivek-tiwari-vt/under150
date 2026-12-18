@@ -1,6 +1,5 @@
-"""US10 memory, the two parts the PRD promised: a known trainee calling back hears a fixed in-character opener
-("You again?") on the caller's first line only, and the debrief says which trap the call was picked to test,
-only when the weakest-trap pick chose it. Both are fixed copy; no LLM decides either."""
+"""US10 memory: the debrief says which trap the call was picked to test, only when the weakest-trap pick chose
+it. Fixed copy; no LLM decides it. The caller never greets a returning trainee (removed Dec 17)."""
 
 import json
 
@@ -8,55 +7,14 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from under150 import config
-from under150.adapters.llm.caller import caller_reply
 from under150.adapters.twilio.signature import compute_signature
 from under150.api import app as appmod
-from under150.domain.caller_script import REPEAT_OPENERS
 from under150.domain.debrief import TRAP_PICKED
 from under150.domain.identity import trainee_id
-from under150.domain.protocol import card_path, load_card
-from under150.domain.scenario import initial_state, load_scenario
-from under150.domain.session import CallSession
 from under150.store import repo
 from tests.test_relay_socket import WS, connect, prompt, setup, until_last
 
 PHONE = "+13125550100"
-
-
-def _session(sid: str, repeat: bool) -> CallSession:
-    s = load_scenario(sid)
-    return CallSession(
-        scenario=s,
-        card=load_card(card_path(s.call_type.value)),
-        state=initial_state(s),
-        seed="c1",
-        repeat_caller=repeat,
-    )
-
-
-async def _first_chunk(ses, text, t_ms, settings):
-    out = [c async for c in caller_reply(ses, ses.on_prompt(text, t_ms), t_ms, settings, guard_log=None)]
-    return out[0]
-
-
-async def test_a_repeat_caller_opens_her_first_line_with_a_fixed_opener_once(monkeypatch):
-    monkeypatch.setenv("LLM_API_KEY", "")
-    settings = config.load()
-    ses = _session("s1_gasping_bed", repeat=True)
-    assert await _first_chunk(ses, "911, what is the address of your emergency?", 1000, settings) in REPEAT_OPENERS
-    assert await _first_chunk(ses, "What's the address?", 5000, settings) not in REPEAT_OPENERS
-    new = _session("s1_gasping_bed", repeat=False)
-    assert await _first_chunk(new, "911, what is the address of your emergency?", 1000, settings) not in REPEAT_OPENERS
-
-
-@pytest.mark.parametrize("sid", ["s1_gasping_bed", "s2_speakerphone", "s3_says_breathing", "st1_woke_up_this_way"])
-def test_every_repeat_opener_passes_the_caller_guards_and_names_no_fact(sid):
-    ses = _session(sid, repeat=True)
-    facts = " ".join(f.text.lower() for f in ses.scenario.facts)
-    for line in REPEAT_OPENERS:
-        assert ses.guard(line, 0) is None, line
-        assert not [w for w in line.lower().strip("?.!").replace(",", "").split() if len(w) > 4 and w in facts], line
 
 
 @pytest.fixture
@@ -78,13 +36,14 @@ def _relay_first_line(env, tid, sid):
         return until_last(ws)[0]["token"].strip()
 
 
-def test_the_phone_line_greets_a_known_trainee_and_not_a_new_one(env):
+def test_a_known_trainee_calling_back_gets_no_special_greeting(env):
+    """Removed Dec 17: "Oh, it's you again" told a trainee the caller knew them; a scared caller would not."""
     tid = trainee_id("pepper", PHONE)
     env.execute("INSERT INTO trainees(id) VALUES (?)", (tid,))
-    assert _relay_first_line(env, tid, "CA" + "1" * 32) not in REPEAT_OPENERS  # first call ever
+    first = _relay_first_line(env, tid, "CA" + "1" * 32)
     env.execute("UPDATE calls SET end_reason = 'trainee_ended'")
-    assert _relay_first_line(env, tid, "CA" + "2" * 32) in REPEAT_OPENERS  # called back
-    assert _relay_first_line(env, None, "CA" + "3" * 32) not in REPEAT_OPENERS  # no trainee id: a browser call
+    assert "again" not in first.lower()
+    assert "again" not in _relay_first_line(env, tid, "CA" + "2" * 32).lower()  # called back
 
 
 async def _dial(frm, query=""):

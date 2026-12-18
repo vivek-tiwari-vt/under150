@@ -339,18 +339,6 @@ def call_card(conn: sqlite3.Connection, call_id: str) -> str | None:
     return row["card_id"] if row else None
 
 
-def called_before(conn: sqlite3.Connection, trainee_id: str, call_id: str) -> bool:
-    """A finished call by this trainee other than `call_id` (failed, silent or safety-exit calls don't count)."""
-    return (
-        conn.execute(
-            "SELECT 1 FROM calls WHERE trainee_id = ? AND id != ? AND end_reason IS NOT NULL "
-            "AND end_reason NOT IN ('failed', 'no_speech', 'break_character') LIMIT 1",
-            (trainee_id, call_id),
-        ).fetchone()
-        is not None
-    )
-
-
 def save_pick(conn: sqlite3.Connection, call_id: str, trap: str) -> None:
     """The weakest trap a phone call was picked to test (US10). Only when the pick chose the scenario for it."""
     conn.execute("INSERT OR REPLACE INTO call_picks(call_id, trap) VALUES (?, ?)", (call_id, trap))

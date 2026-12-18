@@ -70,7 +70,7 @@ US1 to US12 each have a test file `tests/test_usN_*.py`. US13 has none of its ow
 
 **US10. Memory (must-have, D13).** (Phase 3)
 - The next call for a trainee (hashed number) picks the scenario that tests their most-missed trap.
-- A known trainee calling back (a finished call before, phone path) hears the caller open her first line with a fixed `REPEAT_OPENERS` line ("You again? Okay, okay."): `domain/caller_script.py`, used in `CallSession.on_prompt`, set at relay setup by `repo.called_before`. It names nothing from the earlier call. The simulator and browser calls have no trainee id, so they never get it.
+- The caller does not greet a returning trainee. A fixed "You again?" opener shipped first and was removed on Dec 17 after a real call: a scared caller would not say it (`docs/DECISIONS.md` D41).
 - When the weakest-trap pick chose the scenario (`domain/pick.py`, `repo.weakest_cue`, stored by `repo.save_pick`), the spoken debrief opens with the fixed `debrief.TRAP_PICKED` line for that trap ("This call tested the address dodged on the first ask, your most missed trap lately.") and the report carries `picked_trap`. A scenario named by Ring me or a browser pick gets neither.
 - Nothing but the hashed number, scenario ids, events and times is stored.
 

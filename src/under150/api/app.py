@@ -409,10 +409,8 @@ async def relay(ws: WebSocket) -> None:
         conn = db()
         row = repo.call_by_sid(conn, setup.callSid) if setup.callSid else None
         param = setup.customParameters.get("scenario_id", "")
-        repeat = False
         if row is not None:
             call_id, scenario_id = row["id"], row["scenario_id"]
-            repeat = bool(row["trainee_id"]) and repo.called_before(conn, row["trainee_id"], call_id)
         else:  # no /twiml/voice row (a test call, a restart): store it now
             scenario_id = param if param in PHONE_IDS else DEFAULT_ROTATION[0]
             kind = setup.customParameters.get("call_kind", "dial_in")
@@ -425,7 +423,6 @@ async def relay(ws: WebSocket) -> None:
             card=load_card(card_path(s.call_type.value)),
             state=initial_state(s),
             seed=call_id,
-            repeat_caller=repeat,
             max_duration_ms=settings.max_call_s * 1000,
         )
 

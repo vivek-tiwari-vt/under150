@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from random import Random
 
 from under150.domain import safety
-from under150.domain.caller_script import REPEAT_OPENERS, has_jargon
+from under150.domain.caller_script import has_jargon
 from under150.domain.detector import detect
 from under150.domain.emotion import strip_tags
 from under150.domain.models import CallerState, EventType, ProtocolEvent, ProtocolLine, Scenario, Speaker, Utterance
@@ -90,7 +90,6 @@ class CallSession:
     guard_log: list[dict] = field(default_factory=list)
     ended: str | None = None  # end reason once the call is over
     seed: str = ""  # per call (e.g. the call id): varies scripted lines between calls
-    repeat_caller: bool = False  # a known trainee called back: her first line opens with REPEAT_OPENERS
 
     def rng(self) -> Random:
         """Seeded per call and turn: two calls sound different, a replay sounds the same."""
@@ -143,8 +142,6 @@ class CallSession:
         )
         if self.state.speaker != speaker:
             opener = lines["handover"]
-        if opener is None and self.repeat_caller and not any(u.speaker is Speaker.CALLER for u in self.transcript):
-            opener = self.rng().choice(REPEAT_OPENERS)
         ins = {e.type for e in found if e.type.value.startswith("instructed_")}
         return Action(
             kind="speak",

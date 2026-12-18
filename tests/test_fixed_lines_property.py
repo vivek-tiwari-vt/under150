@@ -58,7 +58,6 @@ def _candidates(ses: CallSession, a) -> set[str]:
 def _walk(sid: str, rng: Random, settings, stats: dict, bad: list, planted: str = "") -> None:
     s = load_scenario(sid)
     ses = CallSession(scenario=s, card=load_card(), state=initial_state(s), seed=f"walk:{sid}:{rng.random()}")
-    ses.repeat_caller = rng.random() < 0.5  # a known trainee called back: the first turn opens with REPEAT_OPENERS
     t = 0
     for _ in range(MAX_TURNS):
         t += rng.randint(1500, 9000)
@@ -67,9 +66,7 @@ def _walk(sid: str, rng: Random, settings, stats: dict, bad: list, planted: str 
             if a.kind == "end":
                 return
             continue
-        heads = (
-            cs.REPEAT_OPENERS if a.opener in cs.REPEAT_OPENERS else [a.opener] if a.opener else cs._FILLER[a.panic or 0]
-        )
+        heads = [a.opener] if a.opener else cs._FILLER[a.panic or 0]
         lines = _candidates(ses, a) | ({planted} if planted else set())
         stats["states"] += 1
         stats["released"] += bool(a.released_facts)

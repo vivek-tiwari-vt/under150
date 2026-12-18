@@ -401,3 +401,6 @@ Three real calls on under150.vercel.app (ids DMSe, 0PJk, skoh; dial-in, browser,
 - **Prompt.** Callers mostly answer what they are asked in plain short sentences (search summaries of the ECCS studies, PubMed 11194066 and 31439715; the papers themselves were behind a bot check and not read). The prompt now says so, asks for pauses, and keeps compressions to counting.
 - **Voice stability 0.35 to 0.5** (env only). Lower stability gives more range and more drift between sentences. Not heard yet; one change per test call.
 Not changed: a trainee counting along ("1, 2") still restarts her line; events are stamped when the trainee's turn ends, so a long sentence that opens with the recognition is timed at its end.
+
+## D41. The caller no longer greets a returning trainee (Dec 17, 2026; Vivek's call). Reversible.
+On the Ring me test call the caller opened with "Oh, it's you again. Okay." It was the designed US10 opener for a known trainee calling back. It tells the trainee the line knows them, and a frightened caller would not say it. Removed: `REPEAT_OPENERS`, `CallSession.repeat_caller`, `repo.called_before`. US10 memory keeps its other half: the weakest-trap scenario pick and the debrief line that names the trap (`tests/test_repeat_and_pick.py`).
