@@ -1,5 +1,7 @@
 # Offline proof on every push and pull request: lint, tests, the eval release bar and the scripted harness.
-# No secrets, no .env: no step reaches Twilio or an LLM (the harness clears the LLM settings itself).
+# No secrets, no .env: no step of that job reaches Twilio or an LLM (the harness clears the LLM settings itself).
+# A push to main that passes it is then deployed to Vercel (D44). The deploy job is skipped until the three
+# VERCEL_* repository secrets exist; it never sees the Twilio or LLM keys, which live in Vercel's own settings.
 name: CI
 
 on:
@@ -39,3 +41,35 @@ jobs:
 
       - name: Scripted harness, offline (exits 1 below the bar)
         run: uv run python scripts/harness/run_harness.py --out "$RUNNER_TEMP/HARNESS.md"
+
+  deploy:
+    name: Deploy to Vercel
+    needs: offline-proof
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://under150.vercel.app' }}
+    steps:
+      - name: Not set up yet
+        if: env.VERCEL_TOKEN == ''
+        run: echo "::notice::Deploy skipped. Add the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID repository secrets to turn it on."
+
+      - uses: actions/checkout@v7
+        if: env.VERCEL_TOKEN != ''
+        with:
+          persist-credentials: false
+
+      # .vercelignore keeps secrets, databases and private notes out of the upload.
+      - name: Deploy to production
+        if: env.VERCEL_TOKEN != ''
+        run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+
+      - name: The new deploy answers
+        if: env.VERCEL_TOKEN != ''
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors "$SITE_URL/healthz"

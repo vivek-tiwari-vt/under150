@@ -1,0 +1,139 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground);
+    }
+    #an-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 40px;
+      margin-top: 36px;
+    }
+    .an-card {
+      padding: 32px 40px 36px;
+    }
+    .an-h {
+      font: 700 34px/1.2 var(--body);
+      margin-bottom: 22px;
+    }
+    #an-steps {
+      list-style: none;
+      display: grid;
+      gap: 14px;
+    }
+    #an-steps li {
+      display: grid;
+      grid-template-columns: 330px 1fr 80px;
+      gap: 20px;
+      align-items: center;
+      font: 400 28px/1.2 var(--body);
+    }
+    #an-steps time {
+      text-align: right;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .an-track {
+      position: relative;
+      height: 26px;
+      border-radius: 13px;
+      background: rgba(20, 27, 45, 0.1);
+    }
+    .an-dot {
+      position: absolute;
+      top: 3px;
+      width: 20px;
+      height: 20px;
+      margin-left: -10px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+    #an-right {
+      display: grid;
+      gap: 40px;
+    }
+    #an-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      height: 150px;
+      border-bottom: 2px solid var(--line);
+    }
+    #an-bars i {
+      flex: 1;
+      border-radius: 8px 8px 0 0;
+      background: rgba(91, 100, 120, 0.45);
+      transform-origin: 50% 100%;
+    }
+    #an-bars i.max {
+      background: var(--accent);
+    }
+    #an-split {
+      height: 34px;
+      border-radius: 17px;
+      background: rgba(91, 100, 120, 0.45);
+      overflow: hidden;
+    }
+    #an-split i {
+      display: block;
+      height: 100%;
+      width: 51.3%;
+      background: var(--accent);
+      transform-origin: 0 50%;
+    }
+    .an-cap {
+      margin-top: 14px;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+  <div id="root" data-composition-id="analysis" data-width="1920" data-height="1080">
+    <div class="stage" style="padding: 56px 160px 20px">
+      <p id="an-title" class="title" style="font-size: 80px">And the call, charted.</p>
+      <div id="an-grid">
+        <div id="an-c1" class="panel an-card">
+          <p class="an-h">Each step, when it was said</p>
+          <ol id="an-steps">
+            <li><span>asked address</span><span class="an-track"><i class="an-dot" style="left: 6%"></i></span><time>0:01</time></li>
+            <li><span>asked conscious</span><span class="an-track"><i class="an-dot" style="left: 18.8%"></i></span><time>0:05</time></li>
+            <li><span>asked breathing normally</span><span class="an-track"><i class="an-dot" style="left: 31.6%"></i></span><time>0:09</time></li>
+            <li><span>recognized arrest</span><span class="an-track"><i class="an-dot" style="left: 44.3%"></i></span><time>0:13</time></li>
+            <li><span>instructed floor</span><span class="an-track"><i class="an-dot" style="left: 57.6%"></i></span><time>0:17</time></li>
+            <li><span>instructed hands</span><span class="an-track"><i class="an-dot" style="left: 70.3%"></i></span><time>0:21</time></li>
+            <li><span>instructed push</span><span class="an-track"><i class="an-dot" style="left: 70.3%"></i></span><time>0:21</time></li>
+          </ol>
+          <p class="small" style="margin-top: 18px">Clock from 0:00 to 0:30.</p>
+        </div>
+        <div id="an-right">
+          <div id="an-c2" class="panel an-card">
+            <p class="an-h">Time between the trainee's lines</p>
+            <div id="an-bars"><i style="height: 95.6%"></i><i style="height: 95.6%"></i><i style="height: 95.1%"></i><i class="max" style="height: 100%"></i><i style="height: 95%"></i></div>
+            <p class="small an-cap"><span>Longest: 4 s</span><span>5 gaps</span></p>
+          </div>
+          <div id="an-c3" class="panel an-card">
+            <p class="an-h">Who said how much</p>
+            <div id="an-split"><i></i></div>
+            <p class="small an-cap"><span>Trainee, 58 words</span><span>Caller, 55 words</span></p>
+          </div>
+        </div>
+      </div>
+      <p id="an-src" class="small" style="margin-top: 18px">Drawn from the sample report's transcript. Descriptive only: none of it changes the result.</p>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#an-title", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "power2.out" }, 0.1);
+      tl.fromTo("#an-c1", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, ease: "expo.out" }, 0.6);
+      tl.fromTo(".an-dot", { scale: 0 }, { scale: 1, duration: 0.35, stagger: 0.28, ease: "back.out(1.6)" }, 1.1);
+      tl.fromTo("#an-c2", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, ease: "expo.out" }, 3.4);
+      tl.fromTo("#an-bars i", { scaleY: 0 }, { scaleY: 1, duration: 0.5, stagger: 0.1, ease: "power2.out" }, 3.7);
+      tl.fromTo("#an-c3", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, ease: "expo.out" }, 5.2);
+      tl.fromTo("#an-split i", { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: "power2.inOut" }, 5.5);
+      tl.fromTo("#an-src", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 1.2);
+      window.__timelines["analysis"] = tl;
+    })();
+  </script>
+</template>

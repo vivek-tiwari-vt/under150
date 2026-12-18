@@ -1,0 +1,141 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground);
+    }
+    .how-seg {
+      position: absolute;
+      inset: 0 0 96px 0;
+      padding: 64px 160px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    #how-flow {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 20px;
+      margin-top: 72px;
+    }
+    #how-flow li {
+      padding: 36px 28px 40px;
+      min-height: 440px;
+      background: #fff;
+      border: 2px solid var(--line);
+      border-radius: 24px;
+    }
+    #how-flow li.llm {
+      border: 4px dashed var(--accent);
+      background: var(--ground);
+    }
+    #how-flow .who {
+      font: 700 30px/1.2 var(--body);
+      color: var(--muted);
+    }
+    #how-flow li.llm .who {
+      color: var(--accent);
+    }
+    #how-flow b {
+      display: block;
+      font: 700 56px/1.1 var(--display);
+      margin: 18px 0 16px;
+    }
+    #how-flow span {
+      font: 400 32px/1.3 var(--body);
+      color: var(--muted);
+    }
+    #how-tw {
+      list-style: none;
+      margin-top: 44px;
+    }
+    #how-tw li {
+      display: grid;
+      grid-template-columns: 520px 1fr;
+      gap: 32px;
+      align-items: baseline;
+      padding: 26px 0;
+      border-top: 2px solid var(--line);
+    }
+    #how-tw b {
+      font: 700 60px/1.1 var(--display);
+    }
+    #how-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 56px;
+    }
+    #how-table th {
+      text-align: left;
+      font: 700 30px/1.2 var(--body);
+      color: var(--muted);
+      padding: 0 0 16px;
+      border-bottom: 2px solid var(--ink);
+    }
+    #how-table td {
+      font: 700 190px/1 var(--display);
+      padding: 28px 0 0;
+    }
+    #how-cmd {
+      margin-top: 44px;
+      font: 400 34px/1.3 "JetBrains Mono", monospace;
+      color: var(--ink);
+    }
+  </style>
+  <div id="root" data-composition-id="how" data-width="1920" data-height="1080">
+    <div id="how-s1" class="clip how-seg" data-start="0" data-duration="8" data-track-index="0">
+      <div id="how-a">
+        <p class="title">The AI talks. The code keeps score.</p>
+        <ol id="how-flow">
+          <li><p class="who">Twilio</p><b>You talk</b><span>A phone call over ConversationRelay.</span></li>
+          <li><p class="who">Fixed rules</p><b>Your words are scored</b><span>The clock pins the second.</span></li>
+          <li class="llm"><p class="who">Language model</p><b>The caller answers</b><span>Only from facts you asked for.</span></li>
+          <li><p class="who">Fixed rules</p><b>Safety guards</b><span>Every line is checked before it is spoken.</span></li>
+          <li><p class="who">Fixed rules</p><b>Your report</b><span>No card line, no note.</span></li>
+        </ol>
+      </div>
+    </div>
+
+    <div id="how-s2" class="clip how-seg" data-start="8" data-duration="8.5" data-track-index="0">
+      <div id="how-b">
+        <p class="title">Built on Twilio ConversationRelay.</p>
+        <ul id="how-tw">
+          <li><b>Interruptions</b><span class="body">Talk over her and she stops. The report keeps what she got out.</span></li>
+          <li><b>Turn detection</b><span class="body">She answers when you finish, not before.</span></li>
+          <li><b>The star key</b><span class="body">Ends the scenario at any time.</span></li>
+          <li><b>Ring me</b><span class="body">An outbound call, so nobody has to dial.</span></li>
+          <li><b>Recording</b><span class="body">Plays back on the report.</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div id="how-s3" class="clip how-seg" data-start="16.5" data-duration="7" data-track-index="0">
+      <div id="how-c">
+        <p class="title">The release bar, on 30 scripted calls.</p>
+        <table id="how-table">
+          <thead><tr><th>Events found (recall)</th><th>Right when found (precision)</th><th>False credits</th><th>Worst clock error</th></tr></thead>
+          <tbody><tr><td>1.0</td><td>0.977</td><td>0</td><td>0.0 s</td></tr></tbody>
+        </table>
+        <p id="how-cmd">uv run python scripts/harness/run_harness.py</p>
+        <p class="small" style="margin-top: 16px">Scripted calls through the real engine, not phone calls. 318 trainee turns.</p>
+      </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const blurIn = (sel, at) => tl.fromTo(sel, { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "power2.out" }, at);
+      blurIn("#how-a > .title", 0.05);
+      tl.fromTo("#how-flow li", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.5, ease: "expo.out" }, 0.6);
+      tl.fromTo("#how-flow li.llm", { scale: 1 }, { scale: 1.06, duration: 0.35, ease: "power2.inOut", yoyo: true, repeat: 1 }, 3.6);
+      blurIn("#how-b > .title", 8.05);
+      tl.fromTo("#how-tw li", { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.45, stagger: 1.05, ease: "expo.out" }, 8.6);
+      blurIn("#how-c > .title", 16.55);
+      tl.fromTo("#how-table th, #how-cmd", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 16.9);
+      tl.fromTo("#how-table td", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.2, ease: "expo.out" }, 17.2);
+      window.__timelines["how"] = tl;
+    })();
+  </script>
+</template>

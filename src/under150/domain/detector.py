@@ -322,7 +322,9 @@ STT_SPLITS = [  # transcriber spellings fuzzy matching misses (D33)
     # "...other hand on top and pushed down hard and fast": the order "push", heard as past tense (live call DMSe).
     # Only at the start of a clause or after "on top and"/"chest and": "have you pushed down hard?" stays a question.
     (
-        re.compile(r"(?:(?<=\bon top and )|(?<=\bchest and )|(?<=^)|(?<=[.!?,] ))pushed(?=\s+(down\s+)?(hard|fast)\b)", re.I),
+        re.compile(
+            r"(?:(?<=\bon top and )|(?<=\bchest and )|(?<=^)|(?<=[.!?,] ))pushed(?=\s+(down\s+)?(hard|fast)\b)", re.I
+        ),
         "push",
     ),
     (re.compile(r"\bhart\b", re.I), "hard"),

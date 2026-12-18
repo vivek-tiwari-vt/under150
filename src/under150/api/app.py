@@ -109,6 +109,8 @@ CALL_KINDS = frozenset({"dial_in", "ring_me", "harness", "browser"})
 _rotation = itertools.count()
 XML = "text/xml"
 RING_LIMIT, RING_WINDOW_S = 3, 600
+# Dial-in needs no code, so the number itself is the open door: cap calls per caller and in total (D44).
+DIAL_IN_PER_CALLER, DIAL_IN_TOTAL = 6, 40  # per 10 minutes
 # Every limit below counts uses stored in SQLite (store/repo.py rate_hits), so a restart or a second worker on the
 # same file sees them. Times are wall-clock seconds: a monotonic clock restarts with the host.
 _now = time.time  # tests move the clock
@@ -329,6 +331,13 @@ async def twiml_voice(request: Request) -> Response:
         return Response(
             content=twiml.say_and_hangup("This browser call was already used. Start a new one from the practice page."),
             media_type=XML,
+        )
+    if kind == "dial_in" and (
+        _rate_limited(f"dial:{form.get('From', '')}", _now(), DIAL_IN_PER_CALLER)
+        or _rate_limited("dial:*", _now(), DIAL_IN_TOTAL)
+    ):
+        return Response(
+            content=twiml.say_and_hangup("The training line is busy. Please try again in ten minutes."), media_type=XML
         )
     # The trainee's phone: From on a dial-in, To on a Ring me call. Hashed at once, never stored raw.
     # A browser call's From is a random client identity: no trainee, or every call would add one.

@@ -1,0 +1,148 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground);
+    }
+    .why-seg {
+      position: absolute;
+      inset: 0 0 96px 0;
+      padding: 64px 160px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .why-n {
+      font: 700 300px/0.95 var(--display);
+    }
+    .why-cols {
+      display: grid;
+      grid-template-columns: 1fr 560px;
+      gap: 96px;
+      align-items: center;
+    }
+    #why-dots {
+      width: 520px;
+      height: 520px;
+      background: radial-gradient(circle, rgba(20, 27, 45, 0.2) 36%, transparent 39%) 0 0 / 10% 10%;
+      position: relative;
+    }
+    #why-dots-lit {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 60%;
+      height: 10%;
+      background: radial-gradient(circle, var(--accent) 36%, transparent 39%) 0 0 / 16.667% 100%;
+    }
+    #why-dots-maybe {
+      position: absolute;
+      left: 60%;
+      top: 0;
+      width: 40%;
+      height: 10%;
+      background: radial-gradient(circle, rgba(47, 86, 214, 0.45) 36%, transparent 39%) 0 0 / 25% 100%;
+    }
+    #why-rail {
+      position: relative;
+      height: 28px;
+      border-radius: 14px;
+      background: var(--line);
+      margin-top: 72px;
+    }
+    #why-fill,
+    #why-over {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      transform-origin: 0 50%;
+    }
+    #why-fill {
+      left: 0;
+      width: 62.5%;
+      border-radius: 14px 0 0 14px;
+      background: var(--muted);
+    }
+    #why-over {
+      left: 62.5%;
+      width: 26.25%;
+      background: var(--red);
+    }
+    .why-mark {
+      position: absolute;
+      top: -18px;
+      width: 6px;
+      height: 64px;
+      margin-left: -3px;
+    }
+    .why-lab {
+      position: absolute;
+      top: 60px;
+      transform: translateX(-50%);
+      font: 700 40px/1.2 var(--body);
+      white-space: nowrap;
+      text-align: center;
+    }
+    .why-src {
+      margin-top: 56px;
+    }
+  </style>
+  <div id="root" data-composition-id="why" data-width="1920" data-height="1080">
+    <div id="why-s1" class="clip why-seg" data-start="0" data-duration="4.8" data-track-index="0">
+      <div id="why-a">
+        <p class="why-n" style="color: var(--amber)">1:30</p>
+        <p class="title" style="margin-top: 24px; max-width: 1400px">On a real call, the arrest should be recognized by now.</p>
+        <p class="small why-src">AHA telecommunicator CPR benchmark: recognition within 90 seconds.</p>
+      </div>
+    </div>
+
+    <div id="why-s2" class="clip why-seg" data-start="4.8" data-duration="8.5" data-track-index="0">
+      <div id="why-b">
+       <div class="why-cols">
+        <div>
+          <p class="why-n">350,000</p>
+          <p class="title" style="margin-top: 20px">cardiac arrests a year outside a hospital in the US, about.</p>
+          <p id="why-b2" class="title" style="margin-top: 28px; color: var(--accent)">6 to 10 in 100 survive.</p>
+        </div>
+        <div id="why-dots"><div id="why-dots-lit"></div><div id="why-dots-maybe"></div></div>
+       </div>
+        <p class="small why-src">American Heart Association scientific statement, Circulation, 2024.</p>
+      </div>
+    </div>
+
+    <div id="why-s3" class="clip why-seg" data-start="13.3" data-duration="12.2" data-track-index="0">
+      <div id="why-c">
+        <p class="title" style="max-width: 1500px">In one study of real calls, the median first compression came at 3:33.</p>
+        <div id="why-rail" data-layout-allow-overflow>
+          <div id="why-fill"></div>
+          <div id="why-over"></div>
+          <div class="why-mark" style="left: 37.5%; background: var(--amber)"></div>
+          <div class="why-mark" style="left: 62.5%; background: var(--red)"></div>
+          <div class="why-mark" style="left: 88.75%; background: var(--ink)"></div>
+          <div class="why-lab" style="left: 37.5%; color: var(--amber)">1:30</div>
+          <div class="why-lab" style="left: 62.5%; color: var(--red)">2:30 benchmark</div>
+          <div class="why-lab" style="left: 88.75%">3:33 measured</div>
+        </div>
+        <p id="why-c2" class="hero" style="margin-top: 170px; font-size: 96px">The study linked each extra second to <span style="color: var(--red)">0.8%</span> lower odds of survival.</p>
+        <p class="small why-src">Resuscitation, 2022. 2,574 arrests in Singapore; the median covers the calls with a recorded time, about 4 in 10.</p>
+      </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const blurIn = (sel, at, d = 0.22) => tl.fromTo(sel, { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: d, ease: "power2.out" }, at);
+      blurIn("#why-a", 0.05);
+      blurIn("#why-b", 4.85);
+      tl.fromTo("#why-dots-lit", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.6, ease: "power2.in" }, 8.6);
+      tl.fromTo("#why-dots-maybe", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "power2.out" }, 9.2);
+      blurIn("#why-b2", 8.6);
+      blurIn("#why-c", 13.35);
+      tl.fromTo("#why-fill", { scaleX: 0 }, { scaleX: 1, duration: 1.2, ease: "power2.in" }, 14.2);
+      tl.fromTo("#why-over", { scaleX: 0 }, { scaleX: 1, duration: 0.9, ease: "power2.out" }, 15.4);
+      blurIn("#why-c2", 19.6);
+      window.__timelines["why"] = tl;
+    })();
+  </script>
+</template>

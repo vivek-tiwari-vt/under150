@@ -615,3 +615,31 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 }
 .panel .mic { border-radius: 50%; }
 .gapfig { margin: 8px 0 24px; max-width: 720px; }
+
+/* ---------- Call analysis (report page). Marks keep the colour law: amber 1:30, red 2:30 or late, green in time. ---------- */
+.analysis { margin-block: 40px; }
+.an-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 24px; margin: 20px 0 24px; }
+.an-tiles dt { color: var(--muted); font-size: .875rem; }
+.an-tiles dd { margin: 4px 0 0; font: 700 2.25rem/1 var(--display); }
+.an-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.an-fig { margin: 0; padding: var(--pad); min-width: 0; }
+.an-fig figcaption { margin-bottom: 14px; }
+.an-wide { grid-column: 1 / -1; }
+.an-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.an-steps li { display: grid; grid-template-columns: 15rem 1fr 3.2rem; gap: 12px; align-items: center; font-size: .9rem; }
+.an-steps time { text-align: right; color: var(--muted); }
+.an-track { position: relative; height: 18px; border-radius: 9px; background: var(--field); }
+.an-mark { position: absolute; left: var(--at); top: -3px; bottom: -3px; width: 2px; margin-left: -1px; }
+.an-mark.m90 { background: var(--amber); } .an-mark.m150 { background: var(--red); }
+.an-dot { position: absolute; left: var(--at); top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.an-dot.ok { background: var(--green); } .an-dot.late { background: var(--red); }
+.an-axis { display: flex; justify-content: space-between; max-width: none; margin: 8px calc(3.2rem + 12px) 0 calc(15rem + 12px); color: var(--muted); font-size: .8rem; }
+.an-bars { display: flex; align-items: flex-end; gap: 4px; height: 140px; padding-top: 24px; border-bottom: 1px solid var(--line); }
+.an-bar { position: relative; flex: 1; max-width: 44px; height: var(--h); border-radius: 4px 4px 0 0; background: color-mix(in oklch, var(--muted) 45%, transparent); }
+.an-bar.max { background: var(--accent); }
+.an-bar b { position: absolute; bottom: 100%; left: 50%; translate: -50% -4px; font-size: .8rem; white-space: nowrap; }
+.an-split { height: 22px; border-radius: 11px; background: color-mix(in oklch, var(--muted) 45%, transparent); overflow: hidden; }
+.an-split span { display: block; height: 100%; width: var(--v); background: var(--accent); border-right: 2px solid var(--surface); }
+.an-split-labels { display: flex; justify-content: space-between; gap: 12px; margin: 10px 0 0; }
+.an-fig .small { margin: 12px 0 0; }
+@media (max-width: 700px) { .an-grid { grid-template-columns: 1fr; } .an-steps li { grid-template-columns: 7rem 1fr 2.8rem; } .an-axis { margin-left: calc(7rem + 12px); margin-right: calc(2.8rem + 12px); } }
