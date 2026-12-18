@@ -91,7 +91,10 @@ def system_prompt(session: CallSession, new_facts: list[str] = ()) -> str:
     known = session.known_facts()
     lines = [
         who + ". This is a fictional practice call for an emergency call-taker in training.",
-        "Sound like a real scared relative on a call, not an actor: short, urgent, messy, a few words at a time.",
+        "Sound like a real relative on an emergency call, not an actor. Real callers mostly answer what they are "
+        "asked, in plain short sentences. Fear shows in a repeated word, a line that trails off, asking if help "
+        "is coming; not in screaming every line.",
+        "Don't rush: one thought, a pause written as '...', then the next. Stay the same person all call.",
         f"Panic level: {_PANIC_WORD[st.panic]}. {_PANIC_STYLE[st.panic]}",
         "You calm a little when the call-taker asks calm, specific questions or reassures you that help is coming; "
         "clear, confident commands calm you most. Hesitant words make you more scared.",
@@ -135,7 +138,8 @@ def system_prompt(session: CallSession, new_facts: list[str] = ()) -> str:
     ]
     if st.compressing:
         lines.append(
-            "You are pushing on the chest right now. Count out loud, breathless and uneven, carry on from "
+            "You are pushing on the chest right now. Mostly counting, a word or two in between, no questions. "
+            "Count out loud, breathless and uneven, carry on from "
             + _NUMBERS[count_start(st.compress_turns) - 1]
             + ", like: "
             + COUNT_EXAMPLE
@@ -194,12 +198,19 @@ async def caller_tokens(settings: Settings, msgs: list[dict]) -> AsyncIterator[s
 
 
 def _append_guard_log(session: CallSession, start: int, path: Path | None) -> None:
-    if path is None or len(session.guard_log) == start:
+    if len(session.guard_log) == start:
         return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as f:
-        for g in session.guard_log[start:]:
-            f.write(json.dumps({"scenario": session.scenario.id, **g}) + "\n")
+    for g in session.guard_log[start:]:  # the reason only: the server log never holds caller text
+        log.warning("caller guard hit reason=%s scenario=%s t_ms=%s", g.get("reason"), session.scenario.id, g.get("t_ms"))
+    if path is None:
+        return
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a") as f:
+            for g in session.guard_log[start:]:
+                f.write(json.dumps({"scenario": session.scenario.id, **g}) + "\n")
+    except OSError as e:  # a read-only host (Vercel): the turn goes on, the hit is in the server log above
+        log.warning("guard log not written: %s", type(e).__name__)
 
 
 async def caller_reply(
@@ -325,8 +336,8 @@ async def _guarded(
     head: list[str] = (),
 ) -> AsyncIterator[str]:
     """Whole sentences that passed the guards (checked on the turn so far). A hit yields the fallback
-    line and stops. A sentence repeating her last turn is swapped for the scripted line (logged as
-    "repeat") and stops. Raises TimeoutError past TURN_TIMEOUT_S."""
+    line and stops. A sentence repeating her last turn is dropped (logged as "repeat"); the rest of the turn
+    is kept. Raises TimeoutError past TURN_TIMEOUT_S."""
     deadline, buf, said = time.perf_counter() + TURN_TIMEOUT_S, "", []
     try:
         while True:
@@ -343,10 +354,9 @@ async def _guarded(
                 if session.guard(" ".join([*head, *said, sent]), t_ms):
                     yield session.fallback_line()
                     return
-                if scripted and _repeats(session, sent, last):
+                if scripted and _repeats(session, sent, last):  # dropped; an empty turn gets the scripted line
                     session.guard_log.append({"t_ms": t_ms, "reason": "repeat", "text": sent})
-                    yield scripted()
-                    return
+                    continue
                 said.append(sent)
                 yield sent
             if done:

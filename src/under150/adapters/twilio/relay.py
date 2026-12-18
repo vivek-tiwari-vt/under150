@@ -136,7 +136,10 @@ async def serve(
         nonlocal task
         if task and not task.done():
             cut.set()
-            await task
+            try:
+                await task
+            except Exception:  # noqa: BLE001 - a failed caller turn must not end the call
+                log.exception("caller turn failed")
         task = None
         cut.clear()
 

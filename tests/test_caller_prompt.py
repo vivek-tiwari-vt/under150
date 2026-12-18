@@ -382,3 +382,27 @@ def test_a_patient_on_the_floor_from_the_start_is_never_pulled_down():
     assert "pulling" not in caller.system_prompt(sess)
     assert "pulling" in caller.system_prompt(_session(load_scenario("s1_gasping_bed")))
     assert "pulling" not in caller.system_prompt(_session(load_scenario("ch2_coughing_then_worse")))
+
+
+async def test_a_repeated_sentence_is_dropped_and_the_rest_of_the_turn_is_kept(s1):
+    """Live call DMSe: counting compressions she said "I'm pushing..." twice in a row; the swap replaced the
+    whole turn with a canned line. Only the repeated sentence goes."""
+    sess = _session(s1, panic=2)
+    a = sess.on_prompt("Count out loud with me.", 1_000)
+    await _run(sess, a, _settings("k"), _tokens("I'm pushing... ", "One, two, three."))
+    a = sess.on_prompt("Keep going.", 8_000)
+    out = await _run(sess, a, _settings("k"), _tokens("I'm pushing... ", "Four, five, six."))
+    assert out[-1] == "Four, five, six." and "I'm pushing..." not in out, out  # out[0] may be a filler noise
+    assert [g["reason"] for g in sess.guard_log] == ["repeat"]
+
+
+async def test_a_guard_log_that_cannot_be_written_never_breaks_the_turn(s1, tmp_path, caplog):
+    """Vercel's file system is read-only: the write raised after the line was spoken and killed the turn's task."""
+    sess = _session(s1, panic=3)
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    a = sess.on_prompt("Hello?", 1_000)
+    with caplog.at_level("WARNING", logger="under150.caller"):
+        out = await _run(sess, a, _settings("k"), _tokens("You should push on his chest."), guard_log=blocker / "guard.log")
+    assert out and sess.guard_log
+    assert "medical_advice" in caplog.text  # the hit still reaches the server log
