@@ -40,6 +40,8 @@ from under150.domain.models import (
     Speaker,
     Utterance,
 )
+from under150.domain.ambience import cue_for
+from under150.domain.emotion import speaks_tags, tag_for, tag_sentences
 from under150.domain.pick import DEFAULT_ROTATION, pick_scenario
 from under150.domain.protocol import card_path, load_card, parse_card
 from under150.domain.safety import BREAK_CHARACTER, NOT_A_PROTOCOL, validate_ring_target
@@ -440,7 +442,24 @@ async def relay(ws: WebSocket) -> None:
             close_call(conn, call_id, ses.ended or "hangup")
 
     capture = relay_frames.capture_to(settings.relay_capture_dir) if settings.relay_capture_dir else None
-    await relay_frames.serve(ws, start, lambda ses, a, t: caller_reply(ses, a, t, settings), finish, capture=capture)
+
+    async def reply(ses: CallSession, a, t: int):
+        """The caller's turn as spoken: on a v3/v4 voice each sentence gets the state's emotion tag, added after
+        the guard and after caller_reply stored the plain line (D38). Fixed system lines are never tagged."""
+        tags = speaks_tags(_caller_voice(ses.scenario, settings)) and not a.system
+        cont = False
+        async with contextlib.aclosing(caller_reply(ses, a, t, settings)) as chunks:
+            async for chunk in chunks:
+                yield tag_sentences(chunk, tag_for(ses.scenario, ses.state), cont) if tags else chunk
+                cont = chunk.rstrip().endswith("...")
+
+    def cue(ses: CallSession, a) -> str | None:
+        """A background clip after the turn just spoken, by absolute URL (Twilio fetches it) (D38)."""
+        turns = sum(u.speaker is Speaker.CALLER for u in ses.transcript)
+        clip = cue_for(ses.scenario, ses.state, turns) if settings.public_base_url else None
+        return f"{settings.public_base_url.rstrip('/')}/audio/{clip}.wav" if clip else None
+
+    await relay_frames.serve(ws, start, reply, finish, capture=capture, cue=cue)
 
 
 def _finish_safety_exit(conn: sqlite3.Connection, call_id: str, session: CallSession) -> None:
@@ -702,7 +721,7 @@ def _heard_prefix(ses: CallSession, heard: str) -> bool:
 
 async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None):
     """One trainee turn: a "turn" frame (events, clock, facts released) at once, then each "say" chunk
-    of the caller's reply (filler first), then "done". If the browser drops the stream (the trainee cut
+    of the caller's reply (a filler first only if the LLM is slow), then "done". If the browser drops the stream (the trainee cut
     in), the reply's own cleanup stores what was generated; heard_text arrives with the next turn."""
     async with call.lock:
         call.cut_in.clear()

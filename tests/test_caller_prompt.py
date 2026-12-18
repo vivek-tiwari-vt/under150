@@ -11,6 +11,7 @@ from under150.config import Settings
 from under150.domain import safety
 from random import Random
 
+from under150.domain import caller_script
 from under150.domain.caller_script import count_line, has_jargon, filler, scripted_line
 from under150.domain.models import Speaker
 from under150.domain.protocol import load_card
@@ -128,6 +129,13 @@ async def _tokens(*parts, delay=0.0):
         yield p
 
 
+@pytest.fixture(autouse=True)
+def slow_llm(monkeypatch):
+    """The LLM here is always slower than FILLER_WAIT_S, so the filler comes first. A fast LLM skips it (D38,
+    test_a_fast_llm_line_has_no_filler_and_a_slow_one_does)."""
+    monkeypatch.setattr(caller, "FILLER_WAIT_S", 0)
+
+
 async def _run(sess, action, settings, tokens=None, guard_log=None):
     return [x async for x in caller.caller_reply(sess, action, 2_000, settings, tokens=tokens, guard_log=guard_log)]
 
@@ -136,7 +144,7 @@ async def test_stream_yields_filler_then_guarded_sentences(s1, tmp_path):
     sess = _session(s1)
     a = sess.on_prompt("What apartment?", 1_000)
     out = await _run(sess, a, _settings("k"), _tokens("It's apart", "ment 3B! Please ", "hurry. Ok"))
-    assert out[1:] == ["It's apartment 3B!", "Please hurry.", "Ok"]
+    assert out[1:] == ["It's apartment 3B!", "Please hurry."]  # a bare "Ok" is an assistant's ack: dropped (D38)
     last = [u for u in sess.transcript if u.speaker is Speaker.CALLER][-1]
     assert last.text == " ".join(out) and sess.guard_log == []
 
@@ -170,7 +178,8 @@ async def test_no_key_speaks_scripted_line_from_released_facts(s1):
     sess = _session(s1)
     a = sess.on_prompt("Is he breathing normally?", 1_000)
     out = await _run(sess, a, _settings(""))
-    assert len(out) == 2 and "He's making this snoring, gasping sound." in out[1]
+    # scripted: one chunk, no wait to fill, so a noise leads it only now and then (D38)
+    assert len(out) == 1 and "He's making this snoring, gasping sound." in out[0]
     assert sess.guard_log == []
 
 
@@ -299,3 +308,77 @@ async def test_saying_a_known_fact_again_is_not_a_repeat_swap(s1):
     a = sess.on_prompt("What apartment was that again?", 8_000)
     out = await _run(sess, a, _settings("k"), _tokens(fact + "."))
     assert out[-1] == fact + "." and not sess.guard_log
+
+
+ASSISTANT_TALK = re.compile(r"\b(got it|what next|i'?m listening|go ahead|understood|how can i help)\b", re.I)
+
+
+async def test_a_fast_llm_line_has_no_filler_and_a_slow_one_does(s1, monkeypatch):
+    """D38: the first real call opened every turn on "Okay." The filler only covers a slow LLM."""
+
+    async def slow(*parts, wait):
+        await asyncio.sleep(wait)
+        for p in parts:
+            yield p
+
+    monkeypatch.setattr(caller, "FILLER_WAIT_S", 0.05)
+    sess = _session(s1)
+    fast = await _run(sess, sess.on_prompt("What apartment?", 1_000), _settings("k"), slow("Apartment 3B.", wait=0))
+    assert fast == ["Apartment 3B."]
+    sess = _session(s1)
+    late = await _run(sess, sess.on_prompt("What apartment?", 1_000), _settings("k"), slow("Apartment 3B.", wait=0.2))
+    assert len(late) == 2 and late[0] in {f for v in caller_script._FILLER.values() for f in v}
+    assert late[1] == "Apartment 3B." and sess.transcript[-1].text == " ".join(late)
+
+
+async def test_an_llm_ack_sentence_is_never_spoken(s1, monkeypatch):
+    monkeypatch.setattr(caller, "FILLER_WAIT_S", 0.5)
+    sess = _session(s1)
+    out = await _run(sess, sess.on_prompt("What apartment?", 1_000), _settings("k"), _tokens("Got it. Apartment 3B."))
+    assert out == ["Apartment 3B."]
+
+
+def test_no_scripted_or_filler_line_sounds_like_an_assistant():
+    from under150.domain.caller_script import (
+        _ACTING,
+        _DOING,
+        _FILLER,
+        _FOLLOWING,
+        _HOLDING,
+        _NOTHING_NEW,
+        _PACK_NOTHING_NEW,
+    )
+
+    pools = [*_ACTING.values(), *_DOING.values(), *_FILLER.values(), *_FOLLOWING.values(), *_HOLDING.values()]
+    pools += [*_NOTHING_NEW.values(), *_PACK_NOTHING_NEW.values()]
+    assert not [x for p in pools for x in p if ASSISTANT_TALK.search(x)]
+    assert not [x for p in _FILLER.values() for x in p if ACK.match(x)]
+
+
+@pytest.mark.parametrize("sid", ALL)
+def test_lines_naming_the_patient_or_what_she_does_pass_every_guard(sid):
+    """The new D38 lines ("Dad? Dad!", "I'm pulling him down...") go through the same guards as the rest."""
+    s = load_scenario(sid)
+    relation = s.patient.relation if s.patient else ""
+    doing = [("instructed_floor",), ("instructed_hands",), ("instructed_floor", "instructed_hands")]
+    for seed in SEEDS:
+        for panic in range(4):
+            for d in doing:
+                for commanded, instructed in ((False, False), (True, False), (True, True)):
+                    line = scripted_line(
+                        [], panic, False, Random(seed), False, commanded, s.call_type.value, instructed,
+                        patient=relation, doing=d,
+                    )  # fmt: skip
+                    assert "{" not in line and safety.caller_line_violation(line) is None, (sid, line)
+                    assert safety.leaks_hidden_fact(line, [f.text for f in s.facts]) is None, (sid, line)
+                    assert not has_jargon(line, ""), (sid, line)
+
+
+def test_a_patient_on_the_floor_from_the_start_is_never_pulled_down():
+    """s2 (the dialed scenario): the wife is on the floor; "I'm pulling her down" would be wrong."""
+    s = load_scenario("s2_speakerphone")
+    sess = _session(s)
+    assert caller._doing(sess, ("instructed_floor", "instructed_hands")) == ("instructed_hands",)
+    assert "pulling" not in caller.system_prompt(sess)
+    assert "pulling" in caller.system_prompt(_session(load_scenario("s1_gasping_bed")))
+    assert "pulling" not in caller.system_prompt(_session(load_scenario("ch2_coughing_then_worse")))

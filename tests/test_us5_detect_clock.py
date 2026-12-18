@@ -119,3 +119,23 @@ def test_recognition_names_the_arrest_d37():
     assert E.INSTRUCTED_PUSH in got("Mash down hard and fast.")
     assert E.INSTRUCTED_FLOOR in got("You put him in the floor, flat in the back.")
     assert E.INSTRUCTED_HANDS in got("You put hands on the middle of chest, one on other.")
+
+
+def test_a_stated_breathing_condition_that_commits_now_is_recognition_d38():
+    """D38, first real call: the "if" restates the breathing check; "start CPR right now" commits (card L6)."""
+    from under150.domain.detector import detect
+    from under150.domain.models import EventType as E
+
+    def got(text):
+        return {e.type for e in detect(text, 0, "", "cardiac_arrest")}
+
+    assert E.RECOGNIZED_ARREST in got(
+        "Listen to me. If she's not breathing this is a cardiac arrest, and we are going to start CPR right now."
+    )
+    assert E.RECOGNIZED_ARREST not in got("If she stops breathing, start CPR right now.")  # a standing order
+    assert E.RECOGNIZED_ARREST not in got("If he's not breathing normally, that's cardiac arrest.")  # no commitment
+    assert E.RECOGNIZED_ARREST not in got("do not push yet, if she is not breathing normally we start cpr now")
+    # the "now" must commit after the condition, in the same sentence, with the arrest named
+    assert E.RECOGNIZED_ARREST not in got("If she's not breathing we start CPR. Is she breathing right now?")
+    assert E.RECOGNIZED_ARREST not in got("If he's not breathing he needs CPR. Tell me now, is he breathing?")
+    assert E.RECOGNIZED_ARREST not in got("If he's not breathing now, that's cardiac arrest.")

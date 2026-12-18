@@ -46,9 +46,16 @@ not the time he was last known normal.
 
 - `id` matches the file name. `call_type` picks the card and the checklist: `cardiac_arrest`, `choking`,
   `stroke`, `overdose`, `domestic_violence` or `structure_fire`.
+- `"ambience"` (optional, phone only): background clips after the caller's line, e.g.
+  `[{"clip": "smoke_alarm", "on": "turn", "at": 1, "every": 3}]`; `on` is `turn` (caller turns) or
+  `compressions` (compressing turns). Clips: `smoke_alarm`, `siren_far`, `siren_near`, `car_road` in `web/audio/`,
+  made by `scripts/make_ambience.py`. They play between lines, never under the voice (D38).
+- `"whisper": true` on the caller (dv1) makes a v3/v4 phone voice whisper every line (D38). Other emotion
+  tags come from state: panic, compressing, a bystander. You never write tags in a scenario.
 - `start_panic` runs from 0 (calm) to 3 (terrified). Questions and commands calm the caller; two turns in a
   row with neither raise panic again (DECISIONS D28). Add `"calm_needs": 2` for a caller who calms half as fast.
-- `voice_env` picks the phone voice: `CALLER_VOICE_ID` or `CALLER_VOICE_ID_2`, whose values in `.env` are
+- `voice_env` picks the phone voice by the caller's gender: `CALLER_VOICE_ID` for a woman, `CALLER_VOICE_ID_2`
+  for a man (D38; add the caller's name to `GENDER` in `tests/test_phone_scenarios.py`). Their values in `.env` are
   voice ids for your `TTS_PROVIDER`. Only those two names are allowed: a free name could point at a secret.
 
 ```json

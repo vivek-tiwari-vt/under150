@@ -240,6 +240,26 @@ HEDGE = re.compile(
 )
 # "let me get him on the floor first", "we will get him on the floor after the address": a plan, not an order (D34)
 PLAN = re.compile(r"(let me|we('ll| will| are going to|'re going to)|i('ll| will))\b(?!.*\b(have|need|want) you\b)")
+# "if she's not breathing this is cardiac arrest" (D38): the condition is the breathing check already made, said as
+# "since"; what follows commits now. A change to come ("if she stops breathing") stays a standing order.
+STATED_IF = re.compile(r"if (he|she|they)(('s|s| is| are|'re) not|( is|'s|s)n'?t| are ?n'?t) breathing\b")
+
+
+def _stated(clause: str, text: str) -> bool:
+    """The condition is the breathing check, and the same sentence, after it, names the arrest and says "now"
+    (never "yet"). "If he's not breathing now, that's arrest" keeps its "now" inside the condition: no credit."""
+    if not STATED_IF.match(clause):
+        return False
+    for sent in re.split(r"(?<=[.!?])\s+", text.lower()):
+        m = STATED_IF.search(sent)
+        if not m or re.search(r"\byet\b", sent):
+            continue
+        rest = re.sub(r"^\s*(right )?now\b", "", sent[m.end() :])
+        if re.search(r"\bcardiac arrest\b|\barrest\b|\bheart (has )?stopped\b", rest) and re.search(r"\bnow\b", rest):
+            return True
+    return False
+
+
 NEG_START = re.compile(r"^(don'?t|do not|never|not yet)\b")
 # "if he stops breathing we start CPR", "we'll get her on the floor in a minute": not done now, so no credit
 NOT_NOW = re.compile(
@@ -359,7 +379,7 @@ def _clauses(text: str) -> list[tuple[str, bool, bool]]:
             p = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9' ]", " ", part.lower())).strip()
             if p:
                 out.append((p, q, cond))
-                cond = cond or bool(re.match(r"(if|unless|in case)\b", p))
+                cond = cond or bool(re.match(r"(if|unless|in case)\b", p) and not _stated(p, text))
     return out
 
 
@@ -402,7 +422,7 @@ def _match(text: str, caller: str = "") -> dict[E, str]:
         asks = q_like or bool(COMMAND_START.match(body))
         status, neg = bool(STATUS.match(body)), bool(NEG_START.match(body))
         about = bool(ASK_ABOUT.match(body))  # "should I have him smile?" asks the caller nothing
-        not_now = cond or bool(NOT_NOW.search(body)) or about
+        not_now = cond or (bool(NOT_NOW.search(body)) and not _stated(body, text)) or about
         held_here = c in held
         hit = lambda k: R[k].search(c)  # noqa: E731
         if hit("addr") and not echo and not not_now and not re.search(r"\b(after|before) the address\b", c):

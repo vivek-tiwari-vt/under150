@@ -67,8 +67,11 @@ def text_token(token: str, last: bool, interruptible: bool = True, lang: str | N
     return json.dumps(msg)
 
 
-def play(source: str, interruptible: bool = True) -> str:
-    return json.dumps({"type": "play", "source": source, "loop": 1, "interruptible": interruptible})
+def play(source: str, interruptible: bool = True, preemptible: bool = True) -> str:
+    """preemptible: the next text or play frame stops it, so a clip never holds up the caller's next line."""
+    return json.dumps(
+        {"type": "play", "source": source, "loop": 1, "preemptible": preemptible, "interruptible": interruptible}
+    )
 
 
 def end(reason: str, **data: str) -> str:
@@ -114,14 +117,17 @@ async def serve(
     finish: Callable[[object], Awaitable[None] | None],
     clock: Callable[[], float] | None = None,
     capture: Callable[[object, str], None] | None = None,
+    cue: Callable[[object, object], str | None] | None = None,
 ) -> None:
     """One ConversationRelay session on an accepted socket.
-    start(setup) -> CallSession; reply(session, action, t_ms) -> filler then guarded sentences;
+    start(setup) -> CallSession; reply(session, action, t_ms) -> guarded sentences (a filler if the LLM is slow);
     finish(session) stores and scores the call. It runs before an `end` frame goes out (Twilio then
     posts the <Connect action> URL, which reads the stored call) and again when the socket closes.
-    The clock starts at `setup` (DECISIONS D4)."""
+    The clock starts at `setup` (DECISIONS D4). cue(session, action) -> a clip URL played after a caller turn
+    that was spoken in full; never after an end or a system line (D38)."""
     clock = clock or asyncio.get_running_loop().time
     t0, ses, task, cut = None, None, None, asyncio.Event()
+    clip_sent = False  # a clip followed the last caller line
 
     def now() -> int:
         return int((clock() - t0) * 1000) if t0 is not None else 0
@@ -135,13 +141,17 @@ async def serve(
         cut.clear()
 
     async def speak(action, t_ms: int) -> None:
-        # each piece goes out the moment it exists (the filler at once); an empty last=true closes the turn.
+        nonlocal clip_sent
+        # each piece goes out the moment it exists (a filler noise if the LLM is slow); an empty last=true closes the turn.
         # shortcut: the empty closing token is the pattern of Twilio's sample apps, unverified until a live call
         async with contextlib.aclosing(reply(ses, action, t_ms)) as chunks:
             async for chunk in until(chunks, cut):
                 await ws.send_text(text_token(chunk + " ", last=False))
         if not cut.is_set():
             await ws.send_text(text_token("", last=True))
+            if cue and not action.system and (url := cue(ses, action)):
+                await ws.send_text(play(url))
+                clip_sent = True
 
     async def end_call(reason: str, say: str | None = None) -> None:
         await stop_reply()
@@ -178,6 +188,7 @@ async def serve(
                 if not frame.last:
                     continue  # partial transcript (partialPrompts): wait for the turn
                 await stop_reply()
+                clip_sent = False
                 t = now()
                 a = ses.on_prompt(frame.voicePrompt, t)
                 if a.kind == "end":  # break character or max duration
@@ -186,7 +197,9 @@ async def serve(
                     task = asyncio.create_task(speak(a, t))
             elif isinstance(frame, Interrupt):
                 await stop_reply()
-                ses.on_interrupt(frame.utteranceUntilInterrupt, now())
+                # unverified: what Twilio reports when the cut was a clip. Empty after a clip: the line was spoken
+                if not (clip_sent and not frame.utteranceUntilInterrupt.strip()):
+                    ses.on_interrupt(frame.utteranceUntilInterrupt, now())
             elif isinstance(frame, Dtmf):
                 await stop_reply()
                 if a := ses.on_dtmf(frame.digit, now()):

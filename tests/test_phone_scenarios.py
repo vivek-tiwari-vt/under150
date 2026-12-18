@@ -105,3 +105,22 @@ async def test_the_library_phone_flag_and_the_twiml_check_agree(env):
         ran = _sid(await _voice(f"?kind=ring_me&scenario={card['id']}")) == card["id"]
         assert ran is card["phone"], card["id"]
     assert {x["id"] for x in cards if not x["phone"]} == {"s4_hard_to_calm", "s5_dropped_call", "s6_bystander"}
+
+
+# Every phone caller's gender, by name. CALLER_VOICE_ID is the female voice, CALLER_VOICE_ID_2 the male one (D38).
+GENDER = {
+    "Priya": "f", "Dev": "m", "Renee": "f", "Tom": "m", "Mei": "f", "Luis": "m", "Jordan": "f", "Kayla": "f",
+    "Teresa": "f", "Marcus": "m", "Ana": "f", "Dolores": "f", "Andre": "m", "Ray": "m", "Gloria": "f", "Sam": "m",
+}  # fmt: skip
+
+
+def test_each_caller_speaks_in_the_voice_of_their_gender():
+    """The first real call had a son on the female slot. A new scenario's caller must be added here."""
+    from under150.domain.scenario import SCENARIOS, load_scenario
+
+    slot = {"f": "CALLER_VOICE_ID", "m": "CALLER_VOICE_ID_2"}
+    for f in sorted(SCENARIOS.glob("*.json")):
+        s = load_scenario(f.stem)
+        people = [s.caller, *([s.curveball.bystander] if s.curveball and s.curveball.bystander else [])]
+        for p in people:
+            assert p.voice_env == slot[GENDER[p.name]], (s.id, p.name, p.voice_env)

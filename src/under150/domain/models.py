@@ -230,6 +230,7 @@ class Caller(BaseModel):
     # Which configured voice speaks this caller on the phone. A closed set: a free name could point at a secret.
     voice_env: Literal["CALLER_VOICE_ID", "CALLER_VOICE_ID_2"]
     start_panic: int = Field(ge=0, le=3)
+    whisper: bool = False  # hiding from someone: a v3/v4 voice whispers every line (D38)
 
 
 class Curveball(BaseModel):
@@ -247,6 +248,16 @@ class Curveball(BaseModel):
     bystander_knows: list[str] = Field(default_factory=list)
 
 
+class Cue(BaseModel):
+    """A background clip played between the caller's lines on the phone (D38). Fires on the `at`-th caller turn
+    (on="turn") or compressing turn (on="compressions"), then every `every` after (0: once)."""
+
+    clip: Literal["smoke_alarm", "siren_far", "siren_near", "car_road"]
+    on: Literal["turn", "compressions"]
+    at: int = Field(ge=1)
+    every: int = Field(default=0, ge=0)
+
+
 class Scenario(BaseModel):
     id: str
     title: str
@@ -260,6 +271,7 @@ class Scenario(BaseModel):
     synthetic: bool
     content_note: str
     curveball: Curveball | None = None  # simulator only: the phone line has one voice and no real drop
+    ambience: list[Cue] = Field(default_factory=list)  # phone only, first match in list order wins
     # Calming turns needed for each step down in panic: a command counts 2 points, a calm specific question
     # or reassurance 1, and a step needs 2 * calm_needs points in a row (fire and overdose callers: 2).
     calm_needs: int = Field(default=1, ge=1, le=3)

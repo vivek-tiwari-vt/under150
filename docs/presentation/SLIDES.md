@@ -112,10 +112,10 @@ _16 synthetic practice calls (ls data/scenarios/*.json | wc -l). Every caller an
 | Command | What it printed on Dec 15, 2026 (UTC) |
 |---|---|
 | uv run pytest -q | All pass. CI runs it on every push and pull request (.github/workflows/ci.yml) |
-| uv run python scripts/run_evals.py --engine src | PASS, fitted (rules tuned on these): 189 calls, 1244 turns, recall 0.996, precision 0.992, false credits 0, max timer error 0.0 s |
+| uv run python scripts/run_evals.py --engine src | PASS, fitted (rules tuned on these): 193 calls, 1249 turns, recall 0.996, precision 0.992, false credits 0, max timer error 0.0 s |
 | uv run python scripts/run_evals.py --engine src --cases evals/blind_packs_L.jsonl | FAIL, blind (run once, nothing tuned on it): 20 cardiac calls, 236 turns, recall 0.966, precision 0.962, false credits 2, interval mismatches 1, max timer error 0.0 s |
 | uv run python scripts/harness/run_harness.py | PASS, fitted: 30 scripted calls, 318 turns, recall 1.0, precision 0.977, false credits 0 |
-| uv run python scripts/rescore_evals.py | 224 of 224 scripted calls re-score identically |
+| uv run python scripts/rescore_evals.py | 228 of 228 scripted calls re-score identically |
 
 _Quote the blind row: one run on 20 calls nobody tuned on (D37). Recall and timer meet the bar; it fails on two false floor credits, an approval and a deferred order, and one missed floor order. Typed scripts, not phone calls._
 

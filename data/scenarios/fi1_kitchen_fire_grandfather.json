@@ -57,6 +57,7 @@
     "instructed_close_doors",
     "instructed_stay_out"
   ],
+  "ambience": [{"clip": "smoke_alarm", "on": "turn", "at": 1, "every": 3}],
   "synthetic": true,
   "content_note": "Fictional people and address. No real patient data.",
   "calm_needs": 2

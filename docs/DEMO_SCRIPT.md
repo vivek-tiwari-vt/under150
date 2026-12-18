@@ -29,7 +29,7 @@ Cuts if long: drop Moment 3 to its drill clock; drop 0:10 to 0:22 to one caption
 |---|---|---|
 | 2:10 | `uv run python scripts/run_evals.py --engine src` | **PASS**: 93 calls, 439 trainee turns, recall 0.998, precision 0.989, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s |
 | 2:13 | `uv run python scripts/harness/run_harness.py` (writes `docs/HARNESS.md`) | **PASS**, fitted (first blind run FAILED, D18): 30 scripted calls, 318 turns through the simulator engine, recall 1.0, precision 0.977, false credits 0, pack false credits 0, interval mismatches 0, max timer error 0.0 s; cardiac recognition in 1:30 on 5 of 12 (good 4 of 4, slow 1 of 4, missed 0 of 4); median engine turn 0.5 ms |
-| 2:16 | `uv run python scripts/rescore_evals.py` | 224 of 224 scripted calls re-score identically (events, rule ids, clock) |
+| 2:16 | `uv run python scripts/rescore_evals.py` | 228 of 228 scripted calls re-score identically (events, rule ids, clock) |
 | 1:25 | `uv run pytest -q tests/test_harness.py` | 0:38 and 1:04 for `s1-good` through the simulator engine |
 
 Say out loud, or caption, what the harness numbers are: typed scripts through the simulator engine, not real phone calls. Do not call them "real calls" until the phone part of #19 has run.

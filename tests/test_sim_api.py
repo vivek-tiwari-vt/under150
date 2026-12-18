@@ -18,6 +18,7 @@ def isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "sim.db"))
     monkeypatch.setenv("LLM_API_KEY", "")
     monkeypatch.chdir(tmp_path)  # guard.log lands in tmp/
+    monkeypatch.setattr("under150.adapters.llm.caller.FILLER_WAIT_S", 0)  # a slow LLM: filler first (D38)
     sim.SESSIONS.clear()
 
 
@@ -85,7 +86,7 @@ async def test_stream_sends_turn_then_filler_then_done():
     frames = [json.loads(x) for x in r.text.splitlines()]
     assert [f["type"] for f in frames][0] == "turn" and frames[-1]["type"] == "done"
     says = [f["text"] for f in frames if f["type"] == "say"]
-    assert len(says) >= 2 and frames[-1]["caller"] == " ".join(says)  # filler first, then the line
+    assert says and frames[-1]["caller"] == " ".join(says)  # no key: the scripted line, nothing to wait for
 
 
 async def test_break_character_ends_with_fixed_copy_and_no_report():

@@ -5,7 +5,7 @@
   "caller": {
     "name": "Kayla",
     "relation": "sister",
-    "voice_env": "CALLER_VOICE_ID_2",
+    "voice_env": "CALLER_VOICE_ID",
     "start_panic": 2
   },
   "patient": {
@@ -83,6 +83,7 @@
     "asked_breathing_normally",
     "recognized_arrest"
   ],
+  "ambience": [{"clip": "car_road", "on": "turn", "at": 2, "every": 4}],
   "synthetic": true,
   "content_note": "Fictional people and address. No real patient data.",
   "calm_needs": 2
