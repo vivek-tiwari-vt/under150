@@ -6,7 +6,7 @@
   const FULL = 180, END = 150, SWEEP_MS = 6000;
   const set = (s) => {
     fill.style.setProperty("--k", s / FULL); dot.style.setProperty("--k", s / FULL);
-    out.textContent = U150.fmt(s * 1000);
+    FX.odo(out, U150.fmt(s * 1000));
     out.classList.toggle("past90", s >= 90 && s < 150);
     out.classList.toggle("past150", s >= 150);
   };

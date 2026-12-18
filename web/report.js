@@ -17,7 +17,7 @@ const Report = (() => {
   const whole = (ms) => Math.floor(ms / 1000) * 1000;   // the second the clock showed, as the spoken debrief counts it
   const span = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? `${s} second${s === 1 ? "" : "s"}` : fmt(ms); };
   function time(el, ms, target, what, never) {
-    el.querySelector(".v").textContent = fmt(ms);
+    FX.odo(el.querySelector(".v"), fmt(ms));
     el.classList.toggle("met", ms != null && ms < target);
     el.classList.toggle("over", !(ms != null && ms < target));
     const k = Math.min(ms ?? 0, 180000) / 180000;
