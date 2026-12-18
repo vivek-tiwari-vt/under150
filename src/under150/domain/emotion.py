@@ -25,7 +25,7 @@ TAGS = frozenset(
 )
 TIRED_AFTER = 3  # compressing turns before she sounds tired (as in the caller prompt)
 _BRACKET = re.compile(r"\[[^\]]*\]?")
-_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+_SENTENCE = re.compile(r"(?<=[!?])\s+|(?<=[^.]\.)\s+")  # "..." is a pause inside a sentence, not an end
 _V3_V4 = re.compile(r"-v[34](_turbo)?(-|$)")
 
 
@@ -51,9 +51,11 @@ def tag_for(scenario: Scenario, state: CallerState) -> str | None:
     return {3: "[panicked, crying]", 2: "[panicked, shaky]", 1: "[shaky]"}.get(state.panic)
 
 
-def tag_sentences(text: str, tag: str | None) -> str:
-    """The tag before every sentence of a spoken chunk."""
+def tag_sentences(text: str, tag: str | None, cont: bool = False) -> str:
+    """The tag before every sentence of a spoken chunk. `cont`: the chunk goes on a sentence the last chunk
+    left open on "...", so its first part gets no tag."""
     if not tag:
         return text
     assert tag in TAGS, tag
-    return " ".join(f"{tag} {s}" for s in _SENTENCE.split(text.strip()) if s)
+    parts = [s for s in _SENTENCE.split(text.strip()) if s]
+    return " ".join(s if cont and i == 0 else f"{tag} {s}" for i, s in enumerate(parts))

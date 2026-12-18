@@ -126,3 +126,17 @@ def test_heard_text_without_a_tag_is_kept_exactly():
     ses.accept_caller_line("Dad? Dad! Oh God.", 1000)
     ses.on_interrupt("Dad? ", 2000)
     assert ses.transcript[-1].heard_text == "Dad? "
+
+
+def test_a_pause_is_not_a_sentence_end_for_tags():
+    from under150.domain.caller_script import count_line
+    from random import Random
+
+    assert (
+        tag_sentences("I'm pulling him down... he's so heavy...", "[shaky]")
+        == "[shaky] I'm pulling him down... he's so heavy..."
+    )
+    line = count_line(Random(1), False)
+    assert tag_sentences(line, "[out of breath]").count("[out of breath]") == 1
+    assert tag_sentences("he's so heavy... Dad!", "[shaky]", cont=True) == "he's so heavy... Dad!"
+    assert tag_sentences("heavy. Dad!", "[shaky]", cont=True) == "heavy. [shaky] Dad!"

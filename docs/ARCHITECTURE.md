@@ -37,7 +37,7 @@ flowchart LR
 | Outbound voice | `src/under150/adapters/twilio/voice.py` | no | `TwilioVoice`: Ring me calls and the recording stream |
 | Browser call token | `src/under150/adapters/twilio/access_token.py` | yes | `voice_token`: a Voice access token built with the standard library (D20) |
 | SMS | `src/under150/adapters/twilio/messaging.py` | no | Scorecard text; off unless `SMS_ENABLED=true` (A2P registration, D7) |
-| LLM caller | `src/under150/adapters/llm/caller.py` | no | `caller_reply`: filler, then guarded sentences, or the scripted line. Writes the caller's words inside released facts only |
+| LLM caller | `src/under150/adapters/llm/caller.py` | no | `caller_reply`: guarded sentences (a filler noise first only when the LLM is slow, D38), or the scripted line. Writes the caller's words inside released facts only |
 | Models | `src/under150/domain/models.py` | yes | Validators enforce Law 1 and synthetic-only |
 | Clock | `src/under150/domain/clock.py` | yes | AHA intervals from events |
 | Safety | `src/under150/domain/safety.py` | yes | Fixed copy, break-character detection, caller-line guards, ring target check |
@@ -173,7 +173,7 @@ sequenceDiagram
 | Failure | What the trainee hears or sees | Code path |
 |---|---|---|
 | Bad or missing signature | Call fails / socket closed | 403; logged without body |
-| LLM slow to its first token | The filler line goes out first on every turn and covers the gap ("Okay, okay.") | filler then stream (D3) |
+| LLM slow to its first token | A short filler noise ("Oh God...", "Um...") goes out when no sentence is ready after 0.8 s | filler only when slow (D3, D38) |
 | LLM down or no answer in 6 s | A scripted in-character line for that turn; the next turn tries the LLM again | `scripted_line` |
 | LLM line gives advice or leaks a fact | Fixed fallback line in place of that sentence, caught before it is spoken; guard hit logged | `_guarded`, `accept_caller_line` (D31) |
 | Trainee says it is a real emergency | Break-character line; session ends | `needs_break_character` |

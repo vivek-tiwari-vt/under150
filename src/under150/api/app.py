@@ -447,9 +447,11 @@ async def relay(ws: WebSocket) -> None:
         """The caller's turn as spoken: on a v3/v4 voice each sentence gets the state's emotion tag, added after
         the guard and after caller_reply stored the plain line (D38). Fixed system lines are never tagged."""
         tags = speaks_tags(_caller_voice(ses.scenario, settings)) and not a.system
+        cont = False
         async with contextlib.aclosing(caller_reply(ses, a, t, settings)) as chunks:
             async for chunk in chunks:
-                yield tag_sentences(chunk, tag_for(ses.scenario, ses.state)) if tags else chunk
+                yield tag_sentences(chunk, tag_for(ses.scenario, ses.state), cont) if tags else chunk
+                cont = chunk.rstrip().endswith("...")
 
     def cue(ses: CallSession, a) -> str | None:
         """A background clip after the turn just spoken, by absolute URL (Twilio fetches it) (D38)."""
@@ -719,7 +721,7 @@ def _heard_prefix(ses: CallSession, heard: str) -> bool:
 
 async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None):
     """One trainee turn: a "turn" frame (events, clock, facts released) at once, then each "say" chunk
-    of the caller's reply (filler first), then "done". If the browser drops the stream (the trainee cut
+    of the caller's reply (a filler first only if the LLM is slow), then "done". If the browser drops the stream (the trainee cut
     in), the reply's own cleanup stores what was generated; heard_text arrives with the next turn."""
     async with call.lock:
         call.cut_in.clear()

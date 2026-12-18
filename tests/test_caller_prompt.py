@@ -372,3 +372,13 @@ def test_lines_naming_the_patient_or_what_she_does_pass_every_guard(sid):
                     assert "{" not in line and safety.caller_line_violation(line) is None, (sid, line)
                     assert safety.leaks_hidden_fact(line, [f.text for f in s.facts]) is None, (sid, line)
                     assert not has_jargon(line, ""), (sid, line)
+
+
+def test_a_patient_on_the_floor_from_the_start_is_never_pulled_down():
+    """s2 (the dialed scenario): the wife is on the floor; "I'm pulling her down" would be wrong."""
+    s = load_scenario("s2_speakerphone")
+    sess = _session(s)
+    assert caller._doing(sess, ("instructed_floor", "instructed_hands")) == ("instructed_hands",)
+    assert "pulling" not in caller.system_prompt(sess)
+    assert "pulling" in caller.system_prompt(_session(load_scenario("s1_gasping_bed")))
+    assert "pulling" not in caller.system_prompt(_session(load_scenario("ch2_coughing_then_worse")))

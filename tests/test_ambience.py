@@ -94,3 +94,41 @@ async def test_the_simulator_never_gets_a_clip_frame(monkeypatch, tmp_path):
             json={"session_id": sid["session_id"], "text": "What's the address?", "t_ms": 3000},
         )
     assert "audio/" not in r.text
+
+
+def _interrupt(text):
+    return json.dumps({"type": "interrupt", "utteranceUntilInterrupt": text, "durationUntilInterruptMs": 900})
+
+
+def _heard(env, utterance):  # noqa: F811
+    from under150.store import repo
+
+    with TestClient(appmod.app) as c, connect(c) as ws:
+        ws.send_text(setup(scenario_id="fi1_kitchen_fire_grandfather"))
+        ws.send_text(prompt("911, what is the address of your emergency?"))
+        until_last(ws)
+        assert json.loads(ws.receive_text())["type"] == "play"
+        ws.send_text(_interrupt(utterance))  # the socket then closes: the call is stored
+    call = repo.call_by_sid(env, "CA00000000000000000000000000000001")
+    return next(u for u in repo.load_utterances(env, call["id"]) if u.speaker.value == "caller")
+
+
+def test_an_empty_interrupt_after_a_clip_leaves_the_line_heard_in_full(env):  # noqa: F811
+    """Unverified on a live call: what Twilio reports when the trainee cuts a clip, not the line."""
+    u = _heard(env, "")
+    assert u.heard_text is None and u.text
+
+
+def test_a_real_prefix_after_a_clip_still_marks_what_was_heard(env):  # noqa: F811
+    u = _heard(env, "Oh")
+    assert u.heard_text == "Oh"
+
+
+def test_an_empty_heard_line_never_goes_to_the_llm_as_an_empty_message():
+    from tests.test_emotion_tags import _session
+    from under150.adapters.llm import caller
+
+    ses = _session("s1_gasping_bed")
+    ses.accept_caller_line("He's not waking up.", 1000)
+    ses.on_interrupt("", 1200)
+    assert all(m["content"] for m in caller.messages(ses))

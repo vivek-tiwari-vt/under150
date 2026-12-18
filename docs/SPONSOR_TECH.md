@@ -77,7 +77,7 @@ return Response(xml, media_type="text/xml")
 ### The relay socket (built Dec 14, #7)
 `/ws/relay` in `api/app.py` validates `X-Twilio-Signature` over `PUBLIC_WS_URL` (bare URL, no params), then hands the socket to `adapters/twilio/relay.serve`:
 - `setup` starts the clock (D4) and loads the call row `/twiml/voice` stored for that `callSid` (its scenario wins over the `<Parameter>`); with no row it stores one.
-- `prompt` with `last=true` only (partials ignored): break-character check, detector, state machine, then the caller turn: the filler at once, then each guarded sentence (`adapters/llm/caller.caller_reply`), each as `text` with `last=false`, closed by an empty `text` with `last=true`.
+- `prompt` with `last=true` only (partials ignored): break-character check, detector, state machine, then the caller turn: each guarded sentence (a filler noise first only when the LLM has nothing after 0.8 s, D38) (`adapters/llm/caller.caller_reply`), each as `text` with `last=false`, closed by an empty `text` with `last=true`.
 - `interrupt` stops the reply in flight and stores `utteranceUntilInterrupt` as `heard_text`. `dtmf` `*` ends with `handoffData` reason `trainee_ended`.
 - Before any `end` frame and again when the socket closes, the call is stored and scored, so the `<Connect action>` POST reads a complete call. A failed or silent call is not scored (`NOT_SCORED`) and is left out of trainee memory.
 - Bad JSON or unknown frames are logged and dropped. `RELAY_CAPTURE_DIR` saves one redacted frame per type for `tests/fixtures/live_samples/`.

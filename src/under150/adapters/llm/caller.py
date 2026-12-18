@@ -55,6 +55,25 @@ _ASSISTANT = re.compile(
 )
 
 
+def _doing(session: CallSession, doing: tuple[str, ...]) -> tuple[str, ...]:
+    """A patient already on the floor is not pulled down (s2: the wife is on the floor from the start)."""
+    p = session.scenario.patient
+    return tuple(d for d in doing if not (d == "instructed_floor" and p and p.position == "floor"))
+
+
+def _doing_example(s) -> str:
+    """A spoken example that fits the call: pulling only a cardiac patient not yet on the floor."""
+    if s.call_type.value != "cardiac_arrest" or not s.patient:
+        return "\"I'm trying... I'm trying...\""
+    pron = PATIENT.get(s.patient.relation, ("", ""))[1]
+    o, is_, his = {"him": ("him", "he's", "his"), "her": ("her", "she's", "her")}.get(
+        pron, ("them", "they're", "their")
+    )
+    if s.patient.position != "floor":
+        return f'"I\'m pulling {o}... {is_} heavy..."'
+    return f'"my hands are on {his} chest... like this?"'
+
+
 def system_prompt(session: CallSession, new_facts: list[str] = ()) -> str:
     """Character, panic and the released facts only. Hidden truth never enters the prompt.
     `new_facts` (released this turn) must be said now: the state machine already counted them as given."""
@@ -106,7 +125,8 @@ def system_prompt(session: CallSession, new_facts: list[str] = ()) -> str:
             else []
         ),
         "Given a task, say what you are doing while you do it, in pieces, like "
-        "\"I'm pulling him... he's heavy...\" Never say it worked.",
+        + _doing_example(s)
+        + " Never say it worked.",
         'You are not an assistant. Never say "Got it", "Understood", "What next?", "I\'m listening" or '
         '"Go ahead". Don\'t open a line on "Okay" or "Alright".',
         "One or two short spoken sentences, often broken off. Only the words you say: no [brackets], no stage "
@@ -130,7 +150,8 @@ def messages(session: CallSession, new_facts: list[str] = ()) -> list[dict]:
         if u.speaker is Speaker.TRAINEE:
             out.append({"role": "user", "content": "The call-taker said: " + json.dumps(u.text)})
         elif u.speaker is Speaker.CALLER:
-            out.append({"role": "assistant", "content": u.text if u.heard_text is None else u.heard_text})
+            heard = u.text if u.heard_text is None else u.heard_text
+            out.append({"role": "assistant", "content": heard or "..."})  # an empty message can be refused
     return out
 
 
@@ -189,7 +210,8 @@ async def caller_reply(
     tokens: AsyncIterator[str] | None = None,
     guard_log: Path | None = GUARD_LOG,
 ) -> AsyncIterator[str]:
-    """Yield what the caller says this turn: filler, then guarded sentences (or the scripted line).
+    """Yield what the caller says this turn: guarded sentences (or the scripted line), led by a filler
+    noise only when the LLM has nothing after FILLER_WAIT_S (D38).
     The whole spoken turn is stored as one caller line, so an interrupt maps onto it.
     `tokens` replaces the live stream (tests and the simulator's offline mode)."""
     if action.say:  # fixed curveball copy (the dropped line, never LLM text): the whole turn
@@ -218,7 +240,7 @@ async def caller_reply(
             action.holding,
             last,
             session.scenario.patient.relation if session.scenario.patient else "",
-            action.doing,
+            _doing(session, action.doing),
         )
 
     outcome = "llm" if live else "scripted"
