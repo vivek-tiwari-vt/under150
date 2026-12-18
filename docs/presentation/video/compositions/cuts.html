@@ -1,0 +1,37 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .cut-bar {
+      position: absolute;
+      inset: 0 0 var(--strip) 0;
+      transform-origin: 0 50%;
+    }
+  </style>
+  <!-- one colour wipe across each scene change; it covers the frame on the cut itself -->
+  <div id="root" data-composition-id="cuts" data-width="1920" data-height="1080">
+    <div id="cut-1" class="cut-bar" style="background: var(--red)"></div>
+    <div id="cut-2" class="cut-bar" style="background: var(--accent)"></div>
+    <div id="cut-3" class="cut-bar" style="background: var(--ink)"></div>
+    <div id="cut-4" class="cut-bar" style="background: var(--accent)"></div>
+    <div id="cut-5" class="cut-bar" style="background: var(--amber)"></div>
+    <div id="cut-6" class="cut-bar" style="background: var(--accent)"></div>
+    <div id="cut-7" class="cut-bar" style="background: var(--ink)"></div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      [6, 60, 72, 81, 90, 115.5, 139].forEach((t, i) => {
+        const el = "#cut-" + (i + 1);
+        tl.set(el, { scaleX: 0, transformOrigin: "0% 50%" }, 0);
+        tl.fromTo(el, { scaleX: 0 }, { scaleX: 1, duration: 0.2, ease: "power3.in", immediateRender: false }, t - 0.2);
+        tl.set(el, { transformOrigin: "100% 50%" }, t);
+        tl.to(el, { scaleX: 0, duration: 0.3, ease: "power3.out" }, t + 0.02);
+      });
+      window.__timelines["cuts"] = tl;
+    })();
+  </script>
+</template>

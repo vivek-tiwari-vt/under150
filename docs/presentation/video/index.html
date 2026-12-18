@@ -14,14 +14,14 @@
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
     <style>
       :root {
-        --ground: #f7f9fc;
-        --ink: #141b2d;
-        --muted: #5b6478;
-        --line: rgba(20, 27, 45, 0.14);
-        --accent: #2f56d6;
-        --amber: #c77d0a;
-        --red: #d6402f;
-        --green: #1f9460;
+        --ground: #0a0d14;
+        --ink: #f2f4f8;
+        --muted: #9aa4b8;
+        --line: rgba(255, 255, 255, 0.16);
+        --accent: #6ea0ff;
+        --amber: #ffb224;
+        --red: #ff5a45;
+        --green: #3ddc97;
         --display: "Oswald", sans-serif;
         --body: "Inter", sans-serif;
         --strip: 96px; /* the film clock; every scene keeps clear of it */
@@ -68,10 +68,10 @@
         color: var(--muted);
       }
       .panel {
-        background: #fff;
+        background: #131926;
         border: 1px solid var(--line);
         border-radius: 28px;
-        box-shadow: 0 24px 48px rgba(20, 27, 45, 0.1);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
       }
       .w {
         display: inline-block;
@@ -95,18 +95,20 @@
       <div id="why" data-composition-id="why" data-composition-src="compositions/why.html" data-start="90" data-duration="25.5" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
       <div id="how" data-composition-id="how" data-composition-src="compositions/how.html" data-start="115.5" data-duration="23.5" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
       <div id="end" data-composition-id="end" data-composition-src="compositions/end.html" data-start="139" data-duration="11" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="cuts" data-composition-id="cuts" data-composition-src="compositions/cuts.html" data-start="0" data-duration="150" data-track-index="4" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 9"></div>
       <div id="clock" data-composition-id="clock" data-composition-src="compositions/clock.html" data-start="0" data-duration="150" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 10"></div>
-      <audio id="vo-open" class="clip" data-start="0.3" data-duration="5.40" data-track-index="3" data-volume="1" src="assets/vo/open.m4a"></audio>
-      <audio id="vo-report" class="clip" data-start="60.3" data-duration="11.50" data-track-index="3" data-volume="1" src="assets/vo/report.m4a"></audio>
-      <audio id="vo-analysis" class="clip" data-start="72.4" data-duration="6.31" data-track-index="3" data-volume="1" src="assets/vo/analysis.m4a"></audio>
-      <audio id="vo-library" class="clip" data-start="81.3" data-duration="8.09" data-track-index="3" data-volume="1" src="assets/vo/library.m4a"></audio>
-      <audio id="vo-why1" class="clip" data-start="90.2" data-duration="4.39" data-track-index="3" data-volume="1" src="assets/vo/why1.m4a"></audio>
-      <audio id="vo-why2" class="clip" data-start="94.9" data-duration="7.99" data-track-index="3" data-volume="1" src="assets/vo/why2.m4a"></audio>
-      <audio id="vo-why3" class="clip" data-start="103.5" data-duration="11.22" data-track-index="3" data-volume="1" src="assets/vo/why3.m4a"></audio>
-      <audio id="vo-how1" class="clip" data-start="115.8" data-duration="7.01" data-track-index="3" data-volume="1" src="assets/vo/how1.m4a"></audio>
-      <audio id="vo-how2" class="clip" data-start="123.8" data-duration="7.65" data-track-index="3" data-volume="1" src="assets/vo/how2.m4a"></audio>
-      <audio id="vo-how3" class="clip" data-start="132.3" data-duration="5.01" data-track-index="3" data-volume="1" src="assets/vo/how3.m4a"></audio>
-      <audio id="vo-end" class="clip" data-start="139.5" data-duration="6.15" data-track-index="3" data-volume="1" src="assets/vo/end.m4a"></audio>
+      <audio id="music" class="clip" data-start="0" data-duration="150" data-track-index="5" data-volume="0.22" src="assets/bgm/bed.m4a"></audio>
+      <audio id="vo-open" class="clip" data-start="0.0" data-duration="6.77" data-track-index="3" data-volume="1" src="assets/voice/open.wav"></audio>
+      <audio id="vo-report" class="clip" data-start="60.2" data-duration="11.56" data-track-index="3" data-volume="1" src="assets/voice/report.wav"></audio>
+      <audio id="vo-analysis" class="clip" data-start="72.4" data-duration="5.15" data-track-index="3" data-volume="1" src="assets/voice/analysis.wav"></audio>
+      <audio id="vo-library" class="clip" data-start="81.2" data-duration="8.55" data-track-index="3" data-volume="1" src="assets/voice/library.wav"></audio>
+      <audio id="vo-why1" class="clip" data-start="90.2" data-duration="5.01" data-track-index="3" data-volume="1" src="assets/voice/why1.wav"></audio>
+      <audio id="vo-why2" class="clip" data-start="95.3" data-duration="8.16" data-track-index="3" data-volume="1" src="assets/voice/why2.wav"></audio>
+      <audio id="vo-why3" class="clip" data-start="103.6" data-duration="11.73" data-track-index="3" data-volume="1" src="assets/voice/why3.wav"></audio>
+      <audio id="vo-how1" class="clip" data-start="115.8" data-duration="7.19" data-track-index="3" data-volume="1" src="assets/voice/how1.wav"></audio>
+      <audio id="vo-how2" class="clip" data-start="123.6" data-duration="8.14" data-track-index="3" data-volume="1" src="assets/voice/how2.wav"></audio>
+      <audio id="vo-how3" class="clip" data-start="131.9" data-duration="6.99" data-track-index="3" data-volume="1" src="assets/voice/how3.wav"></audio>
+      <audio id="vo-end" class="clip" data-start="139.5" data-duration="6.07" data-track-index="3" data-volume="1" src="assets/voice/end.wav"></audio>
     </div>
     <script>
       window.__timelines["main"] = gsap.timeline({ paused: true });

@@ -1,0 +1,13 @@
+{
+ "open": "A heart stops at home. The clock starts. One hundred fifty seconds to get CPR going.",
+ "report": "Then, the report. Recognition at thirteen seconds. Instructions done at twenty-one. And one miss, quoted straight from the protocol card: nobody asked for the apartment.",
+ "analysis": "Every call is charted. Each step on the clock. Every pause. Who did the talking.",
+ "library": "And it's not only cardiac arrest. Sixteen callers. Choking. Stroke. Overdose. A house fire. Domestic violence.",
+ "why1": "One minute thirty. On a real call, the arrest should be recognized by now.",
+ "why2": "About three hundred fifty thousand people a year have a cardiac arrest outside a hospital in the United States. Six to ten in a hundred survive.",
+ "why3": "In one study of real calls, the median first compression came at three thirty-three. More than a minute late. Each extra second was linked to lower odds of survival.",
+ "how1": "The language model only writes the caller's words. Fixed rules keep the score, the clock, and the safety checks.",
+ "how2": "It runs on Twilio Conversation Relay. Interruptions, turn detection, the star key, an outbound call, and recording.",
+ "how3": "On thirty scripted calls, the rules found every scored event. Zero false credits.",
+ "end": "Under one fifty. Take the call before it's real. This is a training line. It is not nine one one."
+}

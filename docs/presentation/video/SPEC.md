@@ -7,7 +7,7 @@ GOAL:    A judge who never dials understands, in one viewing, that a trainee too
          10 to 15 s, running on a phone (docs/HACKATHON_GUIDE.md sections 7 and 8).
 OUTPUT:  HyperFrames, 1920 x 1080, 30 fps
 TIME:    150 s x 30 = 4500 frames. The film is exactly as long as the benchmark it is about.
-         No music source on this machine. The call footage carries its own sound; the rest is narrated.
+         The call footage carries its own sound; the rest is narrated over a generated music bed.
 LOOK:    The site's light theme. Ground #F7F9FC flat, ink #141B2D, muted #5B6478.
          One accent, blue #2F56D6, on the one thing to look at per shot.
          Amber #C77D0A only for 1:30, red #D6402F only for 2:30 and time past it.
@@ -20,7 +20,7 @@ OBJECTS: The film clock: a 96 px strip across the bottom of every frame, readout
          The report: the site's two time panels and one note with its quoted card line.
 MOTION:  enter expo.out 0.5 s; words blur 8 px to 0 over 0.16 s, 0.07 s apart; bars and fills
          power2.inOut; exits 0.2 s. A landed title does not move. One hero move per shot.
-SHOTS:   open     0:00-0:06  "A heart stops at home." then "150 seconds" lands. Cut.
+SHOTS:   open     0:00-0:06  "A heart stops at home." / "The clock starts." / a red 150 counts up. Wipe.
          call     0:06-1:00  Live phone call, full frame. Seven short plates name what is happening.
                              Two stamps carry the real times from that call's report.
          report   1:00-1:12  The sample report: two times and one note quoting card line L1.
@@ -30,7 +30,9 @@ SHOTS:   open     0:00-0:06  "A heart stops at home." then "150 seconds" lands. 
                              6 to 10 in 100 survive, real calls at 3:33 against 2:30.
          how      1:55-2:19  The scoring flow, the Twilio features used, the harness numbers.
          end      2:19-2:30  The mark, where to try it, "Training line. Not 911." Clock lands on 2:30.
-         Narration: one line per scene, Mac built-in voice, text in assets/vo/script.json.
+         Narration: one line per scene, Caramel-2 voice made on this machine, text in assets/voice/script.json.
+         Look: dark ground, white type, amber and red only for the 1:30 and 2:30 lines. A colour wipe on each cut.
+         Music: synthesized bed (assets/bgm/make_bed.py), tense until 1:30 on the film clock, brighter after; low under the call.
 BANNED:  dark void, glow, gradients, glass, three cards in a row, a title over a dimmed screenshot,
          an invented dashboard, text that moves while read, any number not from the harness,
          the database or a cited source, the words certified, approved, endorsed, guarantee, lifesaving.

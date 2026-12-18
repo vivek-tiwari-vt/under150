@@ -10,7 +10,10 @@ analysis, library, why, how, end. Seconds 0:06 to 1:00 are a slot for a real pho
   source on this machine), and a screen capture of the site (the rules want a phone, not a browser).
 - The report scene shows the site's saved sample report (0:13, 0:21, card line L1) and says "sample".
   The call's own times appear only as stamps over the footage, labelled "Call clock".
-- No music. The call's sound is the soundtrack; the rest is narrated by the Mac's built-in voice.
+- Second cut (Dec 18): dark look, a three-beat opening, a colour wipe on each scene change, a Caramel-2 narrator
+  and a synthesized music bed. Both were made on this machine; no account or key was used. The narration
+  was checked by transcribing it (whisper small.en); three garbled takes were redone. The opening line runs
+  0.8 s past the first cut.
 
 ## Measured
 - `npx hyperframes check`: passes. Two warnings kept on purpose: `audio_clip_silent` (the placeholder
@@ -29,4 +32,4 @@ analysis, library, why, how, end. Seconds 0:06 to 1:00 are a slot for a real pho
 
 ## Weakest shot
 The call slot. Until real footage is in, 54 of 150 seconds are a placeholder card.
-After that, the synthetic narration: a recorded human voice would carry it better.
+After that, the music: it was generated from a prompt and nobody has listened to it.

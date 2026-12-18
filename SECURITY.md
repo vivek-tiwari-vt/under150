@@ -25,7 +25,7 @@ key, a phone number or a way to run up call charges in a public issue.
 | Twilio webhooks and the relay socket | Twilio only | `X-Twilio-Signature` checked on every request | `adapters/twilio/signature.py` |
 | Browser simulator (no code needed) | Anyone | `SIM_LLM_TURNS_PER_10_MIN` LLM replies (default 150) for all visitors together, counted in the database so it holds across server instances; past it the caller speaks scripted lines and nothing more is spent. Also 20 turns a minute per call and 80 tokens a reply | `_sim_settings` in `api/app.py` (D44), `api/sim.py` |
 | LLM replies on phone calls | Whoever got past the rows above | No separate cap: bounded by the call limits above, call length and 80 tokens a reply | `adapters/llm/caller.py` |
-| Card uploads, contested events | Anyone | `CARDS_PER_WINDOW` and `CONTESTS_PER_WINDOW` (20) per 10 minutes per client | `api/app.py` |
+| Card uploads, contested events | Anyone | 10 uploads and 20 contests per 10 minutes per client (`CARDS_PER_WINDOW`, `CONTESTS_PER_WINDOW`) | `api/app.py` |
 
 Each limit has a test: `tests/test_spend_guards.py`, `tests/test_us2_ring_me.py`, `tests/test_rate_persist.py`,
 `tests/test_signature.py`.

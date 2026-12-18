@@ -36,12 +36,13 @@ On this Mac, Homebrew's ffmpeg cannot find `libdav1d` (the library is installed 
 Run `brew link dav1d` once, or `brew reinstall ffmpeg`. `npx hyperframes doctor` shows FFmpeg as ok after that.
 
 ## Sound
-The call carries its own sound. The rest is narrated by the Mac's built-in voice (Samantha): the lines are in
-`assets/vo/script.json`, one audio file each in `assets/vo/`. To use your own voice, record each line and
-replace the file of the same name; keep each one no longer than the file it replaces. There is no music.
-To add a track, put the file in `assets/` and add
-`<audio id="music" class="clip" data-start="0" data-duration="150" data-track-index="4" data-volume="0.14" src="assets/music.m4a">`
-to `index.html`. Use only music you have the right to publish.
+The call carries its own sound; the music drops out under it. The rest has a narrator and a music bed.
+- **Voice:** Caramel-2 by Cloudy (`github.com/naklecha/caramel-2`, Apache 2.0), male voice, serious tone. It
+  runs on this machine with no account or key. Some lines are sped up 8 to 25% with ffmpeg to fit their scene.
+  The lines are in `assets/voice/script.json`, one file each in `assets/voice/`. To use another voice, replace
+  the file of the same name and set its `data-duration` in `index.html`.
+- **Music:** `assets/bgm/bed.m4a`, synthesized by `assets/bgm/make_bed.py` (numpy: pad, kick, tick, arpeggio at 100 bpm),
+  so there is no licence to clear. It is quiet under the call and brighter after 1:30. To use another track, replace that file; it must run 150 s.
 
 ## Upload (yours to do)
 Public or unlisted-public on YouTube, under 3:00. Put the content note, the site link, the training

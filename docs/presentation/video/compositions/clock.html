@@ -44,7 +44,7 @@
       right: 0;
       top: 18px;
       height: 8px;
-      background: repeating-linear-gradient(to right, rgba(20, 27, 45, 0.4) 0 2px, transparent 2px calc(100% / 18));
+      background: repeating-linear-gradient(to right, rgba(255, 255, 255, 0.4) 0 2px, transparent 2px calc(100% / 18));
     }
     #clock-fill {
       position: absolute;
@@ -91,8 +91,8 @@
       // the film's own time, on the site's 0:00 to 3:00 scale; it ends on the 2:30 mark
       tl.fromTo(film, { t: 0 }, { t: 150, duration: 150, ease: "none", onUpdate: () => (read.textContent = fmt(film.t + 0.001)) }, 0);
       tl.fromTo("#clock-fill", { scaleX: 0 }, { scaleX: 150 / 180, duration: 150, ease: "none" }, 0);
-      tl.set("#clock-read", { color: "#c77d0a" }, 90);
-      tl.set("#clock-fill", { backgroundColor: "#c77d0a" }, 90);
+      tl.set("#clock-read", { color: "#ffb224" }, 90);
+      tl.set("#clock-fill", { backgroundColor: "#ffb224" }, 90);
       window.__timelines["clock"] = tl;
     })();
   </script>
