@@ -522,8 +522,8 @@ pre.csv { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .
 .rows .go { transition: transform var(--med) var(--spring), color var(--fast); }
 .rows a:hover .go { transform: translateX(4px); }
 /* while the line rings, and while you are on the call, the page chrome dims: the call is the only thing lit */
-.topbar, .foot { transition: opacity 400ms; }
-body:has(#scr-ring:not([hidden])) :is(.topbar, .foot), body:has(#scr-console:not([hidden])) .foot { opacity: .3; }
+.brand, .theme { transition: opacity 400ms; }
+body:has(#scr-ring:not([hidden])) :is(.brand, .theme) { opacity: .3; }   /* never the badge, banner or footer note: those are safety labels */
 .pick[aria-checked="true"] { background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent); }
 .pick[aria-checked="true"]::before { border-color: var(--accent); background: radial-gradient(var(--accent) 0 3px, transparent 4px); }
 .go-bar .btn { min-height: 52px; min-width: 240px; }
@@ -570,7 +570,6 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 }
 .phone-ring { background: var(--surface); box-shadow: 0 18px 40px -20px var(--shade); }
 .ringing #answer { min-width: 260px; min-height: 60px; font-size: 1.15rem; border-radius: 16px; }
-.banner { background: color-mix(in oklch, var(--surface) 82%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 
 /* ---------- Numbers: the landing strip and the Why page. Marks are neutral or the accent; amber and red stay with their lines. ---------- */
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin: 0 0 24px; padding: 0; list-style: none; }
@@ -590,22 +589,22 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 .dots { --dot: radial-gradient(circle, currentColor 36%, transparent 39%); position: relative; width: min(100%, 320px); aspect-ratio: 1;
   color: color-mix(in oklch, var(--muted) 30%, transparent); background: var(--dot) 0 0 / 10% 10%; }
 .dots::before, .dots::after { content: ""; position: absolute; top: 0; left: 0; height: 10%; color: var(--accent);
-  clip-path: inset(0 100% 0 0); transition: clip-path 700ms var(--out) 200ms; }
+  transition: clip-path 700ms var(--out) 200ms; }
 .dots::before { width: 100%; background: var(--dot) 0 0 / 10% 100%; opacity: .4; }
 .dots::after { width: 60%; background: var(--dot) 0 0 / calc(100% / 6) 100%; background-color: var(--bg); }
-.in .dots::before, .in .dots::after { clip-path: inset(0); }
+.fx [data-in]:not(.in) .dots::before, .fx [data-in]:not(.in) .dots::after { clip-path: inset(0 100% 0 0); }   /* hidden only while fx.js is waiting to draw them */
 /* one proportion on one bar: 2px gap between the share and the rest, rounded data-end */
 .bar { display: flex; gap: 2px; height: 28px; }
-.bar span { flex: none; width: var(--v); border-radius: 4px; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform 800ms var(--out) 200ms; }
+.bar span { flex: none; width: var(--v); border-radius: 4px; background: var(--accent); transform-origin: left; transition: transform 800ms var(--out) 200ms; }
 .bar::after { content: ""; flex: 1; border-radius: 4px; background: color-mix(in oklch, var(--muted) 30%, transparent); }
-.in .bar span { transform: none; }
+.fx [data-in]:not(.in) .bar span { transform: scaleX(0); }
 .bar-labels { display: flex; justify-content: space-between; gap: 16px; }
 /* the call clock, 0:00 to 4:00: where the study's median landed against the two benchmarks */
 .range.gap { height: 12px; border-radius: 99px; }
-.range.gap .fill { border-radius: 99px; transform: scaleX(0); transition: transform 1100ms var(--out) 200ms; }
-.in .range.gap .fill { transform: scaleX(var(--k)); }
-.range.gap .over { position: absolute; inset: 0 11.25% 0 62.5%; background: var(--red); opacity: 0; transition: opacity 300ms 1100ms; }
-.in .range.gap .over { opacity: 1; }
+.range.gap .fill { border-radius: 99px; transition: transform 1100ms var(--out) 200ms; }
+.fx [data-in]:not(.in) .range.gap .fill { transform: scaleX(0); }
+.range.gap .over { position: absolute; inset: 0 11.25% 0 62.5%; background: var(--red); transition: opacity 300ms 1100ms; }
+.fx [data-in]:not(.in) .range.gap .over { opacity: 0; }
 .range .mark.meas { background: var(--text); }
 .range-labels .lmeas { color: var(--text); font-weight: 600; }
 .foot-nav { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-bottom: 20px; }
@@ -614,4 +613,5 @@ details[open]::details-content { block-size: auto; opacity: 1; }
   .stats { grid-template-columns: 1fr; gap: 24px; }
   .fig { grid-template-columns: 1fr; padding-block: 48px; }
 }
-@media print { .dots::before, .dots::after { clip-path: none; } .bar span, .range.gap .fill { transform: none; } }
+.panel .mic { border-radius: 50%; }
+.gapfig { margin: 8px 0 24px; max-width: 720px; }

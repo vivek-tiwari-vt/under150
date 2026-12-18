@@ -3,6 +3,7 @@
 (() => {
   const root = document.documentElement;
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!still()) root.classList.add("fx");   // without this class every chart is already drawn: no JS, no blank figures
   let saved = null;
   try { saved = localStorage.getItem("u150-theme"); } catch { /* private mode: follow the system */ }
   if (saved === "light" || saved === "dark") root.dataset.theme = saved;
