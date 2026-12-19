@@ -10,7 +10,7 @@ Interface for the API / simulator:
 - accept_caller_line(line, t_ms) -> str: guard + store one caller line (a fallback replaces a bad one).
   Store the whole spoken turn as ONE line so on_interrupt's heard_text maps onto it.
 - on_interrupt(heard, t_ms), on_dtmf(digit, t_ms), tick(t_ms) for the max call length.
-- guard_log: list of {"t_ms", "reason" (medical_advice | role_claim | leak | jargon | repeat), "text"} for tmp/guard.log.
+- guard_log: list of {"t_ms", "reason" (medical_advice | role_claim | leak | jargon | early_compressions | repeat), "text"} for tmp/guard.log.
 - seed: set per call (the call id) so scripted lines vary between calls; rng() is seeded per turn.
 """
 
@@ -39,6 +39,12 @@ REASSURE = re.compile(
 # Dropped-call curveball: the trainee says they are calling the caller back (the simulator has no dial pad).
 CALL_BACK = re.compile(
     r"\b(call|calling|ring|ringing|dial|dialing|dialling)\b.{0,20}\bback\b|\bcall(ing)? (the|that|your) (number|cell|phone)\b",
+    re.I,
+)
+# Voice output and the scorer must agree on whether compressions have begun.
+_EARLY_COMPRESSIONS = re.compile(
+    r"\b(?:pushing|pressing|compressing|pumping|(?:doing|started|starting) (?:the )?(?:chest )?(?:compressions|cpr))\b"
+    r"|(?:^|[.!?]\s+)(?:one\W+two\W+three|1\W+2\W+3)\b",
     re.I,
 )
 FALLBACK_LINES = ["I don't know, I don't know, please!", "Please, just tell me what to do!", "What? Say that again!"]
@@ -159,6 +165,16 @@ class CallSession:
         ):
             # On a first, deliberately unanswered address question the model can invent a street.
             say = "Wait, what did you say?"
+        elif (
+            self.scenario.compressions_require
+            and not self.state.compressing
+            and self.state.patient_position == "floor"
+            and ins == {EventType.INSTRUCTED_HANDS}
+            and not released
+            and not opener
+        ):
+            # Hand placement alone is not permission to start pushing.
+            say = "My hands are there! What now?"
         if say and self.guard(say, t_ms):
             say = self.fallback_line()
         return Action(
@@ -213,6 +229,13 @@ class CallSession:
         if reason is None and safety.leaks_hidden_fact(text, unrevealed_texts(self.scenario, self.state)):
             reason = "leak"
         said = " ".join([*(u.text for u in self.transcript if u.speaker is Speaker.TRAINEE), *self.known_facts()])
+        if (
+            reason is None
+            and self.scenario.compressions_require
+            and not self.state.compressing
+            and _EARLY_COMPRESSIONS.search(text)
+        ):
+            reason = "early_compressions"
         if reason is None and has_jargon(text, said):
             reason = "jargon"
         if reason:

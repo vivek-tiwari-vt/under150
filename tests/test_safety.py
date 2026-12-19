@@ -154,3 +154,27 @@ def test_ring_me_refuses_non_ascii_digits():
 )
 def test_sincere_real_emergency_still_breaks(text):
     assert needs_break_character(text) == "real_emergency"
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "I'm putting my hands on his chest, I'm doing it, I'm pushing!",
+        "I’m pressing down now!",
+        "I've started chest compressions!",
+        "One, two, three, four!",
+    ],
+)
+def test_caller_cannot_start_compressions_before_the_trainee(s1, claim):
+    from under150.domain.protocol import load_card
+    from under150.domain.scenario import initial_state
+    from under150.domain.session import CallSession
+
+    session = CallSession(scenario=s1, card=load_card(), state=initial_state(s1))
+    session.on_prompt("Get him flat on his back on the floor.", 1000)
+    hands = session.on_prompt("Hands in the center of his chest, other hand on top.", 2000)
+    assert not hands.compressing
+    assert session.guard(claim, 2000) == "early_compressions"
+    assert session.guard("My hands are there, what now?", 2000) is None
+    assert session.on_prompt("Push hard and fast.", 3000).compressing
+    assert session.guard("I'm pushing! One, two, three!", 3000) is None

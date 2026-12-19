@@ -387,7 +387,7 @@ def test_a_patient_on_the_floor_from_the_start_is_never_pulled_down():
 async def test_a_repeated_sentence_is_dropped_and_the_rest_of_the_turn_is_kept(s1):
     """Live call DMSe: counting compressions she said "I'm pushing..." twice in a row; the swap replaced the
     whole turn with a canned line. Only the repeated sentence goes."""
-    sess = _session(s1, panic=2)
+    sess = _session(s1, panic=2, compressing=True)
     a = sess.on_prompt("Count out loud with me.", 1_000)
     await _run(sess, a, _settings("k"), _tokens("I'm pushing... ", "One, two, three."))
     a = sess.on_prompt("Keep going.", 8_000)
@@ -469,3 +469,25 @@ async def test_urgent_action_stops_after_one_complete_response(s1, monkeypatch, 
     a = sess.on_prompt(command, 1000)
     out = await _run(sess, a, _settings("k"), _tokens(first + " ", extra))
     assert out == [first] and sess.transcript[-1].text == first
+
+
+async def test_live_hands_turn_cannot_speak_or_store_a_premature_push(s1, monkeypatch):
+    monkeypatch.setattr(caller, "FILLER_WAIT_S", 1)
+    sess = _session(s1)
+    sess.on_prompt("Get him flat on his back on the floor.", 1000)
+    a = sess.on_prompt("Put the heel of your hand in the center of his chest, other hand on top.", 2000)
+    stream = _tokens("I'm putting my hands on his chest, I'm doing it, ", "I'm pushing!")
+    out = await _run(sess, a, _settings("k"), stream)
+    assert out == ["My hands are there! What now?"]
+    assert sess.transcript[-1].text == out[0]
+    assert not sess.state.compressing
+
+
+async def test_early_push_on_a_different_turn_is_blocked_before_streaming(s1, monkeypatch):
+    monkeypatch.setattr(caller, "FILLER_WAIT_S", 1)
+    sess = _session(s1)
+    a = sess.on_prompt("Get him flat on his back on the floor.", 1000)
+    out = await _run(sess, a, _settings("k"), _tokens("I'm pulling him, I'm ", "pushing now!"))
+    assert out == [sess.fallback_line()]
+    assert sess.guard_log[-1]["reason"] == "early_compressions"
+    assert sess.transcript[-1].text == out[0]
