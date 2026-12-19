@@ -230,6 +230,7 @@ class Caller(BaseModel):
     # Which configured voice speaks this caller on the phone. A closed set: a free name could point at a secret.
     voice_env: Literal["CALLER_VOICE_ID", "CALLER_VOICE_ID_2"]
     start_panic: int = Field(ge=0, le=3)
+    urgent_voice: bool = False  # keeps a rushed delivery even when following directions well
     whisper: bool = False  # hiding from someone: a v3/v4 voice whispers every line (D38)
 
 

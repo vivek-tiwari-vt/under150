@@ -7,7 +7,7 @@
     {"id": "complaint", "text": "My neighbor, he fell down in his kitchen", "revealed_by": ["asked_what_happened"]},
     {"id": "street", "text": "5530 South Tolliver Street", "revealed_by": ["asked_address"]},
     {"id": "apartment", "text": "first floor, the front unit", "revealed_by": ["asked_apartment"]},
-    {"id": "callback", "text": "my cell, this one", "revealed_by": ["asked_callback"]},
+    {"id": "callback", "text": "Five five five, zero one two zero", "revealed_by": ["asked_callback"]},
     {"id": "conscious", "text": "No, his eyes are open but he's not looking at me", "revealed_by": ["asked_conscious"]},
     {"id": "breathing_short", "text": "Yes, he's breathing", "revealed_by": ["asked_breathing"]},
     {"id": "breathing", "text": "It's weird, like every few seconds a big gulp", "revealed_by": ["asked_breathing_normally"]}

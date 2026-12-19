@@ -33,8 +33,8 @@
   {
    "speaker": "caller",
    "t_ms": 5640,
-   "text": "Please, okay. He won't answer me, he's not waking up. He's not waking up!",
-   "heard_text": "Please, okay. He won't answer me, he's not waking up. He's not waking"
+   "text": "He won't answer me!",
+   "heard_text": "He won't answer up. He's not waking"
   },
   {
    "speaker": "trainee",
@@ -188,13 +188,13 @@
   },
   {
    "id": "callback",
-   "text": "this phone",
+   "text": "Five five five, zero one four two",
    "revealed_ms": null,
    "asked": false
   },
   {
    "id": "conscious",
-   "text": "He won't answer me, he's not waking up",
+   "text": "He won't answer me",
    "revealed_ms": 5640,
    "asked": true
   },

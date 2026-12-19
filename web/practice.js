@@ -219,13 +219,19 @@ const Console = (() => {
     $("speaking").textContent = `${name} is answering.`;
     mini();
   }
-  let utter = null, heard = 0;
+  let utter = null, heard = 0, callerVoice;
   function speak(text, panic = 0) {
     if (Line.muted || !("speechSynthesis" in window) || ended) return Promise.resolve({ heard_text: text, interrupted: false, spoken: false });
     hush();
     const p = Math.max(0, Math.min(3, panic));
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-US"; u.rate = 0.95 + 0.15 * p; u.pitch = 1 + 0.12 * p;
+    // Keep one voice for the call. Signal panic mostly with tempo, not a change of register.
+    if (callerVoice === undefined) {
+      const voices = speechSynthesis.getVoices().filter(v => /^en[-_]US$/i.test(v.lang));
+      callerVoice = voices.find(v => v.default) || voices[0] || null;
+    }
+    if (callerVoice) u.voice = callerVoice;
+    u.lang = "en-US"; u.rate = 1.12 + 0.12 * p; u.pitch = 1 + 0.025 * p;
     heard = 0; utter = u;
     u.onboundary = (e) => { heard = e.charIndex; };
     setSpeaking(true);

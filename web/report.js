@@ -97,7 +97,7 @@ const Report = (() => {
     /* hidden facts revealed (optional field) */
     if (Array.isArray(d.facts) && d.facts.length) {
       $("facts-sec").hidden = false;
-      // What each fact answers, so "this phone" reads as the callback number. Unlisted ids show the words only.
+      // What each fact answers, including the fictional callback number. Unlisted ids show the words only.
       const WHAT = { street: "Address", apartment: "Apartment or floor", unit: "Apartment or floor", callback: "Callback number",
         complaint: "What happened", conscious: "Awake?", breathing: "How they're breathing", breathing_short: "First answer on breathing",
         position: "Where the patient is", lkw: "Last known well", inside: "Anyone still inside", others: "Anyone else there",

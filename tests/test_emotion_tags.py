@@ -28,14 +28,15 @@ def test_the_tag_follows_the_state_and_comes_from_the_allowlist():
     assert (
         tag_for(load_scenario("dv1_whispering_bathroom"), _session("dv1_whispering_bathroom").state) == "[whispering]"
     )
-    s1 = load_scenario("s1_gasping_bed")
-    assert tag_for(s1, _session("s1_gasping_bed", panic=3).state) == "[panicked, crying]"
-    assert tag_for(s1, _session("s1_gasping_bed", panic=1).state) == "[shaky]"
-    assert tag_for(s1, _session("s1_gasping_bed", panic=0).state) is None
-    assert tag_for(s1, _session("s1_gasping_bed", compressing=True, compress_turns=1).state) == "[out of breath]"
-    assert "exhausted" in tag_for(s1, _session("s1_gasping_bed", compressing=True, compress_turns=4).state)
+    s2 = load_scenario("s2_speakerphone")
+    assert tag_for(s2, _session("s2_speakerphone", panic=3).state) == "[panicked, fast]"
+    assert tag_for(s2, _session("s2_speakerphone", panic=2).state) == "[panicked, fast]"
+    assert tag_for(s2, _session("s2_speakerphone", panic=1).state) == "[shaky, briskly]"
+    assert tag_for(s2, _session("s2_speakerphone", panic=0).state) is None
+    assert tag_for(s2, _session("s2_speakerphone", compressing=True, compress_turns=1).state) == "[out of breath]"
+    assert "exhausted" in tag_for(s2, _session("s2_speakerphone", compressing=True, compress_turns=4).state)
     s6 = load_scenario("s6_bystander")
-    assert tag_for(s6, _session("s6_bystander", speaker="bystander", panic=3).state) == "[shaky]"
+    assert tag_for(s6, _session("s6_bystander", speaker="bystander", panic=3).state) == "[shaky, briskly]"
     for f in SCENARIOS.glob("*.json"):
         for panic in range(4):
             t = tag_for(load_scenario(f.stem), _session(f.stem, panic=panic).state)
@@ -44,8 +45,8 @@ def test_the_tag_follows_the_state_and_comes_from_the_allowlist():
 
 def test_one_tag_per_sentence():
     assert (
-        tag_sentences("He's not waking up. Dad? Dad!", "[shaky]")
-        == "[shaky] He's not waking up. [shaky] Dad? [shaky] Dad!"
+        tag_sentences("He's not waking up. Dad? Dad!", "[shaky, briskly]")
+        == "[shaky, briskly] He's not waking up. [shaky, briskly] Dad? [shaky, briskly] Dad!"
     )
     assert tag_sentences("Okay.", None) == "Okay."
 
@@ -133,10 +134,33 @@ def test_a_pause_is_not_a_sentence_end_for_tags():
     from random import Random
 
     assert (
-        tag_sentences("I'm pulling him down... he's so heavy...", "[shaky]")
-        == "[shaky] I'm pulling him down... he's so heavy..."
+        tag_sentences("I'm pulling him down... he's so heavy...", "[shaky, briskly]")
+        == "[shaky, briskly] I'm pulling him down... he's so heavy..."
     )
     line = count_line(Random(1), False)
     assert tag_sentences(line, "[out of breath]").count("[out of breath]") == 1
-    assert tag_sentences("he's so heavy... Dad!", "[shaky]", cont=True) == "he's so heavy... Dad!"
-    assert tag_sentences("heavy. Dad!", "[shaky]", cont=True) == "heavy. [shaky] Dad!"
+    assert tag_sentences("he's so heavy... Dad!", "[shaky, briskly]", cont=True) == "he's so heavy... Dad!"
+    assert tag_sentences("heavy. Dad!", "[shaky, briskly]", cont=True) == "heavy. [shaky, briskly] Dad!"
+
+
+def test_relay_speaks_one_urgent_reply_and_repeats_the_callback(env, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("CALLER_VOICE_ID", "voiceid-v4-0.5_0.8")
+    with TestClient(appmod.app) as client, connect(client) as ws:
+        ws.send_text(setup())
+        replies = []
+        for question in ("Is your dad awake?", "What's your number?", "What's your phone number?"):
+            ws.send_text(prompt(question))
+            replies.append("".join(frame["token"] for frame in until_last(ws) if frame["type"] == "text").strip())
+    assert replies[0] == "[panicked, fast] He won't answer me."
+    assert [strip_tags(line) for line in replies[1:]] == ["Five five five, zero one four two."] * 2
+
+
+def test_teresa_keeps_one_fast_panicked_delivery_even_when_following_instructions():
+    from under150.adapters.llm.caller import system_prompt
+
+    for panic in range(4):
+        for turns in (0, 1, 4):
+            ses = _session("s1_gasping_bed", panic=panic, compressing=bool(turns), compress_turns=turns)
+            assert tag_for(ses.scenario, ses.state) == "[panicked, fast]"
+            assert "stay panicked" in system_prompt(ses)
+            assert "..." not in system_prompt(ses)

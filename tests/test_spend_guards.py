@@ -33,6 +33,12 @@ async def test_simulator_llm_use_has_one_ceiling_for_everyone(monkeypatch):
                 },
             )
             assert r.status_code == 200 and r.json()["caller"]
+            assert len(calls) == min(i, 2)  # the withheld street uses no model turn
+            r = await c.post(
+                "/api/sim/turn",
+                json={"session_id": f"cap{i}", "text": "What happened?", "t_ms": 4000},
+            )
+            assert r.status_code == 200 and r.json()["caller"]
     assert len(calls) == 2
 
 

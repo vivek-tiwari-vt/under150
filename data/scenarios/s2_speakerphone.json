@@ -7,7 +7,7 @@
     {"id": "complaint", "text": "It's my wife, she just went down", "revealed_by": ["asked_what_happened"]},
     {"id": "street", "text": "2209 West Ambrose Road", "revealed_by": ["asked_address"]},
     {"id": "apartment", "text": "house, side door", "revealed_by": ["asked_apartment"]},
-    {"id": "callback", "text": "this is my cell", "revealed_by": ["asked_callback"]},
+    {"id": "callback", "text": "Five five five, zero one one nine", "revealed_by": ["asked_callback"]},
     {"id": "conscious", "text": "She's not moving", "revealed_by": ["asked_conscious"]},
     {"id": "breathing", "text": "I don't think so, I can't tell", "revealed_by": ["asked_breathing", "asked_breathing_normally"]},
     {"id": "audio", "text": "Hello? You're really quiet, I can barely hear you", "revealed_by": ["instructed_hands"]}

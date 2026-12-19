@@ -171,15 +171,6 @@ def _sentence(text: str) -> str:
     return text if text.endswith((".", "!", "?", "...")) else text + "."
 
 
-def _say(fact: str, panic: int, hiding: bool = False) -> str:
-    """At high panic she says the last fragment again, the way scared callers repeat themselves. A caller
-    hiding from someone (domestic violence) never shouts it."""
-    last = fact.rsplit(",", 1)[-1].strip()
-    if panic < 3 or hiding or last == fact.strip():
-        return _sentence(fact)
-    return f"{_sentence(fact)} {last[:1].upper() + last[1:]}!"
-
-
 def scripted_line(
     released: list[str],
     panic: int,
@@ -201,7 +192,7 @@ def scripted_line(
     `holding`: the only instruction was to stay on the line, so she says she is there. `avoid`: her last turn.
     `patient`: the patient's relation, for what she calls them; `doing`: this turn's instruction events."""
     if released:
-        parts = [_say(f, panic, call_type == "domestic_violence") for f in released]
+        parts = [_sentence(f) for f in released]
     elif compressing:
         parts = []  # nothing new to say: she just keeps counting
     elif holding:

@@ -1,6 +1,6 @@
 """Emotion tags for the caller's voice (D38). Pure.
 
-ElevenLabs v3/v4 voices read inline audio tags such as [crying] or [panicked, shaky]; other voices would speak
+ElevenLabs v3/v4 voices read inline audio tags such as [crying] or [panicked, fast]; other voices would speak
 them aloud. The tag is chosen here from the caller's state, never by the LLM: any [bracket] text the LLM writes
 is stripped before the guard sees the sentence (strip_tags), so it can neither inject a tag nor hide words inside
 one. Tags are added to the spoken stream only, after the guard, one per sentence (a streamed tag fades). They
@@ -15,9 +15,8 @@ from under150.domain.models import CallerState, Scenario
 
 TAGS = frozenset(
     {
-        "[panicked, crying]",
-        "[panicked, shaky]",
-        "[shaky]",
+        "[panicked, fast]",
+        "[shaky, briskly]",
         "[whispering]",
         "[out of breath]",
         "[out of breath, exhausted]",
@@ -40,15 +39,18 @@ def speaks_tags(voice: str | None) -> bool:
 
 
 def tag_for(scenario: Scenario, state: CallerState) -> str | None:
-    """One tag from the caller's state. A hiding caller always whispers; counting compressions she is out of
+    """One tag from the caller's state. Whisper and urgent profiles persist. Otherwise counting she is out of
     breath; a bystander is shaken but steadier; otherwise the panic level. Calm (panic 0): no tag."""
     if scenario.caller.whisper and state.speaker == "caller":
         return "[whispering]"
+    # Cooperation can change without switching vocal style halfway through the call.
+    if scenario.caller.urgent_voice and state.speaker == "caller":
+        return "[panicked, fast]"
     if state.compressing:
         return "[out of breath, exhausted]" if state.compress_turns >= TIRED_AFTER else "[out of breath]"
     if state.speaker == "bystander":
-        return "[shaky]"
-    return {3: "[panicked, crying]", 2: "[panicked, shaky]", 1: "[shaky]"}.get(state.panic)
+        return "[shaky, briskly]"
+    return {3: "[panicked, fast]", 2: "[panicked, fast]", 1: "[shaky, briskly]"}.get(state.panic)
 
 
 def tag_sentences(text: str, tag: str | None, cont: bool = False) -> str:

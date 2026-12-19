@@ -90,7 +90,7 @@
         for await (const f of frames(r)) {
           if (f.type === "turn") {
             onTurn(f);
-            panic = f.panic;
+            panic = f.urgent_voice ? 3 : f.panic;
             if (f.system_line) who = "system";   // curveball: the line dropped
             if (f.ended) return finish(f.end);
           } else if (f.type === "done") {

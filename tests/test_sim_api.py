@@ -85,6 +85,7 @@ async def test_stream_sends_turn_then_filler_then_done():
         )
     frames = [json.loads(x) for x in r.text.splitlines()]
     assert [f["type"] for f in frames][0] == "turn" and frames[-1]["type"] == "done"
+    assert frames[0]["urgent_voice"] is True
     says = [f["text"] for f in frames if f["type"] == "say"]
     assert says and frames[-1]["caller"] == " ".join(says)  # no key: the scripted line, nothing to wait for
 

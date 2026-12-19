@@ -62,12 +62,15 @@ def _walk(sid: str, rng: Random, settings, stats: dict, bad: list, planted: str 
     for _ in range(MAX_TURNS):
         t += rng.randint(1500, 9000)
         a = ses.on_prompt(rng.choice(TURNS), t)
-        if a.kind != "speak" or a.say:
-            if a.kind == "end":
-                return
+        if a.kind == "end":
+            return
+        if a.system:
             continue
         heads = [a.opener] if a.opener else cs._FILLER[a.panic or 0]
         lines = _candidates(ses, a) | ({planted} if planted else set())
+        if a.say:  # A callback is fixed caller speech. Exercise its actual text without a filler too.
+            lines.add(a.say)
+            heads = [*heads, ""]
         stats["states"] += 1
         stats["released"] += bool(a.released_facts)
         stats["compressing"] += a.compressing

@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from random import Random
 
 from under150.domain import safety
-from under150.domain.caller_script import has_jargon
+from under150.domain.caller_script import has_jargon, scripted_line
 from under150.domain.detector import detect
 from under150.domain.emotion import strip_tags
 from under150.domain.models import CallerState, EventType, ProtocolEvent, ProtocolLine, Scenario, Speaker, Utterance
@@ -67,7 +67,7 @@ def curveball_lines(s: Scenario) -> dict[str, str]:
 class Action:
     kind: str  # "speak" | "end"
     reason: str = ""  # for end: trainee_ended | break_character | max_duration
-    say: str | None = None  # fixed text to speak (break character, curveball line), never LLM text
+    say: str | None = None  # fixed text to speak (safety exit, curveball or callback), never LLM text
     opener: str | None = None  # fixed curveball line said before this turn's reply (the handover)
     system: bool = False  # `say` is a system line (the dropped call), not the caller
     released_facts: list[str] = field(default_factory=list)
@@ -143,8 +143,27 @@ class CallSession:
         if self.state.speaker != speaker:
             opener = lines["handover"]
         ins = {e.type for e in found if e.type.value.startswith("instructed_")}
+        # Repeat a released callback exactly, without giving a new speaker the caller's number.
+        say = None
+        if self.state.speaker == "caller" and any(e.type == EventType.ASKED_CALLBACK for e in found):
+            number = next((f for f in self.scenario.facts if f.id == "callback" and f.id in self.state.revealed), None)
+            if number and not opener:
+                facts = [number.text, *(f.text for f in released if f.id != "callback")]
+                say = scripted_line(facts, self.state.panic, False, self.rng(), call_type=self.scenario.call_type.value)
+        elif (
+            not released
+            and not opener
+            and {e.type for e in found} == {EventType.ASKED_ADDRESS}
+            and self.state.asks.get("street") == 1
+            and "street" not in self.state.revealed
+        ):
+            # On a first, deliberately unanswered address question the model can invent a street.
+            say = "Wait, what did you say?"
+        if say and self.guard(say, t_ms):
+            say = self.fallback_line()
         return Action(
             kind="speak",
+            say=say,
             released_facts=[f.text for f in released],
             panic=self.state.panic,
             opener=opener,

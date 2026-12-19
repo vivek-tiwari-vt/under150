@@ -408,3 +408,48 @@ async def test_a_guard_log_that_cannot_be_written_never_breaks_the_turn(s1, tmp_
         )
     assert out and sess.guard_log
     assert "medical_advice" in caplog.text  # the hit still reaches the server log
+
+
+@pytest.mark.parametrize("sid", ALL)
+async def test_callback_is_a_stable_fictional_number_even_on_repeat(sid):
+    sess = _session(load_scenario(sid))
+    number = next(f.text for f in sess.scenario.facts if f.id == "callback")
+    assert number not in caller.system_prompt(sess)
+    digits = "zero one two three four five six seven eight nine".split()
+    expected = caller._norm(number)
+    decoded = "".join(str(digits.index(word)) for word in expected.split())
+    assert re.fullmatch(r"55501[0-9]{2}", decoded)
+    if sid == "s1_gasping_bed":
+        assert decoded == "5550142"
+    for t in (1000, 3000):
+        action = sess.on_prompt("What's your phone number?", t)
+        out = await _run(sess, action, _settings("k"), _tokens("This phone."))
+        assert len(out) == 1 and caller._norm(out[0]) == expected
+        assert sess.transcript[-1].text == out[0] and not sess.guard_log
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        ("He won't answer me! ", "He's not waking up!"),
+        ("He won't answer me, he's not waking up...",),
+    ],
+)
+async def test_one_complete_answer_stays_one_voice_chunk(s1, monkeypatch, reply):
+    monkeypatch.setattr(caller, "FILLER_WAIT_S", 1)
+    sess = _session(s1)
+    a = sess.on_prompt("Is your dad awake?", 1000)
+    assert a.released_facts == ["He won't answer me"]
+    out = await _run(sess, a, _settings("k"), _tokens(*reply))
+    assert len(out) == 1 and out[0].rstrip("!.") == "He won't answer me"
+    assert sess.transcript[-1].text == out[0]
+    assert "Don't rush" not in caller.system_prompt(sess)
+
+
+async def test_withheld_street_gets_a_quick_repeat_request_instead_of_a_guess(s1):
+    sess = _session(s1)
+    a = sess.on_prompt("What's the address?", 1000)
+    out = await _run(sess, a, _settings("k"), _tokens("It's 20 Fiction Street."))
+    assert out == ["Wait, what did you say?"] and "street" not in sess.state.revealed
+    a = sess.on_prompt("What's the address?", 3000)
+    assert a.released_facts == ["4120 North Larkhaven Avenue"]

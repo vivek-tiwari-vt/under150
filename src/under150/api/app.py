@@ -763,6 +763,8 @@ async def _sim_frames(call: sim.SimCall, text: str, t_ms: int, heard: str | None
         }
         if ses.state.speaker == "bystander":  # curveball: someone else holds the phone now
             first["caller_name"] = ses.scenario.curveball.bystander.name
+        elif ses.scenario.caller.urgent_voice and not a.system:
+            first["urgent_voice"] = True
         if a.system:
             first["system_line"] = True  # the `say` frames are a system line (the dropped call), not the caller
         if call.drill:
