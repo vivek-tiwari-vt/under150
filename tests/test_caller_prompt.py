@@ -491,3 +491,19 @@ async def test_early_push_on_a_different_turn_is_blocked_before_streaming(s1, mo
     assert out == [sess.fallback_line()]
     assert sess.guard_log[-1]["reason"] == "early_compressions"
     assert sess.transcript[-1].text == out[0]
+
+
+async def test_recognition_alone_does_not_move_the_patient(s1, monkeypatch):
+    monkeypatch.setattr(caller, "FILLER_WAIT_S", 1)
+    sess = _session(s1)
+    a = sess.on_prompt("We need to start CPR. Alright?", 1000)
+    stream = _tokens("Okay, I'm on the floor with him. ", "What do I do?")
+    out = await _run(sess, a, _settings("k"), stream)
+    assert out == ["What do I do?"]
+    assert sess.transcript[-1].text == out[0] and sess.state.patient_position == "bed"
+
+
+def test_recognition_with_floor_instruction_still_moves_patient(s1):
+    sess = _session(s1)
+    a = sess.on_prompt("We need to start CPR. Get him flat on his back on the floor.", 1000)
+    assert a.say is None and sess.state.patient_position == "floor"

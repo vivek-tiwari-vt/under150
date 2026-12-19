@@ -166,6 +166,15 @@ class CallSession:
             # On a first, deliberately unanswered address question the model can invent a street.
             say = "Wait, what did you say?"
         elif (
+            self.scenario.caller.urgent_voice
+            and self.state.patient_position == "bed"
+            and {e.type for e in found} == {EventType.RECOGNIZED_ARREST}
+            and not released
+            and not opener
+        ):
+            # Announcing CPR alone gives the caller no task and does not move the patient.
+            say = "What do I do?"
+        elif (
             self.scenario.compressions_require
             and not self.state.compressing
             and self.state.patient_position == "floor"
