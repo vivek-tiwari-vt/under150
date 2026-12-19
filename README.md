@@ -2,13 +2,15 @@
 
 **Take the call before it’s real.** Practice answering a 911 call with a fictional AI caller, see which questions you missed and replay the moment that mattered.
 
-[**Take a practice call**](https://under150.vercel.app/practice.html?scenario=s1_gasping_bed) · [Explore a sample report](https://under150.vercel.app/report.html?id=sample) · [Run locally](#run-locally) · [How scoring works](#how-scoring-works)
+[**▶ Watch the 2-minute demo on YouTube**](https://youtu.be/mZYPTExe5AY) · [Take a practice call](https://under150.vercel.app/practice.html?scenario=s1_gasping_bed) · [Sample report](https://under150.vercel.app/report.html?id=sample) · [Run locally](#run-locally)
 
 [![CI](https://github.com/vivek-tiwari-vt/under150/actions/workflows/ci.yml/badge.svg)](https://github.com/vivek-tiwari-vt/under150/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-2563eb)](LICENSE)
 [![Python 3.11 or newer](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
 
-[![Under150 practice line with the call clock and its 90-second and 150-second targets](docs/media/landing-v2.jpg)](https://under150.vercel.app/)
+[![Watch Under150 on YouTube. Which door? A dispatcher listens as an apartment window lights up.](docs/media/under150-demo.jpg)](https://youtu.be/mZYPTExe5AY)
+
+[Hear the call](https://youtu.be/mZYPTExe5AY) · [0:49 Review the report](https://youtu.be/mZYPTExe5AY?t=49) · [1:04 Retry the missed question](https://youtu.be/mZYPTExe5AY?t=64) · [1:24 See how it works](https://youtu.be/mZYPTExe5AY?t=84)
 
 Built with **Twilio ConversationRelay** for the Twilio Voice AI Hackathon · Track 2 · Voice-First NPC
 
@@ -38,6 +40,8 @@ In a live Twilio browser test, the synthetic trainee missed that question. Under
 <summary><strong>See a practice call and its report</strong></summary>
 
 These simulator examples have their own call times.
+
+[![Under150 practice line with the 90-second and 150-second targets](docs/media/landing-v2.jpg)](https://under150.vercel.app/)
 
 ![A simulated call progressing from the opening question to the debrief](docs/media/practice-call.webp)
 
