@@ -71,6 +71,35 @@ async def test_token_endpoint_unconfigured(monkeypatch):
     assert (await _token({"access_code": "judge-2027"})).status_code == 503
 
 
+async def test_judges_can_call_but_cannot_open_trainer_reports(monkeypatch):
+    _env(monkeypatch)
+    monkeypatch.setenv("RING_ME_ACCESS_CODE", "owner")
+    monkeypatch.setenv("JUDGE_ACCESS_CODE", "guest")
+    monkeypatch.setenv("RING_ME_ALLOWLIST", "+13125550100")
+    calls = []
+
+    async def ring(self, to_e164, twiml_url):
+        calls.append(to_e164)
+        return "CA_fake1234"
+
+    monkeypatch.setattr("under150.adapters.twilio.voice.TwilioVoice.ring", ring)
+    judge = {"access_code": "guest"}
+    owner = {"access_code": "owner"}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        assert (await c.post("/api/trainer", json=judge)).status_code == 403
+        assert (await c.post("/api/trainer", json=owner)).status_code == 200
+        assert (await c.post("/api/ring-me", json={**judge, "to": "+13125550101"})).status_code == 400
+        assert (await c.post("/api/ring-me", json={**judge, "to": "+13125550100"})).status_code == 200
+        assert calls == ["+13125550100"]
+        assert [(await _token(judge)).status_code for _ in range(3)] == [200, 200, 429]
+        assert (await _token(owner)).status_code == 200
+        monkeypatch.setenv("JUDGE_ACCESS_CODE", "owner")
+        assert (await c.post("/api/trainer", json=owner)).status_code == 403
+        monkeypatch.delenv("JUDGE_ACCESS_CODE")
+        assert (await _token(judge)).status_code == 403
+        assert (await _token({"access_code": ""})).status_code == 403
+
+
 async def test_browser_call_gets_the_same_twiml_as_a_phone_call(monkeypatch, tmp_path):
     """The TwiML App's Voice URL is /twiml/voice?kind=browser: same disclaimer, same relay, same report row."""
     monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok")

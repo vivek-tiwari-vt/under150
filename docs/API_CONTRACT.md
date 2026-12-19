@@ -50,6 +50,8 @@ Never sent: `sendDigits`.
 - 200 `[{ "id", "title", "call_type", "caller": {"name", "relation"}, "hidden_facts": int, "teaser", "phone": bool }]`, one card per file in `data/scenarios/`. Never fact text.
 - `phone`: Ring me, the browser call and `PHONE_ROTATION` can run it. It is the same set `/twiml/voice` checks (`PHONE_IDS`: every scenario without a curveball, D22, D29); `tests/test_phone_scenarios.py` holds the two together.
 
+Both call endpoints accept the owner code or the optional `JUDGE_ACCESS_CODE`. Each code has its own three-use window across both routes. Only the owner code can open the trainer dashboard.
+
 ### `POST /api/ring-me`
 - Body `{ "to": "+13125550100", "access_code": "...", "scenario_id": "st1_woke_up_this_way" }` (`scenario_id` optional; a known phone scenario is added to the call URL as `&scenario=`, anything else is logged and left out)
 - 200 `{ "ok": true, "call_sid_suffix": "a1b2" }` | 400 `{ "error": "refused: emergency or short code" }` | 403 wrong code | 429 rate limited (3 per 10 min per code).
@@ -100,13 +102,13 @@ Streams the Twilio recording through our server (Twilio media URLs need account 
 - 413 over 64 KB (refused from `Content-Length` before the body is read) | 429 past 10 uploads per 10 minutes per client address.
 
 ### `POST /api/trainer` and `GET /trainer`
-- Body `{ "access_code": str }` (the Ring me code: the view lists call ids, and a call id is the only key to a report) -> 200 `{ "rates", "missed_lines", "recent": {"sql", "params", "rows": [...]}, "weakest": {"source", "rows": [{"trainee_id", "weakest_trap"|null}]} }`. Each block carries the exact query behind its rows (`store/repo.py`).
+- Body `{ "access_code": str }` (owner `RING_ME_ACCESS_CODE` only) -> 200 `{ "rates", "missed_lines", "recent": {"sql", "params", "rows": [...]}, "weakest": {"source", "rows": [{"trainee_id", "weakest_trap"|null}]} }`. Each block carries the exact query behind its rows (`store/repo.py`).
 - `rates`: per call kind, cardiac scenarios only, scored calls only (ended, not `failed`/`no_speech`/`break_character`), drills left out: `calls`, `recognized_by_90s`, `compressions_by_150s`. `missed_lines`: top 5 missed card lines with their quoted text. `recent`: last 20 calls without safety exits. `weakest`: `weakest_cue` per hashed trainee id (phone calls only).
 - 403 wrong code | 429 while the client must wait (3 free wrong codes per 10 minutes, and the try after them is free too; each further wrong code then costs 1, 2, 4... s, at most 30 s; `Retry-After` set) or once 100 wrong codes from all clients land within 10 minutes. A refused try never checks the code. The same gate, with shared counts, guards `/api/ring-me` and `/api/voice-token`.
 - `GET /trainer` serves `web/trainer.html`.
 
 ### `GET /healthz`
-`{ "ok": true, "training_only": true, "note": "..." }` after a `SELECT 1` on the database; 503 with `"ok": false` if it cannot be read. Adds `"warnings": [str]` (still 200) when `RING_ME_ACCESS_CODE` is set and `SERVER_SALT` is empty; the same line is logged at start.
+`{ "ok": true, "training_only": true, "note": "..." }` after a `SELECT 1` on the database; 503 with `"ok": false` if it cannot be read. Adds `"warnings": [str]` (still 200) when either access code is set and `SERVER_SALT` is empty; the same line is logged at start.
 
 ## Outbound to Twilio REST
 Base `https://api.twilio.com/2010-04-01`, HTTP Basic auth (Account SID, Auth Token).

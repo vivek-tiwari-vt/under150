@@ -70,8 +70,8 @@ async def _lifespan(_app: FastAPI):
 
 def _salt_warning(settings: config.Settings) -> str | None:
     """The gate stores the access code hashed under SERVER_SALT; with none, a leaked db gives it to an offline guess."""
-    if settings.ring_me_access_code and not settings.server_salt:
-        return "SERVER_SALT is empty while RING_ME_ACCESS_CODE is set: set a long random salt before going live"
+    if (settings.ring_me_access_code or settings.judge_access_code) and not settings.server_salt:
+        return "SERVER_SALT is empty while an access code is set: set a long random salt before going live"
     return None
 
 
@@ -144,8 +144,10 @@ def _rate_limited(key: str, now: float, limit: int = RING_LIMIT) -> bool:
     return False
 
 
-def _code_ok(settings: config.Settings, code: str) -> bool:
-    """The Ring me access code, shared by the browser call (US12)."""
+def _code_ok(settings: config.Settings, code: str, *, allow_judge: bool) -> bool:
+    """Check the restricted code first so duplicate configuration cannot expose trainer data."""
+    if settings.judge_access_code and hmac.compare_digest(code.encode(), settings.judge_access_code.encode()):
+        return allow_judge
     return bool(settings.ring_me_access_code) and hmac.compare_digest(
         code.encode(), settings.ring_me_access_code.encode()
     )
@@ -166,7 +168,9 @@ def _code_wait(key: str, now: float) -> float:
     return max(0.0, q[-1] + min(2 ** (len(q) - CODE_FREE_TRIES - 1), CODE_MAX_WAIT_S) - now)
 
 
-def _gate(settings: config.Settings, request: Request, code: object) -> JSONResponse | None:
+def _gate(
+    settings: config.Settings, request: Request, code: object, *, allow_judge: bool = False
+) -> JSONResponse | None:
     """None if `code` is the access code and this client may try now; else the 429 or 403 to return."""
     # shortcut: keyed by the socket's client IP; behind a tunnel every visitor shares one key, so a guesser there
     # makes others wait up to 30 s a try, and a script retrying on each opening can keep them out entirely.
@@ -180,7 +184,7 @@ def _gate(settings: config.Settings, request: Request, code: object) -> JSONResp
             status_code=429,
             headers={"Retry-After": str(math.ceil(wait))},
         )
-    if not _code_ok(settings, str(code or "")):
+    if not _code_ok(settings, str(code or ""), allow_judge=allow_judge):
         _hit(key, now)
         _hit("code:*", now)
         return _bad("wrong access code", 403)
@@ -508,7 +512,7 @@ async def ring_me(payload: dict, request: Request) -> dict:
     """{to, access_code, scenario_id?} -> places an outbound call. Access code + allowlist + rate limit."""
     settings = config.load()
     code = str(payload.get("access_code", ""))
-    if refused := _gate(settings, request, code):
+    if refused := _gate(settings, request, code, allow_judge=True):
         return refused
     try:
         to = validate_ring_target(str(payload.get("to", "")), set(settings.ring_me_allowlist) or None)
@@ -539,7 +543,7 @@ async def browser_voice_token(payload: dict, request: Request) -> JSONResponse:
     NEEDS A LIVE CHECK: only the token format is tested offline."""
     settings = config.load()
     code = str(payload.get("access_code", ""))
-    if refused := _gate(settings, request, code):
+    if refused := _gate(settings, request, code, allow_judge=True):
         return refused
     if not (
         settings.twilio_account_sid

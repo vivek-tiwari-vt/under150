@@ -13,6 +13,7 @@ key, a phone number or a way to run up call charges in a public issue.
 - The browser never receives a Twilio or LLM key. A browser call gets a 10-minute Twilio access token, issued
   only after the access code is checked (`/api/voice-token`).
 - CI runs with no secrets. The deploy job holds only the Vercel token; the Twilio and LLM keys stay in Vercel.
+- Share only `JUDGE_ACCESS_CODE` with judges. It allows browser calls and Ring me. Reserve `RING_ME_ACCESS_CODE` for the owner because it can also open the trainer dashboard. If the two match, the dashboard stays locked.
 - Phone numbers are stored as a salted hash (`domain/identity.py`), never raw.
 
 ## What stops someone running up a bill

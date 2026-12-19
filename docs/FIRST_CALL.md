@@ -56,7 +56,8 @@ Good to know:
 - `PUBLIC_BASE_URL=https://HOST` and `PUBLIC_WS_URL=wss://HOST/ws/relay`
 - `SERVER_SALT` (a long random string), `DATABASE_PATH=./under150.db`
 - `RELAY_CAPTURE_DIR=./capture` (scripted test calls only, in a fresh directory: saves one synthetic frame shape per type)
-- `RING_ME_ACCESS_CODE` (Ring me and the browser call both need it)
+- Keep `RING_ME_ACCESS_CODE` private. It unlocks the trainer dashboard and both live call options.
+- Optional `JUDGE_ACCESS_CODE` enables only Ring me and browser calls. Set it to a distinct random secret in Production, mark it sensitive and redeploy. Remove it and redeploy after judging to revoke access.
 - Browser call: `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID`
 - Optional: `LLM_BASE_URL`, `LLM_API_KEY`, `CALLER_MODEL_ID`. Without them the caller speaks scripted lines.
 

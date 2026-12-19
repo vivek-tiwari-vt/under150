@@ -27,6 +27,7 @@ class Settings:
     server_salt: str
     database_path: str
     sms_enabled: bool
+    judge_access_code: str = ""  # optional, calls only
     relay_capture_dir: str = ""  # set for the first real call: saves one redacted frame per type
     twilio_api_key_sid: str = ""  # browser call (US12): an API key signs the access token
     twilio_api_key_secret: str = ""
@@ -59,6 +60,7 @@ def load() -> Settings:
         tts_provider=g("TTS_PROVIDER", "ElevenLabs"),
         transcription_provider=g("TRANSCRIPTION_PROVIDER", "Deepgram"),
         ring_me_access_code=g("RING_ME_ACCESS_CODE"),
+        judge_access_code=g("JUDGE_ACCESS_CODE"),
         ring_me_allowlist=allow,
         server_salt=g("SERVER_SALT"),
         database_path=g("DATABASE_PATH", "./under150.db"),
