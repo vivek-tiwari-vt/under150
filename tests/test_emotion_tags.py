@@ -152,7 +152,7 @@ def test_relay_speaks_one_urgent_reply_and_repeats_the_callback(env, monkeypatch
             ws.send_text(prompt(question))
             replies.append("".join(frame["token"] for frame in until_last(ws) if frame["type"] == "text").strip())
     assert replies[0] == "[panicked, fast] He won't answer me."
-    assert [strip_tags(line) for line in replies[1:]] == ["Five five five, zero one four two."] * 2
+    assert [strip_tags(line) for line in replies[1:]] == ["Five five five zero one four two!"] * 2
 
 
 def test_teresa_keeps_one_fast_panicked_delivery_even_when_following_instructions():

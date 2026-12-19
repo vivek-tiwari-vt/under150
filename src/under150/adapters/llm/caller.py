@@ -101,7 +101,13 @@ def system_prompt(session: CallSession, new_facts: list[str] = ()) -> str:
         "You calm a little when the call-taker asks calm, specific questions or reassures you that help is coming; "
         "clear, confident commands calm you most. Hesitant words make you more scared.",
         *(["The call-taker's calm, clear words are starting to steady you."] if st.calm_streak else []),
-        *(["Even when you can follow directions, stay panicked and speak fast in one breath."] if urgent else []),
+        *(
+            [
+                "Even when you can follow directions, stay panicked and speak fast in one breath. Give one short reaction, then stop."
+            ]
+            if urgent
+            else []
+        ),
         "If the call-taker only asks you to stay on the line, say you are here; don't claim to be doing anything.",
         *(
             [f"Your last line was: {json.dumps(last)}. Never say it again word for word."]
@@ -292,7 +298,17 @@ async def caller_reply(
                         sent = first_clause.rstrip() + "."
                     said.append(sent)
                     yield sent
-                    if not complete:
+                    # Long follow-ups can reset the synthesized voice mid-action. Keep unfinished
+                    # fragments and turns containing a fact or a second question intact.
+                    action_done = (
+                        session.scenario.caller.urgent_voice
+                        and (action.doing or action.compressing)
+                        and not action.released_facts
+                        and len(sent.split()) >= 3
+                        and sent.endswith((".", "!"))
+                        and not sent.endswith("...")
+                    )
+                    if not complete and not action_done:
                         async for sent in gen:
                             said.append(sent)
                             yield sent

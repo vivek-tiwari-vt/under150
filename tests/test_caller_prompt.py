@@ -453,3 +453,19 @@ async def test_withheld_street_gets_a_quick_repeat_request_instead_of_a_guess(s1
     assert out == ["Wait, what did you say?"] and "street" not in sess.state.revealed
     a = sess.on_prompt("What's the address?", 3000)
     assert a.released_facts == ["4120 North Larkhaven Avenue"]
+
+
+@pytest.mark.parametrize(
+    ("command", "first", "extra"),
+    [
+        ("Get him flat on his back on the floor.", "I'm pulling him, he's heavy!", "Okay, he's on the floor now."),
+        ("Hands in the center of his chest.", "I'm putting my hands on his chest.", "Dad? I've got one hand."),
+        ("Keep going.", "Six, seven, eight, nine, ten!", "I'm pushing, Dad, I'm pushing!"),
+    ],
+)
+async def test_urgent_action_stops_after_one_complete_response(s1, monkeypatch, command, first, extra):
+    monkeypatch.setattr(caller, "FILLER_WAIT_S", 1)
+    sess = _session(s1, revealed={"position"}, compressing=command == "Keep going.")
+    a = sess.on_prompt(command, 1000)
+    out = await _run(sess, a, _settings("k"), _tokens(first + " ", extra))
+    assert out == [first] and sess.transcript[-1].text == first
